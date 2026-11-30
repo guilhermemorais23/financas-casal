@@ -1,7 +1,7 @@
 // Grava promo/conversa/conversa.html como MP4 1920x1080 a 30 fps, com as vozes.
 // Precisa de: playwright, ffmpeg (libx264 + aac) no PATH (ou em FFMPEG) e as
 // falas já geradas (python3 promo/conversa/vozes.py).
-// Uso: node promo/conversa/gravar.mjs [saida.mp4] [conversa.html|vertical.html|../historia/historia.html]
+// Uso: node promo/conversa/gravar.mjs [saida.mp4] [conversa.html|vertical.html|../historia/historia.html] [gancho=2]
 // A página diz o que tocar: window.AGENDA (falas em audio/<id>.mp3), window.SFX
 // (efeitos em sons/<tipo>.wav ao lado da página; "campainha" é gerada aqui) e,
 // se houver, window.MUSICA (fundo em loop, que abaixa quando alguém fala).
@@ -29,7 +29,7 @@ const PAGINA = join(AQUI, html);
 const BASE = dirname(PAGINA);
 const [w, h, escala] = html.includes("conversa.html") ? [1280, 720, 1.5] : [540, 960, 2];
 const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: escala });
-await page.goto(pathToFileURL(PAGINA).href + "?gravar");
+await page.goto(pathToFileURL(PAGINA).href + "?gravar" + (process.argv[4] ? "&" + process.argv[4] : ""));
 await page.waitForFunction(() => window.pronto === true, null, { timeout: 60000 });
 const { total, agenda, sfx, musica, pastaSons } = await page.evaluate(() => ({ total: window.TOTAL, agenda: window.AGENDA, sfx: window.SFX, musica: window.MUSICA, pastaSons: window.PASTA_SONS ?? "sons" }));
 

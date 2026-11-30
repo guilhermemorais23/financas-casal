@@ -1,4 +1,7 @@
 [
+  {"id": "g1", "quem": "narra", "cena": "gancho", "texto": "Quem pagou a luz esse mês?", "destaque": "luz", "caras": {}},
+  {"id": "g2", "quem": "narra", "cena": "gancho", "texto": "Quatrocentos reais só de cerveja?!", "destaque": "cerveja", "caras": {}},
+  {"id": "g3", "quem": "narra", "cena": "gancho", "texto": "O casal que parou de brigar por dinheiro.", "destaque": "brigar", "caras": {}},
   {"id": "01", "quem": "ana", "cena": "casa", "texto": "Amor, chegou a conta de luz. E o mercado do mês... quem pagou o quê, mesmo?", "caras": {"ana": "preocupada", "leo": "preocupada"}},
   {"id": "02", "quem": "leo", "cena": "casa", "texto": "Ih... eu paguei o mercado. Ou foi o aluguel? Tá tudo nos meus prints.", "caras": {"leo": "preocupada", "ana": "brava"}},
   {"id": "03", "quem": "ana", "cena": "casa", "texto": "Por isso eu coloquei tudo no PAR. Olha: cada um vê o seu saldo, e o da casa.", "caras": {"ana": "feliz", "leo": "surpresa"}},

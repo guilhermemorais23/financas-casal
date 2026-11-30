@@ -16,6 +16,7 @@
 <script src="boca.js"></script>
 <script src="bonecos.js"></script>
 <script src="celular.js"></script>
+<script src="gancho.js"></script>
 <style>
   :root {
     --ink: #16161d; --o: #2b2233; --page: #f3f4f6; --line: #e4e5ea; --ink-2: #5f6070;
@@ -35,14 +36,15 @@
 
   /* Placa de título */
   #placa {
-    position: absolute; left: 50%; top: 58px; min-width: 300px; padding: 14px 26px 16px; text-align: center;
+    position: absolute; left: 50%; top: 96px; min-width: 300px; padding: 14px 26px 16px; text-align: center;
     background: #263238; color: #fff; border-radius: 18px; border: 4px solid #1a1f24;
     box-shadow: inset 0 0 0 3px var(--gold), 0 8px 0 rgba(0,0,0,.18);
     font: 800 31px/1.12 var(--brand); letter-spacing: -.01em; white-space: pre-line; translate: -50% 0;
   }
 
   /* Legenda grande, palavra por palavra */
-  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 62px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
+  /* área segura do Reels/TikTok: nada importante nos 10%% de cima, nos 21%% de baixo nem colado na direita */
+  #cap { position: absolute; left: 22px; right: 58px; text-align: center; font: 900 58px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
     -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
   #cap span { display: inline-block; margin: 0 7px; }
   #cap .ja { color: #fff; }
@@ -98,12 +100,12 @@
 
   /* Final */
   #sc-fim { background: var(--purple-soft); }
-  .lockup { position: absolute; left: 0; right: 0; top: 112px; display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .lockup { position: absolute; left: 0; right: 0; top: 140px; display: flex; justify-content: center; align-items: center; gap: 22px; }
   .lockup .name { font-family: var(--brand); font-weight: 800; letter-spacing: -.02em; font-size: 104px; line-height: 1; }
   .dot { color: var(--purple); }
-  #fim-tag { position: absolute; left: 0; right: 0; top: 248px; text-align: center; font: 800 30px/1.15 var(--brand); letter-spacing: -.02em; }
+  #fim-tag { position: absolute; left: 0; right: 0; top: 272px; text-align: center; font: 800 30px/1.15 var(--brand); letter-spacing: -.02em; }
   #cta {
-    position: absolute; left: 22px; right: 22px; bottom: 26px; display: flex; align-items: center; gap: 14px;
+    position: absolute; left: 26px; right: 40px; top: 376px; display: flex; align-items: center; gap: 14px;
     padding: 14px 16px; border-radius: 22px; background: rgba(38,38,48,.94); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25);
   }
   #cta .ic { flex: none; width: 64px; height: 64px; border-radius: 16px; background: #fff; display: grid; place-items: center; }
@@ -256,7 +258,7 @@ function palavras(texto, bounds) {
   for (const p of res) {
     g.push(p);
     const letras = g.reduce((n, x) => n + x.w.length, 0);
-    if (/[.,!?:;…]$/.test(p.w) || g.length >= 3 || letras >= 14) { grupos.push(g); g = []; }
+    if (/[.,!?:;…]$/.test(p.w) || g.length >= 2 || letras >= 11) { grupos.push(g); g = []; }
   }
   if (g.length) grupos.push(g);
   return grupos;
@@ -264,7 +266,8 @@ function palavras(texto, bounds) {
 // efeitos (sons em ../historia/sons; a campainha é gerada no gravar/preview)
 function sons() {
   const s = (tipo, start, vol) => SFX.push({ tipo, start, vol });
-  s("whoosh", 150, 0.5);
+  if (GANCHO) { s("whoosh", 0, 0.5); s("pop", wpal(GANCHO, fala(GANCHO).destaque), 0.5); }
+  s("whoosh", MARCA.inicio + 150, 0.5);
   s("pop", fala("03").fala + 1300, 0.5); s("impacto", fala("04").fala + 2200, 0.5); s("moeda", fala("04").fala + 2350, 0.4);
   s("pop", fala("08").fala + 900, 0.5);
   s("whoosh", MARCA.wipe, 0.7); s("impacto", MARCA.wipe + 450, 0.5);
@@ -274,13 +277,15 @@ function sons() {
   window.SFX = SFX;
 }
 function agendar() {
-  let t = 600;
+  const T0 = 600;
+  let t = GANCHO ? 150 : T0;
+  MARCA.inicio = 0;
   const corte = (env) => {
     const a = env.findIndex((v) => v > 0.08);
     let z = env.length - 1; while (z > 0 && env[z] <= 0.08) z--;
     return [Math.max(0, a - 2) * (1000 / 30), (z + 3) * (1000 / 30)];
   };
-  for (const f of FALAS) {
+  for (const f of falasDoVideo(FALAS)) {
     if (f.id === "05") { SFX.push({ tipo: "campainha", start: t }); MARCA.campainha = t; t += 1500; }
     if (f.id === "09") { MARCA.wipe = t + 200; t += 2900; }
     if (f.id === "12") { MARCA.fim = t + 200; t += 2600; }
@@ -289,6 +294,7 @@ function agendar() {
     const start = t - lead;
     AGENDA.push({ ...f, start, fala: t, fim: start + end, env: b.env, dur: b.dur * 1000, grupos: palavras(f.texto, b.palavras || []) });
     t = start + end + (f.quem === AGENDA.at(-2)?.quem ? 250 : 360);
+    if (ehGancho(f.id)) { t += 200; MARCA.inicio = t - T0; }
   }
   window.TOTAL = AGENDA.at(-1).fim + 2800;
   window.AGENDA = AGENDA.map(({ id, start }) => ({ id, start }));
@@ -348,7 +354,7 @@ function render(t) {
   MODO_CEL = phOp;
 
   if (casa) {
-    if (t < M.campainha) placa(t, "O caso da\nconta de luz", 200);
+    if (t < M.campainha) placa(t, "O caso da\nconta de luz", M.inicio + 200);
     else placa(t, "Convocação\npro fut", M.campainha + 1600);
     // enquadramento: dois na tela; quando o Rafa entra, os três (menores)
     const k = ease(prog(t, M.campainha + 500, M.campainha + 1900));
@@ -432,7 +438,9 @@ function render(t) {
   // celular em destaque
   const ph = $("#phone");
   ph.style.opacity = phOp;
-  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${172 + (1 - out(phOp)) * 140}px) scale(0.82)`;
+  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${118 + (1 - out(phOp)) * 140}px) scale(0.82)`;
+  if (phOp > 0.05) $("#placa").style.opacity = 1 - phOp; // com o celular, a placa sai
+  desenhaGancho(t, AGENDA);
   $("#dim").style.opacity = phOp * 0.35;
 
   if (fim) {
@@ -455,7 +463,7 @@ function render(t) {
 
   // legenda palavra por palavra
   const cap = $("#cap");
-  const a = AGENDA.find((a) => t >= a.start && t <= a.fim + 250);
+  const a = AGENDA.find((a) => t >= a.start && t <= a.fim + 250 && !ehGancho(a.id) && a.quem !== "narra");
   let html = "", pop = 1;
   if (a) {
     const r = t - a.start;
@@ -466,7 +474,7 @@ function render(t) {
     }
   }
   if (cap.dataset.h !== html) { cap.innerHTML = html; cap.dataset.h = html; }
-  cap.style.top = (phOp > 0.05 ? 790 : fim ? 330 : 690) + "px";
+  cap.style.top = (phOp > 0.05 ? 676 : 650) + "px";
   cap.style.transform = `scale(${0.75 + pop * 0.25})`;
 }
 

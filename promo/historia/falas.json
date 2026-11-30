@@ -1,4 +1,7 @@
 [
+  {"id": "g1", "quem": "narra", "cena": "gancho", "texto": "Pra onde vai o seu salário?", "destaque": "salário", "caras": {}},
+  {"id": "g2", "quem": "narra", "cena": "gancho", "texto": "Dia cinco, e o salário já era?", "destaque": "cinco", "caras": {}},
+  {"id": "g3", "quem": "narra", "cena": "gancho", "texto": "Solteiro, sem grana... até que um dia.", "destaque": "dia", "caras": {}},
   {"id": "01", "quem": "leo", "cena": "sozinho", "texto": "Eu morava sozinho, e o salário sumia no dia cinco.", "caras": {"leo": "preocupada"}},
   {"id": "02", "quem": "leo", "cena": "sozinho", "texto": "Delivery, aplicativo, assinatura que eu nem lembrava...", "caras": {"leo": "brava"}},
   {"id": "03", "quem": "leo", "cena": "sozinho", "texto": "Aí eu baixei o PAR. Em uma semana, eu sabia pra onde ia cada real.", "caras": {"leo": "feliz"}},

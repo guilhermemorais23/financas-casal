@@ -35,12 +35,13 @@
   .fx { position: absolute; left: 0; top: 0; }
 
   #placa {
-    position: absolute; left: 50%; top: 58px; min-width: 280px; padding: 14px 26px 16px; text-align: center;
+    position: absolute; left: 50%; top: 96px; min-width: 280px; padding: 14px 26px 16px; text-align: center;
     background: #263238; color: #fff; border-radius: 18px; border: 4px solid #1a1f24;
     box-shadow: inset 0 0 0 3px var(--gold), 0 8px 0 rgba(0,0,0,.18);
     font: 800 30px/1.12 var(--brand); letter-spacing: -.01em; white-space: pre-line; translate: -50% 0;
   }
-  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 64px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
+  /* área segura do Reels/TikTok: nada importante nos 10%% de cima, nos 21%% de baixo nem colado na direita */
+  #cap { position: absolute; left: 22px; right: 58px; text-align: center; font: 900 58px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
     -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
   #cap span { display: inline-block; margin: 0 7px; }
   #cap .agora { color: #ffd84a; }
@@ -80,13 +81,13 @@
 
   /* final */
   #sc-fim { background: var(--purple-soft); }
-  .lockup { position: absolute; left: 0; right: 0; top: 112px; display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .lockup { position: absolute; left: 0; right: 0; top: 140px; display: flex; justify-content: center; align-items: center; gap: 22px; }
   .lockup .name { font-family: var(--brand); font-weight: 800; letter-spacing: -.02em; font-size: 104px; line-height: 1; }
   .dot { color: var(--purple); }
-  #fim-tag { position: absolute; left: 0; right: 0; top: 250px; text-align: center; font: 900 46px/1.05 var(--brand); letter-spacing: -.03em; }
+  #fim-tag { position: absolute; left: 0; right: 0; top: 272px; text-align: center; font: 900 46px/1.05 var(--brand); letter-spacing: -.03em; }
   #fim-tag em { font-style: normal; color: var(--purple); }
-  #fim-sub { position: absolute; left: 0; right: 0; top: 362px; text-align: center; font: 600 21px var(--font); color: var(--ink-2); }
-  #cta { position: absolute; left: 22px; right: 22px; bottom: 26px; display: flex; align-items: center; gap: 14px;
+  #fim-sub { position: absolute; left: 30px; right: 30px; top: 336px; text-align: center; font: 600 21px var(--font); color: var(--ink-2); }
+  #cta { position: absolute; left: 26px; right: 40px; top: 392px; display: flex; align-items: center; gap: 14px;
     padding: 14px 16px; border-radius: 22px; background: rgba(38,38,48,.95); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
   #cta .ic { flex: none; width: 64px; height: 64px; border-radius: 16px; background: #fff; display: grid; place-items: center; }
   #cta .n { font-weight: 800; font-size: 21px; }
@@ -177,6 +178,7 @@ const ruido = (t, k) => Math.sin(t * 0.091 + k) * 0.6 + Math.sin(t * 0.173 + k *
 </script>
 <script src="../conversa/bonecos.js"></script>
 <script src="../conversa/celular.js"></script>
+<script src="../conversa/gancho.js"></script>
 <script>
 // ------------------------------------------------------------------ linha do tempo
 const AGENDA = [], SFX = [], MARCA = {};
@@ -195,19 +197,21 @@ function palavras(texto, bounds) {
   for (const p of res) {
     g.push(p);
     const letras = g.reduce((n, x) => n + x.w.length, 0);
-    if (/[.,!?:;…]$/.test(p.w) || g.length >= 3 || letras >= 13) { grupos.push(g); g = []; }
+    if (/[.,!?:;…]$/.test(p.w) || g.length >= 2 || letras >= 11) { grupos.push(g); g = []; }
   }
   if (g.length) grupos.push(g);
   return grupos;
 }
 function agendar() {
   let t = 250;
+  MARCA.inicio = 0;
   const corte = (env) => {
     const a = env.findIndex((v) => v > 0.08);
     let z = env.length - 1; while (z > 0 && env[z] <= 0.08) z--;
     return [Math.max(0, a - 2) * (1000 / 30), (z + 3) * (1000 / 30)];
   };
-  for (const f of FALAS) {
+  const T0 = t;
+  for (const f of falasDoVideo(FALAS)) {
     if (f.id === "04") t += 150;
     if (f.id === "05") t += 350;
     if (f.id === "07") { t += 900; MARCA.fim = t - 300; t += 500; }
@@ -216,6 +220,7 @@ function agendar() {
     const start = t - lead;
     AGENDA.push({ ...f, start, fala: t, fim: start + end, env: b.env, dur: b.dur * 1000, grupos: palavras(f.texto, b.palavras || []) });
     t = start + end + 120;
+    if (ehGancho(f.id)) { t += 240; MARCA.inicio = t - T0; }
   }
   window.TOTAL = AGENDA.at(-1).fim + 2400;
 }
@@ -241,7 +246,8 @@ function caraDe(nome, t) {
 }
 function sons() {
   const s = (tipo, start, vol) => SFX.push({ tipo, start, vol });
-  s("whoosh", 100, 0.6);
+  if (GANCHO) { s("whoosh", 0, 0.5); s("pop", wt(GANCHO, fala(GANCHO).destaque), 0.5); }
+  s("whoosh", MARCA.inicio + 100, 0.6);
   s("impacto", wt("01", "Dois") - 60, 0.5); s("moeda", wt("01", "cartão"), 0.45);
   s("impacto", wt("02", "seiscentos") - 60, 0.5);
   s("impacto", wt("03", "trezentos") - 60, 0.5);
@@ -281,7 +287,7 @@ function camera(t) {
     cx = a.id === "04" ? 270 : XS[a.quem];
   }
   // a primeira fala entra com um zoom forte (gancho)
-  s *= lerp(1.3, 1, out(prog(t, 0, 450)));
+  s *= lerp(1.3, 1, out(prog(t, MARCA.inicio, MARCA.inicio + 450)));
   const lim = 270 * (s - 1);
   const dx = clamp(-(cx - 270) * s * 0.7, -lim, lim);
   return { s, dx };
@@ -318,7 +324,7 @@ function render(t) {
 
   if (!fim) {
     placa(t, t < a04.fala - 150 ? "4 amigos,\n1 casa na praia" : t < a05.fala - 150 ? "E agora?" : "Grupo\nno PAR.",
-      t < a04.fala - 150 ? 120 : t < a05.fala - 150 ? a04.fala - 150 : a05.fala - 150);
+      t < a04.fala - 150 ? M.inicio + 120 : t < a05.fala - 150 ? a04.fala - 150 : a05.fala - 150);
     const c = camera(t);
     const sh = [tremor(t, wt("04", "quem"), 600, 13), tremor(t, wt("06", "Pix"), 260, 8)].reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
     $("#sc-praia").style.transform = `translate(${c.dx + sh[0]}px, ${sh[1]}px) scale(${c.s})`;
@@ -341,7 +347,7 @@ function render(t) {
       const t0 = wt(...palavra[i]) - 60;
       const p = prog(t, t0, t0 + 300);
       let x = XS[quem[i]], y = 420, s = p > 0 ? 1.6 - back(p) * 0.6 : 0, r = (i - 1) * 6, o = p > 0 ? 1 : 0;
-      x = clamp(x, 90, 450);
+      x = clamp(x, 112, 400);
       // no "quem deve quanto pra quem?" eles giram no meio da tela
       const pc = ease(prog(t, caos - 200, caos + 300));
       if (pc > 0) {
@@ -384,7 +390,9 @@ function render(t) {
 
   const ph = $("#phone");
   ph.style.opacity = phOp > 0 ? 1 : 0;
-  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${172 + (1 - back(phOp)) * 700}px) scale(0.82) rotate(${(1 - out(phOp)) * 8}deg)`;
+  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${118 + (1 - back(phOp)) * 700}px) scale(0.82) rotate(${(1 - out(phOp)) * 8}deg)`;
+  if (phOp > 0.05) $("#placa").style.opacity = 1 - phOp; // com o celular, a placa sai
+  desenhaGancho(t, AGENDA);
 
   if (fim) {
     const f0 = M.fim;
@@ -408,7 +416,7 @@ function render(t) {
 
   // legenda palavra por palavra (a última fala já está escrita na tela)
   const cap = $("#cap");
-  const a = AGENDA.find((a) => t >= a.start && t <= a.fim + 200 && a.cena !== "fim");
+  const a = AGENDA.find((a) => t >= a.start && t <= a.fim + 200 && a.cena !== "fim" && !ehGancho(a.id));
   let html = "", pop = 1;
   if (a) {
     const r = t - a.start;
@@ -420,10 +428,10 @@ function render(t) {
     }
   }
   if (cap.dataset.h !== html) { cap.innerHTML = html; cap.dataset.h = html; }
-  cap.style.top = (phOp > 0.05 ? 790 : 540) + "px";
+  cap.style.top = (phOp > 0.05 ? 676 : 540) + "px";
   cap.style.transform = `scale(${0.7 + pop * 0.3}) rotate(${(1 - pop) * -4}deg)`;
 }
-const falandoQuem = (t) => AGENDA.find((a) => t >= a.fala - 150 && t <= a.fim + 150 && a.cena !== "fim")?.quem;
+const falandoQuem = (t) => AGENDA.find((a) => t >= a.fala - 150 && t <= a.fim + 150 && a.cena !== "fim" && !ehGancho(a.id))?.quem;
 
 // ------------------------------------------------------------------ início
 for (const n of ["ana", "rafa", "bia", "leo"]) criar(n, n, "#ly-praia");

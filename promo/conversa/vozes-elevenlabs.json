@@ -1,0 +1,12 @@
+{
+  "_leia": "Id de cada voz no ElevenLabs (Voices > a voz > 'Copy voice ID'). Pra ver as vozes da sua conta: VOZ=elevenlabs python3 promo/conversa/vozes.py --vozes",
+  "modelo": "eleven_multilingual_v2",
+  "ajustes": { "stability": 0.4, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": true },
+  "vozes": {
+    "ana":   { "id": "COLE_O_ID_DA_VOZ_DA_ANA" },
+    "leo":   { "id": "COLE_O_ID_DA_VOZ_DO_LEO" },
+    "rafa":  { "id": "COLE_O_ID_DA_VOZ_DO_RAFA" },
+    "bia":   { "id": "COLE_O_ID_DA_VOZ_DA_BIA" },
+    "narra": { "id": "COLE_O_ID_DA_VOZ_DA_NARRACAO" }
+  }
+}

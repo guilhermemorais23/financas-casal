@@ -373,7 +373,7 @@ function agendar() {
     let z = env.length - 1; while (z > 0 && env[z] <= 0.08) z--;
     return [Math.max(0, a - 2) * (1000 / 30), (z + 3) * (1000 / 30)];
   };
-  for (const f of FALAS) {
+  for (const f of FALAS.filter((x) => !/^g\d/.test(x.id))) {
     if (f.id === "05") { SFX.push({ tipo: "campainha", start: t }); MARCA.campainha = t; t += 1500; }
     if (f.id === "09") { MARCA.wipe = t + 200; t += 2900; }
     if (f.id === "12") { MARCA.fim = t + 200; t += 2400; }
