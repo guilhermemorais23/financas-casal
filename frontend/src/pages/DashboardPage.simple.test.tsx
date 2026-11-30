@@ -1,5 +1,5 @@
-// Painel simples: saldo do mês no topo com "Pode gastar hoje" logo abaixo,
-// depois Últimos 7 dias e Precisa de atenção, Primeiros passos, e o resto do
+// Painel: saldo do mês no topo com "Pode gastar hoje" logo abaixo, os gráficos,
+// Precisa de atenção, Últimos 7 dias ao lado dos lançamentos, e o resto do
 // mês recolhido em "Ver mais do mês". Funções desligadas não aparecem.
 import { describe, expect, it } from "vitest";
 import { callsTo, onApi } from "../test/fakeApi";
@@ -39,19 +39,19 @@ function prefsWithout(...off: ModuleKey[]): Preferences {
 }
 
 describe("Painel: o que aparece primeiro", () => {
-  it("Pode gastar hoje vem antes de Últimos 7 dias, Precisa de atenção e Últimos lançamentos", async () => {
+  it("Pode gastar hoje vem antes de Precisa de atenção, Últimos 7 dias e Últimos lançamentos", async () => {
     setup();
     const screen = await renderPage(<DashboardPage />);
     await expect.element(screen.getByText("Pode gastar hoje")).toBeVisible();
     await expect.element(screen.getByRole("region", { name: "Últimos lançamentos" })).toBeInTheDocument();
 
     const hero = screen.getByText("Pode gastar hoje").element();
-    const order = ["Últimos 7 dias", "Precisa de atenção", "Últimos lançamentos"].map((name) => region(name)!);
+    const order = ["Precisa de atenção", "Últimos 7 dias", "Últimos lançamentos"].map((name) => region(name)!);
     for (const el of order) expect(hero.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[0].compareDocumentPosition(order[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(order[1].compareDocumentPosition(order[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // O saldo do mês continua lá, menor.
-    await expect.element(screen.getByText(/R\$\s?2\.000,00/)).toBeInTheDocument();
+    // O saldo do mês aparece no card de cima.
+    await expect.element(screen.getByRole("region", { name: "Resumo do mês" }).getByText(/R\$\s?2\.000,00/).first()).toBeInTheDocument();
   });
 
   it("o resto fica em Ver mais do mês, que abre e é lembrado", async () => {

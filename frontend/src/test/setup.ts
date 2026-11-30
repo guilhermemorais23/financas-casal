@@ -5,6 +5,7 @@
 // falsos entram por import() dentro de cada fábrica.)
 import { beforeEach, vi } from "vitest";
 import "../index.css";
+import "../ui-v2.css";
 
 vi.mock("../api/client", async (importOriginal) => {
   const real = await importOriginal<typeof import("../api/client")>();

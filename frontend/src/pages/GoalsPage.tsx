@@ -16,6 +16,7 @@ import { whenWritesSettled } from "../utils/pendingWrites";
 import { parseMoney, toMoneyInput } from "../utils/money";
 import { useModules } from "../hooks/useModules";
 import { EmptyState } from "../components/EmptyState";
+import { GOAL_GRADIENTS } from "../components/DashboardV2";
 
 interface GoalItemRow {
   id: string;
@@ -74,6 +75,7 @@ export function GoalsPage() {
   const [history, setHistory] = useState<ContributionRow[] | null>(null);
   const [editingContribution, setEditingContribution] = useState<{ id: string; value: string } | null>(null);
   const [editingGoal, setEditingGoal] = useState<GoalRow | null>(null);
+  const [goalFilter, setGoalFilter] = useState<"all" | "open" | "done">("all");
 
   async function loadGoals() {
     await whenWritesSettled();
@@ -358,14 +360,34 @@ export function GoalsPage() {
   }
 
   return (
-    <AppLayout>
-      <div className="page-stack">
-        <div className="page-title-row">
-          <h1>Metas</h1>
+    <AppLayout wide>
+      <div className="page-stack ui-stack">
+        <div className="ui-page-head">
+          <div>
+            <h1>Metas</h1>
+            <p>Os objetivos que vocês estão juntando dinheiro pra alcançar.</p>
+          </div>
           <button type="button" className="btn btn-primary btn-compact" onClick={() => setIsCreating(true)}>
+            <Icon name="plus" />
             Nova meta
           </button>
         </div>
+
+        {goals && goals.length > 0 && (
+          <div className="ui-tabs" role="tablist" aria-label="Filtrar metas">
+            {(
+              [
+                ["all", `Todas (${goals.length})`],
+                ["open", `Em andamento (${goals.filter((g) => !g.achievedAt).length})`],
+                ["done", `Concluídas (${goals.filter((g) => g.achievedAt).length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button key={key} type="button" role="tab" aria-selected={goalFilter === key} onClick={() => setGoalFilter(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {error && (
           <p className="alert" role="alert">
@@ -386,7 +408,8 @@ export function GoalsPage() {
           </EmptyState>
         )}
 
-        {goals?.map((goal) => {
+        <div className="ui-goals">
+        {goals?.filter((goal) => (goalFilter === "all" ? true : goalFilter === "done" ? Boolean(goal.achievedAt) : !goal.achievedAt)).map((goal, goalIndex) => {
           const current = Number(goal.currentAmount);
           const target = Number(goal.targetAmount);
           const percent = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
@@ -407,8 +430,10 @@ export function GoalsPage() {
             })),
           };
           return (
-            <div key={goal.id} className={`card goal-card${goal.achievedAt ? " is-achieved" : ""}`}>
-              {goal.photoDataUrl && <img src={goal.photoDataUrl} alt="" className="goal-card-cover" />}
+            <div key={goal.id} className={`card goal-card ui-goal-card${goal.achievedAt ? " is-achieved" : ""}`}>
+              <div className="ui-goal-art" style={goal.photoDataUrl ? undefined : { background: GOAL_GRADIENTS[goalIndex % GOAL_GRADIENTS.length] }}>
+                {goal.photoDataUrl ? <img src={goal.photoDataUrl} alt="" /> : <Icon name="target" />}
+              </div>
               <div className="section-header">
                 <h2 className="section-title">{goal.name}</h2>
                 <div className="goal-card-side">
@@ -435,6 +460,7 @@ export function GoalsPage() {
               </div>
               <p className="goal-amount">
                 {formatCurrency(current)} <span>de {formatCurrency(target)}</span>
+                <b className="ui-goal-pct">{percent}%</b>
               </p>
               {!goal.achievedAt && (
                 <div className="progress-track goal-track">
@@ -537,6 +563,7 @@ export function GoalsPage() {
             </div>
           );
         })}
+        </div>
       </div>
 
       {/* Cotações saíram do menu (não é o dinheiro do casal), mas a tela continua. */}
