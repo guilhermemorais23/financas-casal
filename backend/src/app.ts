@@ -81,11 +81,17 @@ const TRUST_PROXY = process.env.NODE_ENV === "production" ? 1 : false;
 // bem acima do uso normal (o frontend guarda em cache e só busca de novo ao
 // trocar de tela), mas segura uma enxurrada muito antes de ela chegar no
 // Firestore ou derrubar a instância do Render.
+// Rodando no computador com o emulador (npm run dev), tudo vem do mesmo IP
+// (localhost) e o limite travava o teste local depois de alguns minutos.
+// Em produção FIRESTORE_EMULATOR_HOST nunca existe, então lá nada muda.
+const isLocalEmulator = () => Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: isLocalEmulator,
   message: { error: "Muitas requisições. Tente novamente em alguns minutos." },
 });
 
@@ -96,6 +102,7 @@ const heavyLimiter = rateLimit({
   limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: isLocalEmulator,
   message: { error: "Muitas tentativas seguidas. Espere uns minutos e tente de novo." },
 });
 
