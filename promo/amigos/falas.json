@@ -1,9 +1,9 @@
 [
   {"id": "01", "quem": "rafa", "cena": "praia", "texto": "Fechei a casa na praia! Dois mil e quatrocentos, no meu cartão.", "caras": {"rafa": "feliz", "ana": "feliz", "bia": "feliz", "leo": "feliz"}},
-  {"id": "02", "quem": "bia",  "cena": "praia", "texto": "Eu fiz o mercado: seiscentos reais!", "caras": {"bia": "feliz"}},
-  {"id": "03", "quem": "leo",  "cena": "praia", "texto": "E a gasolina foi comigo, trezentos e sessenta.", "caras": {"leo": "feliz"}},
-  {"id": "04", "quem": "ana",  "cena": "praia", "texto": "Tá... e quem deve quanto pra quem?", "caras": {"ana": "preocupada", "rafa": "preocupada", "bia": "preocupada", "leo": "preocupada"}},
-  {"id": "05", "quem": "bia",  "cena": "praia", "texto": "Calma! Joga tudo no grupo do PAR.", "caras": {"bia": "feliz", "ana": "surpresa", "rafa": "neutra", "leo": "neutra"}},
+  {"id": "02", "quem": "bia", "cena": "praia", "texto": "Eu fiz o mercado: seiscentos reais!", "caras": {"bia": "feliz"}},
+  {"id": "03", "quem": "leo", "cena": "praia", "texto": "E a gasolina foi comigo, trezentos e sessenta.", "caras": {"leo": "feliz"}},
+  {"id": "04", "quem": "ana", "cena": "praia", "texto": "Tá... e quem deve quanto pra quem?", "caras": {"ana": "preocupada", "rafa": "preocupada", "bia": "preocupada", "leo": "preocupada"}},
+  {"id": "05", "quem": "bia", "cena": "praia", "texto": "Calma! Joga tudo no grupo do PAR.", "caras": {"bia": "feliz", "ana": "surpresa", "rafa": "neutra", "leo": "neutra"}},
   {"id": "06", "quem": "rafa", "cena": "praia", "texto": "Oitocentos e quarenta cada. Já caiu o Pix!", "caras": {"rafa": "feliz", "ana": "feliz", "bia": "feliz", "leo": "feliz"}},
-  {"id": "07", "quem": "ana",  "cena": "fim",   "texto": "PAR. Rachou, resolveu!", "caras": {}}
+  {"id": "07", "quem": "ana", "cena": "fim", "texto": "PAR. Rachou, resolveu! Baixa grátis.", "caras": {}}
 ]

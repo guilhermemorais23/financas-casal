@@ -7,5 +7,5 @@
   {"id": "06", "quem": "ana", "cena": "mudanca", "texto": "E o aluguel? A gente divide como?", "caras": {"ana": "preocupada", "leo": "feliz"}},
   {"id": "07", "quem": "leo", "cena": "mudanca", "texto": "Fácil. Te chamei pro meu grupo no PAR.", "caras": {"leo": "feliz", "ana": "surpresa"}},
   {"id": "08", "quem": "ana", "cena": "mudanca", "texto": "Cada um vê o seu, e o nosso. Gostei de você!", "caras": {"ana": "feliz", "leo": "feliz"}},
-  {"id": "09", "quem": "narra", "cena": "fim", "texto": "PAR. Sozinho ou a dois, seu dinheiro no lugar.", "caras": {}}
+  {"id": "09", "quem": "narra", "cena": "fim", "texto": "PAR. Sozinho ou a dois, seu dinheiro no lugar. Baixa grátis!", "caras": {}}
 ]

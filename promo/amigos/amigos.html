@@ -14,13 +14,15 @@
   Assistir: abrir no navegador e clicar em "Assistir".
   Gravar:   node promo/conversa/gravar.mjs saida.mp4 ../amigos/amigos.html
 -->
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 <script src="boca.js"></script>
 <style>
   :root {
     --ink: #16161d; --page: #f3f4f6; --line: #e4e5ea; --ink-2: #5f6070;
-    --purple: #6d54ec; --purple-soft: #ece9fc; --gold: #f2b33d; --red: #e2483d; --green: #1f9d6a;
+    --purple: #2563eb; --purple-soft: #eaf1ff; --gold: #f2b33d; --red: #e2483d; --green: #1f9d6a;
     --font: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    --brand: "Inter Display", "Inter", system-ui, sans-serif;
+    --brand: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --capfont: "Inter Display", "Inter", system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #111; overflow: hidden; }
@@ -38,21 +40,21 @@
     box-shadow: inset 0 0 0 3px var(--gold), 0 8px 0 rgba(0,0,0,.18);
     font: 800 30px/1.12 var(--brand); letter-spacing: -.01em; white-space: pre-line; translate: -50% 0;
   }
-  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 64px/1.05 var(--brand); letter-spacing: -.02em; color: #fff;
+  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 64px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
     -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
   #cap span { display: inline-block; margin: 0 7px; }
   #cap .agora { color: #ffd84a; }
 
   /* valores grandes */
   .valor { white-space: nowrap; padding: 6px 16px 8px; border-radius: 16px; background: #ffd84a; border: 5px solid #2b2233; box-shadow: 0 7px 0 #2b2233;
-    font: 900 44px/1 var(--brand); letter-spacing: -.03em; color: #16161d; text-align: center; }
+    font: 900 44px/1 var(--capfont); letter-spacing: -.03em; color: #16161d; text-align: center; }
   .valor small { display: block; font: 800 14px/1.2 var(--font); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
   .valor.grande { font-size: 76px; padding: 10px 26px 14px; background: #fff; }
   .valor.grande small { font-size: 20px; color: var(--purple); }
   .carimbo { padding: 8px 20px; border-radius: 14px; border: 6px solid var(--green); color: var(--green); background: rgba(255,255,255,.9);
     font: 900 46px/1 var(--brand); letter-spacing: .02em; }
   .duvida { width: 64px; height: 64px; border-radius: 50%; background: #fff; border: 5px solid #2b2233; display: grid; place-items: center;
-    font: 900 44px/1 var(--brand); color: var(--red); box-shadow: 0 5px 0 #2b2233; }
+    font: 900 44px/1 var(--capfont); color: var(--red); box-shadow: 0 5px 0 #2b2233; }
   .heart, .star { width: 40px; height: 40px; }
 
   /* celular */
@@ -137,39 +139,25 @@
   <!-- ================= Final ================= -->
   <div class="scene" id="sc-fim" style="opacity:0">
     <svg class="bg" viewBox="0 0 540 960" width="540" height="960">
-      <rect x="-120" y="-130" width="300" height="300" rx="4" fill="#ddd6fb" id="fsq1" />
+      <rect x="-120" y="-130" width="300" height="300" rx="4" fill="#cddcfb" id="fsq1" />
       <rect x="400" y="560" width="280" height="280" rx="4" fill="none" stroke="rgba(22,22,29,.06)" stroke-width="24" />
     </svg>
     <div class="lockup" id="lockup">
-      <svg viewBox="0 0 94 104" width="86" height="95" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
+      <svg viewBox="0 0 94 104" width="86" height="95" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#2563eb" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
       <span class="name">PAR<span class="dot">.</span></span>
     </div>
     <div id="fim-tag">Rachou, <em>resolveu.</em></div>
     <div id="fim-sub">Grupos pra viagem, casa, rolê e o que mais vier.</div>
     <div class="layer" id="ly-fim"></div>
     <div id="cta">
-      <span class="ic"><svg viewBox="0 0 94 104" width="40" height="44"><rect x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg></span>
+      <span class="ic"><svg viewBox="0 0 94 104" width="40" height="44"><rect x="6" y="14" width="46" height="46" fill="#2563eb" /><rect x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg></span>
       <div><div class="n">PAR.</div><div class="s">par-projeto.web.app</div></div>
       <span class="ob">Grátis</span>
     </div>
   </div>
 
   <!-- ================= Celular ================= -->
-  <div id="phone"><div id="app"><div class="ui" id="ui">
-    <h3>Praia 2027</h3><div class="sub">4 pessoas · casa na praia</div>
-    <div class="card" id="c-total"><div class="eyebrow">Total da viagem</div><div class="big" id="v-total">R$ 0,00</div>
-      <div class="t2" style="font-size:12.5px;margin-top:3px" id="v-cada">R$ 0,00 pra cada um</div></div>
-    <div class="card">
-      <div class="row" id="g1" style="opacity:0"><span class="av" style="background:#e3a21a">R</span><div class="grow"><div class="t1">Casa na praia</div><div class="t2">Rafa pagou</div></div><div class="val">R$ 2.400,00</div></div>
-      <div class="row" id="g2" style="opacity:0"><span class="av" style="background:#ff8a5b">B</span><div class="grow"><div class="t1">Mercado</div><div class="t2">Bia pagou</div></div><div class="val">R$ 600,00</div></div>
-      <div class="row" id="g3" style="opacity:0"><span class="av" style="background:#5b8fd6">L</span><div class="grow"><div class="t1">Gasolina</div><div class="t2">Léo pagou</div></div><div class="val">R$ 360,00</div></div>
-    </div>
-    <div class="card" id="c-deve" style="opacity:0"><div class="eyebrow" style="margin-bottom:10px">Quem deve pra quem</div>
-      <div class="row"><span class="av" style="background:#7b63f0">A</span><div class="grow t1">Ana → Rafa</div><span class="pill" id="p1">R$ 840</span></div>
-      <div class="row"><span class="av" style="background:#5b8fd6">L</span><div class="grow t1">Léo → Rafa</div><span class="pill" id="p2">R$ 480</span></div>
-      <div class="row"><span class="av" style="background:#ff8a5b">B</span><div class="grow t1">Bia → Rafa</div><span class="pill" id="p3">R$ 240</span></div>
-    </div>
-  </div></div></div>
+  <div id="phone"><div id="app"></div></div>
 
   <div id="flash"></div>
   <div id="placa"></div>
@@ -188,6 +176,7 @@ const vis = (t, a, b, fi = 300, fo = 300) => Math.min(prog(t, a, a + fi), 1 - pr
 const ruido = (t, k) => Math.sin(t * 0.091 + k) * 0.6 + Math.sin(t * 0.173 + k * 2.3) * 0.4;
 </script>
 <script src="../conversa/bonecos.js"></script>
+<script src="../conversa/celular.js"></script>
 <script>
 // ------------------------------------------------------------------ linha do tempo
 const AGENDA = [], SFX = [], MARCA = {};
@@ -381,23 +370,21 @@ function render(t) {
       pos(el, 270 + Math.cos(ang) * (120 + p * 140), 360 + Math.sin(ang) * (90 + p * 120), Math.sin(p * Math.PI) * 1.3, p * 200, p > 0 && p < 1 ? 1 : 0);
     });
 
-    // celular: lançamentos entrando, total subindo, quem deve pra quem
+    // celular (telas reais do grupo Praia 2027): os lançamentos, depois quem pagou o quê e quem deve
     const base = wt("05", "PAR") + 400;
-    const g = [0, 200, 400].map((d) => prog(t, base + d, base + d + 260));
-    ["#g1", "#g2", "#g3"].forEach((id, i) => { $(id).style.opacity = g[i]; $(id).style.transform = `translateX(${(1 - out(g[i])) * 30}px)`; });
-    const total = 2400 * out(g[0]) + 600 * out(g[1]) + 360 * out(g[2]);
-    const brl = (v) => "R$ " + v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    $("#v-total").textContent = brl(total);
-    $("#v-cada").textContent = brl(total / 4) + " pra cada um";
-    const dv = prog(t, a06.fala - 100, a06.fala + 250);
-    $("#c-deve").style.opacity = dv;
-    $("#c-total").classList.toggle("hl", t > a06.fala - 100 && t < fimCel);
-    $("#ui").style.transform = `translateY(${-ease(prog(t, a06.fala - 100, a06.fala + 400)) * 40}px)`;
+    const noPar = t >= a06.fala - 150;
+    TELAS.transacoes.mostrar(noPar ? 0 : 1); TELAS.par.mostrar(noPar ? 1 : 0);
+    TELAS.transacoes.rolar(540);
+    // destaque vai descendo: gasolina, mercado, casa na praia (um a cada 200 ms)
+    const linha = [656, 716, 826][Math.max(0, Math.min(2, Math.floor((t - base) / 200)))];
+    TELAS.transacoes.marcar(8, linha, 374, 58, vis(t, base - 50, a06.fala - 200, 150, 150));
+    TELAS.par.rolar(236); // a conta do grupo (negativa) fica escondida atrás da barra de cima
+    TELAS.par.marcar(8, 300, 374, 110, vis(t, a06.fala, wt("06", "cada"), 200, 200));
   } else placa(t, "", 0);
 
   const ph = $("#phone");
   ph.style.opacity = phOp > 0 ? 1 : 0;
-  ph.style.transform = `translate(${(540 - 310 * 0.74) / 2}px, ${170 + (1 - back(phOp)) * 700}px) scale(0.74) rotate(${(1 - out(phOp)) * 8}deg)`;
+  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${172 + (1 - back(phOp)) * 700}px) scale(0.82) rotate(${(1 - out(phOp)) * 8}deg)`;
 
   if (fim) {
     const f0 = M.fim;
@@ -433,7 +420,7 @@ function render(t) {
     }
   }
   if (cap.dataset.h !== html) { cap.innerHTML = html; cap.dataset.h = html; }
-  cap.style.top = (phOp > 0.05 ? 780 : 540) + "px";
+  cap.style.top = (phOp > 0.05 ? 790 : 540) + "px";
   cap.style.transform = `scale(${0.7 + pop * 0.3}) rotate(${(1 - pop) * -4}deg)`;
 }
 const falandoQuem = (t) => AGENDA.find((a) => t >= a.fala - 150 && t <= a.fim + 150 && a.cena !== "fim")?.quem;
@@ -442,6 +429,7 @@ const falandoQuem = (t) => AGENDA.find((a) => t >= a.fala - 150 && t <= a.fim + 
 for (const n of ["ana", "rafa", "bia", "leo"]) criar(n, n, "#ly-praia");
 for (const n of ["ana", "rafa", "bia", "leo"]) criar(n + "5", n, "#ly-fim");
 criarFx();
+const TELAS = { transacoes: telaReal("#app", "v2-praia-transacoes"), par: telaReal("#app", "v2-praia-par") };
 agendar();
 sons();
 window.AGENDA = AGENDA.map(({ id, start }) => ({ id, start }));

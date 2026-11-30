@@ -13,13 +13,15 @@
     - abrir no navegador e clicar em "Assistir" (toca as vozes junto);
     - gravar quadro a quadro com som: node promo/conversa/gravar.mjs (usa ?gravar).
 -->
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 <script src="boca.js"></script>
+<script src="celular.js"></script>
 <style>
   :root {
     --page: #f3f4f6; --surface: #fff; --ink: #16161d; --ink-2: #5f6070; --line: #e4e5ea;
-    --purple: #6d54ec; --purple-soft: #ece9fc; --green: #1f9d6a; --red: #d9485f;
+    --purple: #2563eb; --purple-soft: #eaf1ff; --green: #1f9d6a; --red: #d9485f;
     --font: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    --brand: "Inter Display", "Inter", system-ui, sans-serif;
+    --brand: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #111; overflow: hidden; }
@@ -54,7 +56,10 @@
   #app { position: relative; width: 290px; height: 628px; border-radius: 36px; overflow: hidden; background: var(--page); }
   .tela { position: absolute; inset: 0; opacity: 0; }
   .tela img { width: 290px; display: block; }
-  .ui { padding: 54px 16px 16px; font-size: 13px; }
+  .ui { padding: 54px 16px 16px; font-size: 13px; font-family: var(--brand); }
+  .valor { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 12px 28px 16px; border-radius: 20px; background: #fff; border: 5px solid #2b2233; box-shadow: 0 8px 0 #2b2233;
+    font: 900 72px/1 "Inter Display", Inter, sans-serif; letter-spacing: -.03em; color: #16161d; text-align: center; opacity: 0; }
+  .valor small { display: block; font: 800 19px/1.2 var(--brand); letter-spacing: .06em; text-transform: uppercase; color: var(--purple); margin-bottom: 4px; }
   .ui h3 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 2px; }
   .ui .sub { color: var(--ink-2); font-size: 12.5px; margin-bottom: 14px; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
@@ -117,8 +122,8 @@
       <rect x="760" y="120" width="150" height="104" rx="6" fill="#fff" stroke="#d8c7b1" stroke-width="8" />
       <path d="M776 208 L816 160 L846 192 L866 172 L896 208 Z" fill="#9fd3c7" />
       <circle cx="878" cy="148" r="12" fill="#f2b33d" />
-      <rect x="930" y="140" width="80" height="80" rx="6" fill="#ece9fc" stroke="#d8c7b1" stroke-width="8" />
-      <rect x="952" y="162" width="20" height="20" fill="#6d54ec" /><rect x="962" y="172" width="20" height="20" fill="none" stroke="#16161d" stroke-width="4" />
+      <rect x="930" y="140" width="80" height="80" rx="6" fill="#eaf1ff" stroke="#d8c7b1" stroke-width="8" />
+      <rect x="952" y="162" width="20" height="20" fill="#2563eb" /><rect x="962" y="172" width="20" height="20" fill="none" stroke="#16161d" stroke-width="4" />
       <circle cx="640" cy="150" r="34" fill="#fff" stroke="#d8c7b1" stroke-width="6" />
       <path id="ponteiro" d="M640 150 L640 128" stroke="#16161d" stroke-width="4" stroke-linecap="round" />
       <path d="M640 150 L654 158" stroke="#16161d" stroke-width="4" stroke-linecap="round" />
@@ -159,7 +164,7 @@
         <text x="563" y="466" font-size="11" font-weight="700" fill="#16161d" font-family="Inter">R$ 187,40</text></g>
       <g transform="rotate(8 640 455)"><rect x="606" y="438" width="62" height="38" rx="3" fill="#fff" stroke="#e0d6c7" stroke-width="2" />
         <text x="612" y="454" font-size="9" font-weight="800" fill="#1f9d6a" font-family="Inter">MERCADO</text>
-        <text x="612" y="468" font-size="10" font-weight="700" fill="#16161d" font-family="Inter">R$ 412,90</text></g>
+        <text x="612" y="468" font-size="10" font-weight="700" fill="#16161d" font-family="Inter">R$ 680,00</text></g>
     </svg>
     <div class="layer" id="ly-casa"></div>
   </div>
@@ -212,11 +217,11 @@
   <!-- ================= FINAL ================= -->
   <div class="scene" id="sc-fim" style="opacity:0">
     <svg class="bg" viewBox="0 0 1280 720" width="1280" height="720">
-      <rect x="-180" y="-200" width="440" height="440" rx="4" fill="#ece9fc" id="fsq1" />
+      <rect x="-180" y="-200" width="440" height="440" rx="4" fill="#eaf1ff" id="fsq1" />
       <rect x="1040" y="500" width="400" height="400" rx="4" fill="none" stroke="rgba(22,22,29,.05)" stroke-width="30" id="fsq2" />
     </svg>
     <div class="lockup" id="lockup">
-      <svg viewBox="0 0 94 104" width="118" height="130" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
+      <svg viewBox="0 0 94 104" width="118" height="130" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#2563eb" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
       <span class="name" id="fim-nome">PAR<span class="dot">.</span></span>
     </div>
     <div id="fim-tag">Finanças em grupo, sem atrito.</div>
@@ -227,39 +232,22 @@
 
   <!-- ================= Celular ================= -->
   <div id="phone"><div id="app">
-    <div class="tela" id="t-par"><img src="../telas/par.jpg" alt="" /></div>
     <div class="tela" id="t-grupo"><div class="ui">
       <h3>Novo grupo</h3><div class="sub">Quem divide as contas com você?</div>
       <div class="card"><div class="eyebrow">Nome do grupo</div><div class="big" style="font-size:24px" id="g-nome"></div></div>
       <div class="card"><div class="eyebrow" style="margin-bottom:10px">Quem faz parte · <span id="g-n">0</span></div><div class="chips" id="g-chips"></div></div>
-      <div class="card" style="display:flex;gap:8px;align-items:center"><span class="pill" style="background:#ece9fc;color:#6d54ec">Dividir</span><span style="font-weight:600">em partes iguais</span></div>
+      <div class="card" style="display:flex;gap:8px;align-items:center"><span class="pill" style="background:#eaf1ff;color:#2563eb">Dividir</span><span style="font-weight:600">em partes iguais</span></div>
       <span class="btn" id="g-btn">Criar grupo</span>
     </div></div>
-    <div class="tela" id="t-fut"><div class="ui">
-      <h3>Fut de quinta</h3><div class="sub">7 pessoas · churrasco depois do jogo</div>
-      <div class="card" id="f-total"><div class="eyebrow">Total do rolê</div><div class="big" id="f-valor">R$ 0,00</div>
-        <div class="t2" style="font-size:12.5px;margin-top:4px" id="f-cada">R$ 0,00 pra cada um</div></div>
-      <div class="card" id="f-lista">
-        <div class="row" id="f-l1" style="opacity:0"><span class="ico" style="background:#fdf1d6"><svg viewBox="0 0 24 24"><path d="M6 7h10v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#f2b33d"/><path d="M16 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2" fill="none" stroke="#c98a12" stroke-width="2"/><path d="M5 7a3 3 0 0 1 3-4 3 3 0 0 1 5 0 3 3 0 0 1 4 4z" fill="#fff" stroke="#e0d6c7"/></svg></span>
-          <div class="grow"><div class="t1">Cerveja</div><div class="t2">Rafa pagou</div></div><div class="val">R$ 180,00</div></div>
-        <div class="row" id="f-l2" style="opacity:0"><span class="ico" style="background:#fbe3dc"><svg viewBox="0 0 24 24"><path d="M4 12c0-5 6-8 11-7s6 6 4 9-6 6-10 5-5-3-5-7z" fill="#b5502f"/><ellipse cx="14" cy="11" rx="3" ry="2.4" fill="#fff" opacity=".85"/></svg></span>
-          <div class="grow"><div class="t1">Carne e carvão</div><div class="t2">Rafa pagou</div></div><div class="val">R$ 240,00</div></div>
-      </div>
-      <div class="card" id="f-deve" style="opacity:0"><div class="eyebrow" style="margin-bottom:8px">Quem deve pra quem</div>
-        <div class="row"><span class="av" style="background:#2fa58f">L</span><div class="grow t1" style="font-weight:600">Léo e mais 5 → Rafa</div><span class="pill" style="background:#e3f5ec;color:#1f9d6a">R$ 60 cada</span></div></div>
-      <div class="card" id="f-cerv" style="opacity:0"><div class="eyebrow">Cerveja este mês</div><div class="row" style="justify-content:space-between"><div class="big" style="font-size:26px;white-space:nowrap">R$ 400,00</div>
-        <span class="pill" style="background:#fbe3e7;color:#d9485f">+60% vs. out.</span></div>
-        <div class="bars"><div style="height:40%"></div><div style="height:60%"></div><div style="height:14%"></div><div style="height:90%"></div></div>
-        <div class="lbl"><span>sem 1</span><span>sem 2</span><span>sem 3</span><span>sem 4</span></div></div>
-      <div class="toast" id="f-toast"><span class="ico" style="background:#6d54ec"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg></span>
-        <div><b>Meta criada</b>Cerveja: até R$ 250 por mês</div></div>
-    </div></div>
+  </div></div>
   </div></div>
 
   <div id="wipe"><div class="t" id="wipe-t"><small>Mais tarde...</small>Fut + churrasco</div>
     <svg id="bola" viewBox="0 0 70 70"><circle cx="35" cy="35" r="32" fill="#fff" stroke="#16161d" stroke-width="3"/><path d="M35 20 L47 29 L42 43 H28 L23 29 Z" fill="#16161d"/><path d="M35 20 V5 M47 29 L62 24 M42 43 L50 58 M28 43 L20 58 M23 29 L8 24" stroke="#16161d" stroke-width="3"/></svg>
   </div>
 
+  <div class="valor" id="v-deve"><small>A Ana deve pro Léo</small>R$ 831,25</div>
+  <div class="valor" id="v-cada"><small>R$ 420 ÷ 7 amigos</small>R$ 60 cada</div>
   <div id="legenda"><span class="quem" id="leg-quem"></span><span class="txt" id="leg-txt"></span></div>
 </div>
 
@@ -278,7 +266,7 @@ const vis = (t, a, b, fi = 300, fo = 300) => Math.min(prog(t, a, a + fi), 1 - pr
 
 // ------------------------------------------------------------------ personagens
 const PERS = {
-  ana:  { nome: "Ana",  cor: "#6d54ec", pele: "#f1c3a0", camisa: "#6d54ec", calca: "#2e3a59", cabelo: "#3b2418", tipo: "ana" },
+  ana:  { nome: "Ana",  cor: "#8b5cf6", pele: "#f1c3a0", camisa: "#8b5cf6", calca: "#2e3a59", cabelo: "#3b2418", tipo: "ana" },
   leo:  { nome: "Léo",  cor: "#2fa58f", pele: "#e8b48f", camisa: "#2fa58f", calca: "#3d3d4a", cabelo: "#2b1d14", tipo: "leo" },
   leoF: { nome: "Léo",  cor: "#2fa58f", pele: "#e8b48f", camisa: "#2f6fd6", calca: "#1d3f80", cabelo: "#2b1d14", tipo: "leo", fut: "7" },
   rafa: { nome: "Rafa", cor: "#e3a21a", pele: "#a86b45", camisa: "#f6c744", calca: "#1f7a4d", cabelo: "#1d140e", tipo: "rafa", fut: "10" },
@@ -359,6 +347,25 @@ function criar(key, layer) {
 const AGENDA = []; // { id, quem, start, fim, fala, env, lead }
 const SFX = [];    // { tipo, start }
 const MARCA = {};
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+// tempo (absoluto) em que a palavra começa na fala `id`
+function wpal(id, palavra) {
+  const a = AGENDA.find((x) => x.id === id);
+  const p = (BOCA[id].palavras || []).find(([w]) => norm(w).startsWith(norm(palavra)));
+  return p ? a.start + p[1] : a.fala;
+}
+// efeitos (sons em ../historia/sons; a campainha é gerada no gravar/preview)
+function sons() {
+  const f = (id) => AGENDA.find((a) => a.id === id);
+  const s = (tipo, start, vol) => SFX.push({ tipo, start, vol });
+  s("whoosh", 200, 0.5);
+  s("pop", f("03").fala + 1200, 0.5); s("impacto", f("04").fala + 2200, 0.5); s("moeda", f("04").fala + 2350, 0.4);
+  s("pop", f("08").fala + 900, 0.5);
+  s("whoosh", MARCA.wipe, 0.7); s("impacto", MARCA.wipe + 450, 0.5);
+  s("notif", f("09").fala - 400, 0.5); s("impacto", f("10").fala - 100, 0.6); s("kaching", f("10").fala + 150, 0.5);
+  s("pop", wpal("10", "quatrocentos") - 300, 0.5); s("impacto", wpal("11", "limite"), 0.6);
+  s("whoosh", MARCA.fim, 0.6);
+}
 function agendar() {
   let t = 700;
   const corte = (env) => {
@@ -472,15 +479,21 @@ function render(t) {
   const a08 = AGENDA.find((a) => a.id === "08"), a09 = AGENDA.find((a) => a.id === "09");
   const a10 = AGENDA.find((a) => a.id === "10"), a11 = AGENDA.find((a) => a.id === "11");
   const tela = (id, o) => ($(id).style.opacity = o);
+  const posV = (id, x, y, sc, rot, o) => { const el = $(id); el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${sc}) rotate(${rot}deg)`; el.style.opacity = o; };
+  $("#v-deve").style.opacity = 0; $("#v-cada").style.opacity = 0; // cada cena mostra o seu
   if (t < M.wipe) {
-    const p1 = vis(t, a03.fala + 1200, a04.fim + 150, 500, 400);
+    const p1 = vis(t, a03.fala + 1200, a04.fala + 2200, 500, 400);
     const p2 = vis(t, a08.fala + 900, M.wipe - 300, 500, 300);
     phOp = Math.max(p1, p2);
     phY = 26 + (1 - out(Math.max(p1, p2))) * 120;
-    tela("#t-par", p1 > 0 ? 1 : 0); tela("#t-grupo", p2 > 0 ? 1 : 0); tela("#t-fut", 0);
-    // rola a tela do Par até o "Você / Ana"
-    const sc = ease(prog(t, a03.fala + 2600, a03.fala + 3600)) * 120 + ease(prog(t, a04.fala + 400, a04.fala + 1400)) * 200;
-    $("#t-par img").style.transform = `translateY(${-sc}px)`;
+    for (const tl of Object.values(TELAS)) tl.mostrar(0);
+    TELAS.par.mostrar(p1 > 0 ? 1 : 0); tela("#t-grupo", p2 > 0 ? 1 : 0);
+    // Par do casal (tela real): "quem pagou o quê" na fala 03, "Ana te deve" na 04
+    TELAS.par.rolar(0);
+    if (t < a04.fala - 100) TELAS.par.marcar(8, 296, 374, 100, vis(t, wpal("03", "cada"), a03.fim, 200, 200));
+    else TELAS.par.marcar(8, 410, 374, 184, vis(t, a04.fala, a04.fala + 2100, 200, 200));
+    const pd = prog(t, a04.fala + 2200, a04.fala + 2500);
+    posV("#v-deve", 640, 190, pd > 0 ? 1.6 - back(pd) * 0.6 : 0, -3, pd > 0 ? 1 - prog(t, a04.fim + 200, a04.fim + 450) : 0);
     // novo grupo: nome digitado e as pessoas entrando
     const nome = "Fut de quinta";
     const pn = prog(t, a08.fala + 1400, a08.fala + 2300);
@@ -525,28 +538,20 @@ function render(t) {
       $("#luzes").innerHTML = l;
     }
     [...$("#luzes").querySelectorAll(".lz")].forEach((c, i) => c.setAttribute("opacity", 0.75 + Math.sin(t / 300 + i * 1.7) * 0.25));
-    // celular com o grupo do fut
-    phOp = vis(t, a09.fala - 400, M.fim - 200, 500, 350);
+    // celular com as telas reais do grupo Fut de quinta: lançamentos de hoje e o orçamento da cerveja
+    const w10 = wpal("10", "quatrocentos");
+    phOp = Math.max(vis(t, a09.fala - 400, a10.fala - 150, 500, 300), vis(t, w10 - 300, M.fim - 200, 400, 350));
     phY = 26 + (1 - out(phOp)) * 120;
-    tela("#t-par", 0); tela("#t-grupo", 0); tela("#t-fut", 1);
-    const l1 = prog(t, a09.fala + 1300, a09.fala + 1650), l2 = prog(t, a09.fala + 3500, a09.fala + 3850);
-    $("#f-l1").style.opacity = l1; $("#f-l1").style.transform = `translateX(${(1 - out(l1)) * 30}px)`;
-    $("#f-l2").style.opacity = l2; $("#f-l2").style.transform = `translateX(${(1 - out(l2)) * 30}px)`;
-    const total = 180 * out(prog(t, a09.fala + 1300, a09.fala + 1900)) + 240 * out(prog(t, a09.fala + 3500, a09.fala + 4100));
-    const brl = (v) => "R$ " + v.toFixed(2).replace(".", ",");
-    $("#f-valor").textContent = brl(total);
-    $("#f-cada").textContent = brl(total / 7) + " pra cada um";
-    const dv = prog(t, a10.fala - 200, a10.fala + 200);
-    $("#f-deve").style.opacity = dv;
-    $("#f-total").classList.toggle("hl", t > a10.fala - 200 && t < a10.fala + 1500);
-    const cv = prog(t, a10.fala + 2200, a10.fala + 2600);
-    $("#f-cerv").style.opacity = cv;
-    $("#f-cerv").classList.toggle("hl", cv > 0);
-    [...$("#f-cerv .bars").children].forEach((b, i) => (b.style.transform = `scaleY(${out(prog(t, a10.fala + 2400 + i * 180, a10.fala + 2900 + i * 180))})`));
-    // a tela sobe pra caber o card da cerveja
-    $("#t-fut .ui").style.transform = `translateY(${-ease(prog(t, a10.fala + 2100, a10.fala + 2700)) * 170}px)`;
-    const ts = prog(t, a11.fim - 500, a11.fim - 150);
-    $("#f-toast").style.opacity = ts; $("#f-toast").style.transform = `translateY(${(1 - back(ts)) * 40}px)`;
+    tela("#t-grupo", 0);
+    const noOrc = t >= w10 - 400;
+    TELAS.par.mostrar(0); TELAS.futTx.mostrar(noOrc ? 0 : 1); TELAS.futOrc.mostrar(noOrc ? 1 : 0);
+    TELAS.futTx.rolar(560);
+    const wcar = wpal("09", "Carne");
+    TELAS.futTx.marcar(8, t < wcar - 100 ? 700 : 640, 374, 56, vis(t, wpal("09", "cerveja") - 100, a09.fim + 200, 150, 200));
+    const pc = prog(t, a10.fala - 100, a10.fala + 200);
+    posV("#v-cada", 640, 190, pc > 0 ? 1.6 - back(pc) * 0.6 : 0, -4, pc > 0 ? 1 - prog(t, w10 - 450, w10 - 250) : 0);
+    TELAS.futOrc.rolar(520);
+    TELAS.futOrc.marcar(8, 730, 374, 184, noOrc ? 0.6 + 0.4 * Math.abs(Math.sin((t - w10) / 260)) * (t > wpal("11", "limite") - 200 ? 1 : 0.4) : 0);
   }
   phone(t, phX, phY, phS, phOp);
 
@@ -593,7 +598,11 @@ function render(t) {
 criar("ana", "#ly-casa"); criar("leo", "#ly-casa"); criar("rafa", "#ly-casa");
 criar("leoF", "#ly-churras"); criar("rafa2", "#ly-churras");
 criar("ana3", "#ly-fim"); criar("leo3", "#ly-fim"); criar("rafa3", "#ly-fim");
+const TELAS = { par: telaReal("#app", "v2-par"), futTx: telaReal("#app", "v2-fut-transacoes"), futOrc: telaReal("#app", "v2-fut-orcamento") };
 agendar();
+sons();
+window.PASTA_SONS = "../historia/sons";
+window.MUSICA = { arquivo: "../historia/sons/musica.wav", vol: 0.26 };
 window.seek = render;
 
 const gravar = location.search.includes("gravar");
@@ -615,6 +624,7 @@ Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode()
     b.remove();
     const ac = new AudioContext();
     const audios = AGENDA.map((a) => Object.assign(new Audio(`audio/${a.id}.mp3`), { preload: "auto" }));
+    const musica = Object.assign(new Audio(MUSICA.arquivo), { loop: true, volume: 0.13 }); musica.play();
     const t0 = performance.now();
     const tocados = new Set();
     const ding = (at) => { for (const [f, d] of [[830, 0], [660, 0.45]]) { const o = ac.createOscillator(), g = ac.createGain();
@@ -624,7 +634,8 @@ Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode()
     (function loop() {
       const t = performance.now() - t0;
       AGENDA.forEach((a, i) => { if (t >= a.start && !tocados.has(a.id)) { tocados.add(a.id); audios[i].play(); } });
-      SFX.forEach((s) => { if (t >= s.start && !tocados.has(s.tipo)) { tocados.add(s.tipo); ding(ac.currentTime); } });
+      SFX.forEach((s, i) => { if (t >= s.start && !tocados.has("s" + i)) { tocados.add("s" + i);
+        if (s.tipo === "campainha") ding(ac.currentTime); else Object.assign(new Audio(`${PASTA_SONS}/${s.tipo}.wav`), { volume: Math.min(1, s.vol ?? 0.6) }).play(); } });
       render(Math.min(t, TOTAL));
       if (t < TOTAL) requestAnimationFrame(loop);
     })();

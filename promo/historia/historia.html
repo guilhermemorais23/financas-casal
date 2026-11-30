@@ -14,13 +14,15 @@
   Assistir: abrir no navegador e clicar em "Assistir".
   Gravar:   node promo/conversa/gravar.mjs saida.mp4 ../historia/historia.html
 -->
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
 <script src="boca.js"></script>
 <style>
   :root {
     --ink: #16161d; --page: #f3f4f6; --line: #e4e5ea; --ink-2: #5f6070;
-    --purple: #6d54ec; --purple-soft: #ece9fc; --gold: #f2b33d; --red: #e2483d; --green: #1f9d6a;
+    --purple: #2563eb; --purple-soft: #eaf1ff; --gold: #f2b33d; --red: #e2483d; --green: #1f9d6a;
     --font: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    --brand: "Inter Display", "Inter", system-ui, sans-serif;
+    --brand: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --capfont: "Inter Display", "Inter", system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; background: #111; overflow: hidden; }
@@ -38,7 +40,7 @@
     box-shadow: inset 0 0 0 3px var(--gold), 0 8px 0 rgba(0,0,0,.18);
     font: 800 30px/1.12 var(--brand); letter-spacing: -.01em; white-space: pre-line; translate: -50% 0;
   }
-  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 64px/1.05 var(--brand); letter-spacing: -.02em; color: #fff;
+  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 64px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
     -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
   #cap span { display: inline-block; margin: 0 7px; }
   #cap .agora { color: #ffd84a; }
@@ -75,7 +77,7 @@
 
   /* cartelas de transição */
   .cartela { position: absolute; inset: 0; display: grid; place-items: center; transform: translateX(101%); }
-  .cartela .t { color: #fff; font: 900 74px/1 var(--brand); letter-spacing: -.03em; text-align: center;
+  .cartela .t { color: #fff; font: 900 74px/1 var(--capfont); letter-spacing: -.03em; text-align: center;
     -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 8px 0 #16161d; }
 
   /* final */
@@ -184,44 +186,30 @@
   <!-- ================= Final ================= -->
   <div class="scene" id="sc-fim" style="opacity:0">
     <svg class="bg" viewBox="0 0 540 960" width="540" height="960">
-      <rect x="-120" y="-130" width="300" height="300" rx="4" fill="#ddd6fb" id="fsq1" />
+      <rect x="-120" y="-130" width="300" height="300" rx="4" fill="#cddcfb" id="fsq1" />
       <rect x="400" y="560" width="280" height="280" rx="4" fill="none" stroke="rgba(22,22,29,.06)" stroke-width="24" />
     </svg>
     <div class="lockup" id="lockup">
-      <svg viewBox="0 0 94 104" width="86" height="95" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
+      <svg viewBox="0 0 94 104" width="86" height="95" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#2563eb" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
       <span class="name">PAR<span class="dot">.</span></span>
     </div>
     <div id="fim-tag">Sozinho ou <em>a dois</em>,<br />seu dinheiro no lugar.</div>
     <div class="layer" id="ly-fim"></div>
     <div class="layer" id="fx-fim"></div>
     <div id="cta">
-      <span class="ic"><svg viewBox="0 0 94 104" width="40" height="44"><rect x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg></span>
+      <span class="ic"><svg viewBox="0 0 94 104" width="40" height="44"><rect x="6" y="14" width="46" height="46" fill="#2563eb" /><rect x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg></span>
       <div><div class="n">PAR.</div><div class="s">par-projeto.web.app</div></div>
       <span class="ob">Grátis</span>
     </div>
   </div>
 
   <!-- ================= Celular ================= -->
-  <div id="phone"><div id="app">
-    <div class="tela" id="t-painel"><img src="../telas/painel.jpg" alt="" /></div>
-    <div class="tela" id="t-convite"><div class="ui">
-      <div class="card" style="text-align:center;padding:22px 16px">
-        <div style="display:flex;justify-content:center;margin-bottom:12px"><span class="av" style="background:#5b8fd6;width:56px;height:56px;font-size:24px">L</span></div>
-        <div style="font-size:19px;font-weight:800;letter-spacing:-.02em">Léo te chamou pro grupo</div>
-        <div style="font-size:26px;font-weight:800;color:#6d54ec;margin:6px 0 4px;letter-spacing:-.02em">Nossa casa</div>
-        <div style="color:#5f6070">Aluguel, mercado e contas da casa</div>
-      </div>
-      <div class="card"><div class="eyebrow" style="margin-bottom:10px">Quem faz parte</div>
-        <div style="display:flex;gap:10px;align-items:center"><span class="av" style="background:#5b8fd6">L</span><b style="flex:1">Léo</b><span class="av" id="av-ana" style="background:#7b63f0;opacity:.25">A</span><b id="nm-ana" style="opacity:.25">Ana</b></div></div>
-      <div class="card"><div class="eyebrow">Aluguel · dividido</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-weight:800;font-size:17px"><span>R$ 2.400,00</span><span style="color:#1f9d6a">R$ 1.200 cada</span></div></div>
-      <span class="btn" id="btn-entrar">Entrar no grupo</span>
-      <span class="tap" id="tap"></span>
-    </div></div>
+  <div id="phone"><div id="app"></div></div>
     <div class="tela" id="t-par"><img src="../telas/par.jpg" alt="" /></div>
   </div></div>
 
   <div class="cartela" id="c-ateque" style="background:#e2486e"><div class="t">Até<br />que...</div></div>
-  <div class="cartela" id="c-tres" style="background:#6d54ec"><div class="t">3 meses<br />depois</div></div>
+  <div class="cartela" id="c-tres" style="background:#2563eb"><div class="t">3 meses<br />depois</div></div>
   <div id="flash"></div>
   <div id="placa"></div>
   <div id="cap"></div>
@@ -239,6 +227,7 @@ const vis = (t, a, b, fi = 300, fo = 300) => Math.min(prog(t, a, a + fi), 1 - pr
 const ruido = (t, k) => Math.sin(t * 0.091 + k) * 0.6 + Math.sin(t * 0.173 + k * 2.3) * 0.4;
 </script>
 <script src="../conversa/bonecos.js"></script>
+<script src="../conversa/celular.js"></script>
 <script>
 // ------------------------------------------------------------------ linha do tempo
 const AGENDA = [], SFX = [], MARCA = {};
@@ -415,7 +404,7 @@ function render(t) {
     const sh = [tremor(t, wt("01", "cinco"), 320, 14), tremor(t, a02.fim - 200, 300, 9)].reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
     aplicaCam($("#sc-sozinho"), c, sh);
     const ph = vis(t, wt("03", "PAR") - 150, a03.fim + 200, 350, 250);
-    phOp = ph; phTela = "#t-painel"; MODO_CEL = phOp;
+    phOp = ph; phTela = t < wt("03", "sabia") ? "painel" : "analises"; MODO_CEL = phOp;
     pose(CH.leo1, t, { x: 270, y: 930, s: 1.12, quem: "leo", olhar: 0 });
     // notas fugindo no "sumia" e voltando no "sabia"
     const sai = wt("01", "sumia"), volta = wt("03", "sabia");
@@ -480,17 +469,13 @@ function render(t) {
     // celular: convite (fala 07) e a tela do Par com os dois (fala 08)
     const p1 = vis(t, wt("07", "chamei") - 150, a08.fala + 200, 350, 1);
     const p2 = vis(t, a08.fala + 200, M.fim - 150, 1, 250);
-    phOp = Math.max(p1, p2); phTela = p2 > 0 ? "#t-par" : "#t-convite"; MODO_CEL = phOp;
-    const ent = prog(t, a07.fim, a07.fim + 250);
-    $("#tap").style.opacity = Math.sin(ent * Math.PI);
-    $("#tap").style.left = "145px"; $("#tap").style.top = "410px";
-    $("#tap").style.transform = `scale(${0.5 + ent})`;
-    $("#btn-entrar").style.transform = `scale(${1 - Math.sin(ent * Math.PI) * 0.06})`;
-    $("#av-ana").style.opacity = $("#nm-ana").style.opacity = 0.25 + 0.75 * ent;
-    $("#btn-entrar").textContent = ent > 0.5 ? "Você entrou!" : "Entrar no grupo";
-    $("#btn-entrar").style.background = ent > 0.5 ? "#1f9d6a" : "";
-    $("#t-par img").style.transform = `translateY(${-ease(prog(t, a08.fala + 900, a08.fala + 1900)) * 120}px)`;
-    pose(CH.ana4, t, { x: xs.ana, y: 924, s: 1, quem: "ana", olhar: 1 });
+    phOp = Math.max(p1, p2); phTela = p2 > 0 ? "par" : "convite"; MODO_CEL = phOp;
+    // toque no "Entrar no grupo" no fim da fala 07
+    TELAS.convite.tocar(195, 520 - 24, prog(t, a07.fim - 150, a07.fim + 250));
+    // no Par: destaca "quem pagou o quê" e depois a conta da casa
+    TELAS.par.rolar(0);
+    TELAS.par.marcar(8, 296, 374, 100, vis(t, a08.fala + 300, wt("08", "Gostei") - 100, 200, 200));
+        pose(CH.ana4, t, { x: xs.ana, y: 924, s: 1, quem: "ana", olhar: 1 });
     pose(CH.leo4, t, { x: xs.leo, y: 924, s: 1, quem: "leo", olhar: -1 });
     coracoes(CORACOES_FIM, t, wt("08", "Gostei"), 270, 760);
   }
@@ -522,11 +507,12 @@ function render(t) {
   $("#flash").style.opacity = Math.max(1 - prog(t, corte3, corte3 + 250), 0) * (t >= corte3 ? 0.9 : 0);
 
   // celular
-  for (const id of ["#t-painel", "#t-convite", "#t-par"]) tela(id, id === phTela ? 1 : 0);
-  if (phTela === "#t-painel") $("#t-painel img").style.transform = `translateY(${-ease(prog(t, wt("03", "semana"), a03.fim)) * 260}px)`;
+  for (const [k, tl] of Object.entries(TELAS)) tl.mostrar(k === phTela ? 1 : 0);
+  if (phTela === "painel") TELAS.painel.rolar(0);
+  if (phTela === "analises") { TELAS.analises.rolar(lerp(520, 700, ease(prog(t, wt("03", "sabia"), wt("03", "sabia") + 600)))); }
   const ph = $("#phone");
   ph.style.opacity = phOp > 0 ? 1 : 0;
-  ph.style.transform = `translate(${(540 - 310 * 0.74) / 2}px, ${170 + (1 - back(phOp)) * 700}px) scale(0.74) rotate(${(1 - out(phOp)) * 8}deg)`;
+  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${172 + (1 - back(phOp)) * 700}px) scale(0.82) rotate(${(1 - out(phOp)) * 8}deg)`;
 
   // legenda palavra por palavra (a narração final não tem legenda: o texto já está na tela)
   const cap = $("#cap");
@@ -542,7 +528,7 @@ function render(t) {
     }
   }
   if (cap.dataset.h !== html) { cap.innerHTML = html; cap.dataset.h = html; }
-  cap.style.top = (phOp > 0.05 || cena === "cafe" ? 846 : 680) + "px";
+  cap.style.top = (phOp > 0.05 ? 790 : cena === "cafe" ? 846 : 680) + "px";
   cap.style.transform = `scale(${0.7 + pop * 0.3}) rotate(${(1 - pop) * -4}deg)`;
 }
 
@@ -552,6 +538,7 @@ criar("ana2", "ana", "#ly-cafe"); criar("leo2", "leo", "#ly-cafe");
 criar("ana4", "ana", "#ly-mudanca"); criar("leo4", "leo", "#ly-mudanca");
 criar("ana5", "ana", "#ly-fim"); criar("leo5", "leo", "#ly-fim");
 criarFx();
+const TELAS = { painel: telaReal("#app", "v2-painel"), analises: telaReal("#app", "v2-analises"), convite: telaReal("#app", "v2-convite", { barras: false }), par: telaReal("#app", "v2-par") };
 agendar();
 sons();
 window.AGENDA = AGENDA.map(({ id, start }) => ({ id, start }));
