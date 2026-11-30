@@ -32,14 +32,14 @@ function prepareLayout() {
 }
 
 describe("menu sem as funções desligadas", () => {
-  it("no PC: Relatórios, Metas e Lista de compras somem; o resto fica", async () => {
+  it("no PC: Análises, Metas e Lista de compras somem; o resto fica", async () => {
     fakeAuth.user.preferences = prefsWithout("reports", "goals", "shopping");
     prepareLayout();
     const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 1280 });
     const nav = screen.getByRole("navigation", { name: "Menu principal" }).first();
     await expect.element(nav.getByRole("link", { name: "Painel" })).toBeVisible();
     await expect.element(nav.getByRole("link", { name: "Contas" })).toBeVisible();
-    await expect.element(nav.getByRole("link", { name: "Relatórios" })).not.toBeInTheDocument();
+    await expect.element(nav.getByRole("link", { name: "Análises" })).not.toBeInTheDocument();
     await expect.element(nav.getByRole("link", { name: "Metas" })).not.toBeInTheDocument();
     await expect.element(nav.getByRole("link", { name: "Lista de compras" })).not.toBeInTheDocument();
   });
@@ -53,7 +53,7 @@ describe("menu sem as funções desligadas", () => {
     expect(bottom.textContent).not.toContain("Contas");
     await screen.getByRole("button", { name: "Mais", exact: true }).click();
     const sheet = screen.getByRole("dialog", { name: "Mais opções" });
-    await expect.element(sheet.getByRole("link", { name: "Relatórios" })).toBeVisible();
+    await expect.element(sheet.getByRole("link", { name: "Análises" })).toBeVisible();
     await expect.element(sheet.getByRole("link", { name: "Metas" })).not.toBeInTheDocument();
   });
 
@@ -61,7 +61,7 @@ describe("menu sem as funções desligadas", () => {
     prepareLayout();
     const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 1280 });
     const nav = screen.getByRole("navigation", { name: "Menu principal" }).first();
-    for (const name of ["Relatórios", "Contas", "Metas", "Lista de compras"]) {
+    for (const name of ["Análises", "Contas", "Metas", "Lista de compras"]) {
       await expect.element(nav.getByRole("link", { name })).toBeVisible();
     }
   });

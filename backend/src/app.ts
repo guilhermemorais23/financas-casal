@@ -51,6 +51,7 @@ import { webhookHandler as pluggyWebhookHandler } from "./modules/openFinance/op
 import { pushRouter } from "./modules/push/push.routes";
 import { statementsRouter } from "./modules/statements/statements.routes";
 import { shoppingRouter } from "./modules/shopping/shopping.routes";
+import { sheetRouter } from "./modules/sheet/sheet.routes";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
 import {
   bootstrapHandler,
@@ -80,11 +81,17 @@ const TRUST_PROXY = process.env.NODE_ENV === "production" ? 1 : false;
 // bem acima do uso normal (o frontend guarda em cache e só busca de novo ao
 // trocar de tela), mas segura uma enxurrada muito antes de ela chegar no
 // Firestore ou derrubar a instância do Render.
+// Rodando no computador com o emulador (npm run dev), tudo vem do mesmo IP
+// (localhost) e o limite travava o teste local depois de alguns minutos.
+// Em produção FIRESTORE_EMULATOR_HOST nunca existe, então lá nada muda.
+const isLocalEmulator = () => Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: isLocalEmulator,
   message: { error: "Muitas requisições. Tente novamente em alguns minutos." },
 });
 
@@ -95,6 +102,7 @@ const heavyLimiter = rateLimit({
   limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: isLocalEmulator,
   message: { error: "Muitas tentativas seguidas. Espere uns minutos e tente de novo." },
 });
 
@@ -204,6 +212,7 @@ export function createApp() {
   app.use("/api/announcements", announcementsRouter);
   app.use("/api/billing", billingRouter);
   app.use("/api/loans", loansRouter);
+  app.use("/api/sheet", sheetRouter);
   app.use("/api/month-close", monthCloseRouter);
   app.use("/api/onboarding", onboardingRouter);
   app.use("/api/public/shares", publicSharesRouter);
