@@ -153,8 +153,8 @@ export function createApp() {
   // data URL (o base64 fica ~33% maior que os bytes da imagem).
   // Extrato em PDF vem em base64 (até 4MB de arquivo => ~5.4MB de JSON).
   app.use("/api/statements/preview", express.json({ limit: "6mb" }));
-  // Comprovante (foto ou PDF) em data URL: até ~900 KB de texto.
-  app.use(/^\/api\/transactions\/[^/]+\/receipt$/, express.json({ limit: "2mb" }));
+  // Comprovante (foto ou PDF de até 5 MB) em data URL: ~6,7 MB de texto.
+  app.use(/^\/api\/transactions\/[^/]+\/receipt$/, express.json({ limit: "8mb" }));
   // O webhook do WhatsApp precisa do corpo cru pra conferir a assinatura da Meta.
   app.use(
     express.json({

@@ -754,7 +754,7 @@ export function NewTransactionPage() {
                   </span>
                   <span>
                     <strong>{isReadingReceipt ? "Preparando…" : "Adicionar foto ou comprovante"}</strong>
-                    <small>JPG, PNG ou PDF. Fotos são reduzidas sozinhas.</small>
+                    <small>JPG, PNG ou PDF (até 5 MB). Fotos são reduzidas sozinhas.</small>
                   </span>
                   <span className="ui-receipt-cam" aria-hidden="true">
                     <Icon name="upload" />

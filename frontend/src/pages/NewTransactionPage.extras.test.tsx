@@ -82,3 +82,15 @@ describe("comprovante", () => {
     await expect.element(screen.getByText("Use uma foto (JPG, PNG) ou um PDF.")).toBeVisible();
   });
 });
+
+describe("comprovante em PDF", () => {
+  it("PDF de 2 MB passa; de 6 MB é recusado com o limite", async () => {
+    setup();
+    const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    const input = screen.getByLabelText("Adicionar foto ou comprovante");
+    await input.upload(new File([new Uint8Array(6 * 1024 * 1024)], "grande.pdf", { type: "application/pdf" }));
+    await expect.element(screen.getByText("PDF grande demais. O comprovante pode ter até 5 MB.")).toBeVisible();
+    await input.upload(new File([new Uint8Array(2 * 1024 * 1024)], "nota.pdf", { type: "application/pdf" }));
+    await expect.element(screen.getByText("nota.pdf")).toBeVisible();
+  });
+});

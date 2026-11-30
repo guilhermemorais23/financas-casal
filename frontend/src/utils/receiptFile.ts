@@ -1,7 +1,9 @@
 // Comprovante (foto ou PDF) pronto pra enviar: a foto é reduzida no próprio
-// aparelho (lado maior até 1600 px, JPEG) até caber no limite do servidor;
-// o PDF vai como está, se couber (~650 KB).
+// aparelho (lado maior até 1600 px, JPEG); o PDF vai como está, até 5 MB
+// (comprovante de Pix costuma ter 30-200 KB, nota fiscal 100-500 KB, recibo
+// escaneado 0,5-3 MB).
 export const MAX_RECEIPT_CHARS = 880_000;
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 export class ReceiptFileError extends Error {}
 
@@ -25,9 +27,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 export async function fileToReceiptDataUrl(file: File): Promise<string> {
   if (file.type === "application/pdf") {
-    const dataUrl = await readAsDataUrl(file);
-    if (dataUrl.length > MAX_RECEIPT_CHARS) throw new ReceiptFileError("PDF grande demais. Use um de até 650 KB ou tire uma foto.");
-    return dataUrl;
+    if (file.size > MAX_PDF_BYTES) throw new ReceiptFileError("PDF grande demais. O comprovante pode ter até 5 MB.");
+    return readAsDataUrl(file);
   }
   if (!file.type.startsWith("image/")) throw new ReceiptFileError("Use uma foto (JPG, PNG) ou um PDF.");
   const img = await loadImage(await readAsDataUrl(file));
