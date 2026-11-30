@@ -409,29 +409,37 @@ export function NewTransactionPage() {
 
   return (
     <AppLayout>
-      <div className="card form-card sheet-card" ref={cardRef}>
+      <div className="card form-card sheet-card ui-tx-form" ref={cardRef}>
         <span className="sheet-handle" data-swipe-handle aria-hidden="true" />
-        <div className="sheet-head" data-swipe-handle>
-          <h1>{isIncome ? "Nova entrada" : "Nova despesa"}</h1>
+        <div className="sheet-head ui-tx-form-head" data-swipe-handle>
+          <span className="ui-tx-form-icon" aria-hidden="true">
+            <Icon name="plus" />
+          </span>
+          <div className="ui-tx-form-title">
+            <h1>{isIncome ? "Nova entrada" : "Nova despesa"}</h1>
+            <p>Adicione uma despesa ou receita ao seu controle.</p>
+          </div>
           <button type="button" className="sheet-close" onClick={close} aria-label="Fechar" title="Fechar (Esc)">
             <Icon name="x" />
           </button>
         </div>
 
-        <div className="segmented">
+        <div className="ui-type-toggle" role="group" aria-label="Tipo">
           <button
             type="button"
-            className={`segmented-option${!isIncome ? " active" : ""}`}
+            className={`is-expense${!isIncome ? " active" : ""}`}
+            aria-pressed={!isIncome}
             onClick={() => setTransactionType("expense")}
           >
-            Despesa
+            <span aria-hidden="true">↗</span> Despesa
           </button>
           <button
             type="button"
-            className={`segmented-option${isIncome ? " active" : ""}`}
+            className={`is-income${isIncome ? " active" : ""}`}
+            aria-pressed={isIncome}
             onClick={() => setTransactionType("income")}
           >
-            Receita
+            <span aria-hidden="true">↙</span> Receita
           </button>
         </div>
 
@@ -440,6 +448,8 @@ export function NewTransactionPage() {
               dia é valor, o que foi e salvar. */}
           <div className="field">
             <label htmlFor="amount">Valor (R$)</label>
+            <div className="ui-amount-box">
+            <span className="ui-amount-prefix" aria-hidden="true">R$</span>
             <input
               id="amount"
               className="amount-input amount-input-hero"
@@ -450,8 +460,10 @@ export function NewTransactionPage() {
               autoFocus={!isRepeat}
               required
             />
+            </div>
           </div>
 
+          <div className="ui-form-row">
           <div className="field">
             <label htmlFor="description">{isIncome ? "De onde veio" : "Com o quê"}</label>
             <input
@@ -469,6 +481,13 @@ export function NewTransactionPage() {
               ))}
             </datalist>
           </div>
+          <div className="field">
+            <label htmlFor="occurredAt">Data</label>
+            <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
+          </div>
+          </div>
+
+          <div className="ui-form-row">
 
           <div className="field">
             <div className="field-label-row">
@@ -515,6 +534,21 @@ export function NewTransactionPage() {
             )}
           </div>
 
+          <div className="field">
+            <label htmlFor="account">Conta</label>
+            <select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
+              <option value="" disabled>
+                Selecione a conta
+              </option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          </div>
+
           {sheetOn && !selectedCard && (
             <div className="field">
               <label htmlFor="tags">Marcações</label>
@@ -528,20 +562,53 @@ export function NewTransactionPage() {
             </div>
           )}
 
-          {/* Com mais gente no grupo, dividir é um toque (divisão igual). */}
-          {!isIncome && !selectedCard && members.length > 1 && (
-            <div className="field split-chip-field">
-              <button
-                type="button"
-                className={`filter-chip split-chip${splitType === "equal" ? " active" : ""}`}
-                aria-pressed={splitType === "equal"}
-                onClick={() => setSplitType((current) => (current === "equal" ? "none" : "equal"))}
-              >
-                <Icon name="users" />
-                {members.length === 2
-                  ? `Dividir com ${members.find((m) => m.id !== user?.id)?.displayName ?? "seu par"}`
-                  : "Dividir com o grupo"}
-              </button>
+          {/* Com mais gente no grupo: quem pagou, e "Ambos" divide igual. */}
+          {members.length > 1 && (
+            <div className="field">
+              <span className="field-label" id="payer-label">
+                {isIncome ? "Quem recebeu?" : "Quem pagou?"}
+              </span>
+              <div className="ui-payer-chips" role="group" aria-labelledby="payer-label">
+                {!isIncome && !selectedCard && (
+                  <button
+                    type="button"
+                    className={splitType === "equal" ? "active" : undefined}
+                    aria-pressed={splitType === "equal"}
+                    aria-label={
+                      members.length === 2
+                        ? `Dividir com ${members.find((m) => m.id !== user?.id)?.displayName ?? "seu par"}`
+                        : "Dividir com o grupo"
+                    }
+                    onClick={() => {
+                      setSplitType((current) => (current === "equal" ? "none" : "equal"));
+                      if (user) setPayerId(user.id);
+                    }}
+                  >
+                    <Icon name="users" />
+                    {members.length === 2 ? "Ambos" : "Todos"}
+                    {splitType === "equal" && <Icon name="check" className="icon ui-payer-check" />}
+                  </button>
+                )}
+                {members.map((member) => {
+                  const active = splitType !== "equal" && payerId === member.id;
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      className={active ? "active" : undefined}
+                      aria-pressed={active}
+                      onClick={() => {
+                        setSplitType("none");
+                        setPayerId(member.id);
+                      }}
+                    >
+                      <Icon name="user" />
+                      {member.id === user?.id ? "Você" : member.displayName}
+                      {active && <Icon name="check" className="icon ui-payer-check" />}
+                    </button>
+                  );
+                })}
+              </div>
               {splitType === "equal" && perPersonAmount !== null && (
                 <p className="field-hint">{formatCurrency(perPersonAmount)} pra cada um.</p>
               )}
@@ -587,42 +654,6 @@ export function NewTransactionPage() {
                   ))}
                 </div>
               </div>
-
-              <div className="field">
-                <label htmlFor="occurredAt">Data</label>
-                <input
-                  id="occurredAt"
-                  type="date"
-                  value={occurredAt}
-                  onChange={(e) => setOccurredAt(e.target.value)}
-                  required
-                />
-              </div>
-
-            <div className="field">
-              <label htmlFor="account">Conta</label>
-              <select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
-                <option value="" disabled>
-                  Selecione
-                </option>
-                {accounts.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="field">
-              <label htmlFor="payer">{isIncome ? "Quem recebeu" : "Quem pagou"}</label>
-              <select id="payer" value={payerId} onChange={(e) => setPayerId(e.target.value)} required>
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.id === user?.id ? "Você" : member.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {!selectedCard && (
             <label className="checkbox-field">
@@ -729,9 +760,15 @@ export function NewTransactionPage() {
             </p>
           )}
 
-          <button type="submit" className="btn btn-primary" disabled={isSaving}>
-            {isSaving ? "Salvando..." : selectedCard ? "Lançar no cartão" : isIncome ? "Salvar entrada" : "Salvar despesa"}
-          </button>
+          <div className="ui-tx-form-footer">
+            <button type="button" className="btn btn-outline" onClick={close}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={isSaving}>
+              <Icon name="check" />
+              {isSaving ? "Salvando..." : selectedCard ? "Lançar no cartão" : isIncome ? "Salvar entrada" : "Salvar despesa"}
+            </button>
+          </div>
         </form>
       </div>
     </AppLayout>
