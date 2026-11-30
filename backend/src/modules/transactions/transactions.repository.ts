@@ -77,6 +77,8 @@ export interface TransactionRow {
   tags: string[];
   // Veio da importação de uma planilha (dá pra desfazer a importação inteira).
   sheetImportId: string | null;
+  // Tem foto ou PDF do comprovante (o arquivo fica em receipts/<id>).
+  hasReceipt: boolean;
 }
 
 export type TransferKind = "goal" | "accounts";
@@ -127,6 +129,7 @@ function toTransactionRow(doc: FirebaseFirestore.DocumentSnapshot): TransactionR
     linkKind: data.linkKind ?? null,
     tags: Array.isArray(data.tags) ? data.tags : [],
     sheetImportId: data.sheetImportId ?? null,
+    hasReceipt: data.hasReceipt === true,
   };
 }
 
@@ -332,11 +335,16 @@ export async function prepareTransactionDelete(
 ): Promise<{ groupId: string | null; apply: () => void }> {
   const ref = transactionsCol.doc(transactionId);
   const [doc, splits] = await Promise.all([t.get(ref), t.get(ref.collection("splits"))]);
+  // O comprovante (se tiver) vai junto, com os pedaços do arquivo.
+  const receiptRef = db.collection("receipts").doc(transactionId);
+  const receiptParts = doc.exists && doc.data()!.hasReceipt ? await t.get(receiptRef.collection("parts")) : null;
   return {
     groupId: doc.exists ? (doc.data()!.groupId as string) : null,
     apply: () => {
       splits.docs.forEach((split) => t.delete(split.ref));
       if (doc.exists) t.delete(ref);
+      receiptParts?.docs.forEach((part) => t.delete(part.ref));
+      t.delete(receiptRef);
     },
   };
 }
@@ -390,6 +398,12 @@ export async function deleteTransactionsBatch(transactionIds: string[]): Promise
   const ops: ((writer: Writer) => void)[] = [];
   splitSnaps.forEach((snap) => snap.docs.forEach((split) => ops.push((writer) => writer.delete(split.ref))));
   refs.forEach((ref) => ops.push((writer) => writer.delete(ref)));
+  // O comprovante (se tiver) vai junto, com os pedaços do arquivo. Só lê os
+  // pedaços de quem tem comprovante; apagar um documento que não existe não dá erro.
+  const withReceipt = docs.filter((doc) => doc.exists && doc.data()!.hasReceipt).map((doc) => doc.id);
+  const partSnaps = await Promise.all(withReceipt.map((id) => db.collection("receipts").doc(id).collection("parts").get()));
+  partSnaps.forEach((snap) => snap.docs.forEach((part) => ops.push((writer) => writer.delete(part.ref))));
+  transactionIds.forEach((id) => ops.push((writer) => writer.delete(db.collection("receipts").doc(id))));
   await commitInChunks(ops);
   const groupIds = new Set(docs.filter((doc) => doc.exists).map((doc) => doc.data()!.groupId as string));
   groupIds.forEach((groupId) => invalidateTransactionReads(groupId));

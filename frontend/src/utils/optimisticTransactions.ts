@@ -117,6 +117,8 @@ interface SaveInBackgroundArgs {
   payload: Record<string, unknown>;
   optimistic: OptimisticTransaction;
   showToast: (message: string, options?: ToastOptions) => void;
+  // Depois que o servidor criou (ex.: mandar o comprovante pro lançamento novo).
+  afterSave?: (created: unknown) => void;
 }
 
 // Gravação que dispara e esquece: quem chamou já saiu da tela e mostrou o
@@ -128,6 +130,7 @@ export function saveTransactionInBackground(args: SaveInBackgroundArgs): void {
   patchCaches(userId, optimistic, 1);
 
   const request = trackWrite(apiRequest("/transactions", { method: "POST", token, body: payload }));
+  if (args.afterSave) request.then(args.afterSave, () => undefined);
   request.catch((err) => {
     patchCaches(userId, optimistic, -1);
     notifyDataChanged();
