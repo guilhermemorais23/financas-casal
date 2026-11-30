@@ -691,3 +691,50 @@ a.btn { text-decoration: none; }
 .ui-tx-form label.ui-receipt-drop { display: flex; margin-bottom: 0; font-size: inherit; font-weight: 400; }
 .ui-tx-form label.checkbox-field { display: flex; margin-bottom: 0; font-size: 0.85rem; }
 .ui-tx-form .more-options-toggle strong { font-size: 0.85rem; }
+
+/* ---- Lançar no celular: ainda mais compacto (teste no iPhone, dez/2026) ---- */
+/* Campo de data do Safari tem largura mínima própria e vazava da coluna. */
+.ui-tx-form input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  display: block;
+}
+.ui-tx-form input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.ui-tx-form .field, .ui-form-row > * { min-width: 0; }
+@media (max-width: 560px) {
+  .ui-tx-form { padding: 0.75rem 0.8rem 0.85rem !important; }
+  .ui-tx-form .sheet-handle { margin-bottom: 0.25rem; }
+  .ui-tx-form-head { margin-bottom: 0.55rem; }
+  .ui-tx-form-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .ui-tx-form-icon .icon { width: 17px; height: 17px; }
+  .ui-tx-form h1 { font-size: 1.02rem; }
+  .ui-type-toggle { margin-bottom: 0.55rem; }
+  .ui-type-toggle button { padding: 0.38rem; font-size: 0.84rem; }
+  .ui-tx-form form { gap: 0.5rem; }
+  .ui-tx-form label, .ui-tx-form .field-label { font-size: 0.74rem; margin-bottom: 0.18rem; }
+  /* 16px: abaixo disso o iPhone dá zoom ao tocar no campo. */
+  .ui-tx-form input:not([type="checkbox"]), .ui-tx-form select { font-size: 16px !important; min-height: 36px; padding: 0.3rem 0.6rem !important; }
+  .ui-amount-box { min-height: 36px; padding: 0 0.6rem; }
+  .ui-amount-prefix { font-size: 0.9rem; }
+  .ui-amount-box input { font-size: 16px !important; }
+  /* Categoria e Conta lado a lado também no celular. */
+  .ui-form-row, .ui-form-row.is-amount { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5rem; }
+  .ui-tx-form .field-label-row .link-button { font-size: 0.7rem; }
+  .ui-payer-chips button { padding: 0.35rem 0.4rem; font-size: 0.8rem; min-height: 34px; }
+  /* Marcações numa linha só, rolando pro lado. */
+  .ui-tag-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-inline: -0.1rem; }
+  .ui-tag-chips::-webkit-scrollbar { display: none; }
+  .ui-tag-chips button { flex: none; padding: 0.28rem 0.6rem; }
+  .ui-optional { display: none; }
+  /* Comprovante numa linha baixa. */
+  .ui-receipt-drop { padding: 0.35rem 0.6rem; min-height: 36px; }
+  .ui-receipt-drop small, .ui-receipt-cam { display: none; }
+  .ui-receipt-icon { width: 24px; height: 24px; border-radius: 7px; background: none; }
+  .ui-receipt-drop strong { font-size: 0.8rem; font-weight: 600; }
+  .ui-tx-form .more-options-toggle { padding: 0.32rem 0.65rem; }
+  .ui-tx-form .more-options-toggle small { display: none; }
+  .ui-tx-form-footer .btn { min-height: 38px; }
+}
