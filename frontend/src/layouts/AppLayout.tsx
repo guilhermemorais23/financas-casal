@@ -1,6 +1,7 @@
 // A MOLDURA DO APP: tudo que aparece em volta de uma tela logada.
-//   - no PC: a barra do topo (app-topnav), com a marca, o seletor de grupo,
-//     os links, o botão "Lançar" e o menu da conta;
+//   - no PC: o menu lateral (app-topnav; em tela média ele vira uma barra no
+//     topo), com a marca, o seletor de grupo, os links com ícone, o botão
+//     "Lançar", o card do Premium e o menu da conta;
 //   - no celular: a barra do topo (app-mobile-topbar) e a barra de baixo
 //     (app-bottom-nav), com o botão "+" no meio.
 // Cada página usa assim: <AppLayout> ...miolo da tela... </AppLayout>. A
@@ -40,11 +41,13 @@ interface NavItem {
 // só pra quem está sozinho.
 const NAV_ITEMS: (NavItem & { couple?: boolean; solo?: boolean })[] = [
   { to: "/dashboard", label: "Painel", icon: "home" },
-  { to: "/par", label: "Par", icon: "heart", couple: true },
-  { to: "/reports", label: "Relatórios", icon: "chart", module: "reports" },
-  { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
-  { to: "/contas", label: "Contas", icon: "receipt", module: "bills" },
+  { to: "/transacoes", label: "Transações", icon: "repeat" },
+  { to: "/orcamento", label: "Orçamento", icon: "coin" },
   { to: "/goals", label: "Metas", icon: "target", module: "goals" },
+  { to: "/contas", label: "Contas", icon: "card", module: "bills" },
+  { to: "/reports", label: "Análises", icon: "chart", module: "reports" },
+  { to: "/par", label: "Par", icon: "heart", couple: true },
+  { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
   { to: "/shopping", label: "Lista de compras", icon: "cart", couple: true, module: "shopping" },
   { to: "/account", label: "Conta e grupo", icon: "sliders" },
 ];
@@ -52,7 +55,9 @@ const NAV_ITEMS: (NavItem & { couple?: boolean; solo?: boolean })[] = [
 // Celular: Painel · Par · [+] · Contas · Mais. Todo o resto fica na folha
 // "Mais", então qualquer tela está a no máximo dois toques.
 const MORE_TILES: (NavItem & { couple?: boolean })[] = [
-  { to: "/reports", label: "Relatórios", icon: "chart", couple: true, module: "reports" },
+  { to: "/transacoes", label: "Transações", icon: "repeat" },
+  { to: "/orcamento", label: "Orçamento", icon: "coin" },
+  { to: "/reports", label: "Análises", icon: "chart", couple: true, module: "reports" },
   { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
   { to: "/goals", label: "Metas", icon: "target", module: "goals" },
   { to: "/shopping", label: "Compras", icon: "cart", couple: true, module: "shopping" },
@@ -136,7 +141,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
   // Sozinho, o lugar do Par na barra de baixo fica com Relatórios (ou Metas,
   // se Relatórios estiver desligado).
   const soloSlot: NavItem | null = moduleOn("reports")
-    ? { to: "/reports", label: "Relatórios", icon: "chart" }
+    ? { to: "/reports", label: "Análises", icon: "chart" }
     : moduleOn("goals")
       ? { to: "/goals", label: "Metas", icon: "target" }
       : null;
@@ -232,20 +237,30 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
                 `app-topnav-link${isActive || (item.to === "/contas" && isOnBills) ? " active" : ""}`
               }
             >
-              {item.label}
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
             </NavLink>
           ))}
           {isSolo && (
             <Link to={INVITE_PATH} className="app-topnav-link">
-              Convidar meu par
+              <Icon name="user" />
+              <span>Convidar meu par</span>
             </Link>
           )}
           {user?.isAdmin && (
             <NavLink to="/admin" className={({ isActive }) => `app-topnav-link${isActive ? " active" : ""}`}>
-              Admin
+              <Icon name="wrench" />
+              <span>Admin</span>
             </NavLink>
           )}
         </nav>
+        {user?.billingEnabled && (
+          <Link to="/plano" className="app-side-premium">
+            <Icon name="spark" />
+            <strong>PAR. Premium</strong>
+            <span>IA, extrato do banco e relatórios pra compartilhar.</span>
+          </Link>
+        )}
         <div className="app-topnav-right">
           {/* O mesmo menu de hoje (Despesa, Receita, Importar extrato,
               Guardar na meta); no PC ele abre embaixo deste botão. */}

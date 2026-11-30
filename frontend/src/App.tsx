@@ -100,6 +100,8 @@ const InvestmentsPage = namedLazy(() => import("./pages/InvestmentsPage"), "Inve
 const ShoppingListPage = namedLazy(() => import("./pages/ShoppingListPage"), "ShoppingListPage");
 const LoansPage = namedLazy(() => import("./pages/LoansPage"), "LoansPage");
 const SheetPage = namedLazy(() => import("./pages/SheetPage"), "SheetPage");
+const TransactionsPage = namedLazy(() => import("./pages/TransactionsPage"), "TransactionsPage");
+const BudgetPage = namedLazy(() => import("./pages/BudgetPage"), "BudgetPage");
 
 // Trocar de grupo remonta todas as telas: cada uma busca de novo os dados
 // do grupo aberto e nada do grupo anterior fica na tela.
@@ -247,6 +249,22 @@ function App() {
               element={
                 <ProtectedRoute requireGroup>
                   <LoansPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/transacoes"
+              element={
+                <ProtectedRoute requireGroup>
+                  <TransactionsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/orcamento"
+              element={
+                <ProtectedRoute requireGroup>
+                  <BudgetPage />
                 </ProtectedRoute>
               }
             />

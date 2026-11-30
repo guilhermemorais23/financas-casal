@@ -10,7 +10,6 @@ import { Icon } from "../components/Icon";
 import { CircularProgress } from "../components/CircularProgress";
 import { EditRecurringModal } from "../components/EditRecurringModal";
 import { EditTransactionModal } from "../components/EditTransactionModal";
-import { FinancialHealthBadge } from "../components/FinancialHealthBadge";
 import { ImportStatementModal } from "../components/ImportStatementModal";
 import { UncategorizedModal } from "../components/UncategorizedModal";
 import { MonthPicker } from "../components/MonthPicker";
@@ -46,11 +45,12 @@ import {
   type LinkKind,
 } from "../utils/linkedTransaction";
 import { BillRemindersCard } from "../components/BillReminders";
-import { BalanceLineChart, InOutMonthsChart } from "../components/PainelCharts";
+import { InOutMonthsChart } from "../components/PainelCharts";
 import { minimumMonthlySaving } from "../utils/goals";
 import { EmptyState } from "../components/EmptyState";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { FirstStepsCard, type Checklist } from "../components/FirstStepsCard";
+import { CashflowCard, CategoryDonutCard, CoupleBand, Delta, GoalsMiniCard, InsightsCard, Kpi, type Insight } from "../components/DashboardV2";
 import { useModules } from "../hooks/useModules";
 import type { ModuleKey } from "../utils/preferences";
 
@@ -346,6 +346,12 @@ function upcomingWhen(item: UpcomingItem): string {
   if (d < 0) return `Venceu há ${-d} ${-d === 1 ? "dia" : "dias"}`;
   if (d === 0) return "Vence hoje";
   return d === 1 ? "Vence amanhã" : `Vence em ${d} dias`;
+}
+
+// "Bom dia" / "Boa tarde" / "Boa noite" pela hora do aparelho.
+function greeting(): string {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
 }
 
 export function DashboardPage() {
@@ -851,6 +857,23 @@ export function DashboardPage() {
     color: personColor(index),
   }));
   const lastDayOfMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
+  // O que mudou no mês, em frases curtas (card "Insights do mês").
+  const insights: Insight[] = [];
+  if (expenseDelta !== null && prevExpense > 0 && Math.abs(expenseDelta) >= 1) {
+    insights.push(
+      expenseDelta < 0
+        ? { tone: "good", icon: "trend", title: `Você gastou ${Math.round(-expenseDelta)}% a menos que em ${prevMonthName}.`, detail: "Continue assim." }
+        : { tone: "bad", icon: "trend", title: `Você gastou ${Math.round(expenseDelta)}% a mais que em ${prevMonthName}.`, detail: "Vale olhar as categorias." }
+    );
+  }
+  const topGoal = [...painel.goals].sort((a, b) => Number(b.currentAmount) / Number(b.targetAmount || 1) - Number(a.currentAmount) / Number(a.targetAmount || 1))[0];
+  if (topGoal && moduleOn("goals")) {
+    const percent = Math.min(100, Math.round((Number(topGoal.currentAmount) / Number(topGoal.targetAmount || 1)) * 100));
+    insights.push({ tone: "violet", icon: "target", title: `A meta ${topGoal.name} está ${percent}% concluída.` });
+  }
+  for (const alert of alerts.slice(0, 2)) {
+    insights.push({ tone: alert.severity === "critical" ? "bad" : "warn", icon: "alert", title: alert.message });
+  }
 
   if (error && !group) {
     return (
@@ -875,8 +898,8 @@ export function DashboardPage() {
       <div className="dashboard painel">
         <div className="painel-top">
           <div className="dashboard-greeting">
-            <h1>Olá, {user?.displayName?.split(" ")[0]}</h1>
-            <p className="card-subtitle">{monthLabel}</p>
+            <h1>{greeting()}, {user?.displayName?.split(" ")[0]}!</h1>
+            <p className="card-subtitle">Aqui está como anda o seu dinheiro em {monthLabel}.</p>
           </div>
           <MonthPicker value={month} onChange={setMonth} isLoading={isLoading} />
         </div>
@@ -890,91 +913,71 @@ export function DashboardPage() {
         </div>
 
         <div className={`dashboard-content${isLoading ? " is-loading" : ""}`} aria-busy={isLoading}>
-          {/* 1. O mês: o saldo em destaque, "Pode gastar hoje" logo abaixo,
-              o gráfico e Entrou/Saiu/Guardado */}
-          <section className="painel-band" aria-label="Resumo do mês">
-            <div className="painel-band-top">
-              <div className="painel-band-text">
-                {/* O número grande é o saldo do mês (entrou - saiu): quanto
-                    você tem. Nunca o saldo acumulado das contas -- esse fica
-                    em "Onde está seu dinheiro". */}
-                <p className="painel-band-kicker">Saldo de {monthLongName(month)}</p>
-                <p className="painel-band-big">
+          {/* 1. Os números do mês. O primeiro (azul) é o saldo do mês: o mais
+              importante. Logo abaixo dele, "Pode gastar hoje". */}
+          <section className="ui-kpis" aria-label="Resumo do mês">
+            <div className="ui-kpi is-hero">
+              <div className="ui-kpi-text">
+                <span className="ui-kpi-label">Saldo de {monthLongName(month)}</span>
+                <span className="ui-kpi-value">
                   <AnimatedNumber value={monthLeft} countUp />
-                </p>
-                {/* No mês que está sendo vivido, logo abaixo: quanto dá pra
-                    gastar por dia até o fim do mês. */}
+                </span>
                 {dailyAllowance !== null && (
-                  <p className="painel-band-daily">
+                  <span className="ui-hero-daily">
                     <span>Pode gastar hoje</span>
                     <strong>
                       <AnimatedNumber value={Math.max(0, dailyAllowance)} countUp />
                     </strong>
                     {dailyAllowance > 0 && <small>por dia, até o dia {lastDayOfMonth}</small>}
-                  </p>
+                  </span>
                 )}
                 {dailyAllowance !== null && dailyAllowance <= 0 && income > 0 && (
-                  <p className="painel-band-line">Você já gastou mais do que entrou este mês.</p>
+                  <small className="ui-hero-note">Você já gastou mais do que entrou este mês.</small>
                 )}
-                {/* Com dívidas, o saldo do mês sozinho engana: mostra junto
-                    quanto sobra depois de pagar o que deve (a mesma conta do
-                    "Depois de pagar o que deve" de "Onde está seu dinheiro"). */}
                 {totalDebtRemaining + owedOnCards + owedToPeople > 0 && (
-                  <p className="painel-band-debt">
+                  <small className="ui-hero-note">
                     Contando o que você deve:{" "}
-                    <strong>
-                      {formatCurrency(moneyTotal + loansOutstanding - totalDebtRemaining - owedOnCards - owedToPeople)}
-                    </strong>
-                  </p>
+                    <strong>{formatCurrency(moneyTotal + loansOutstanding - totalDebtRemaining - owedOnCards - owedToPeople)}</strong>
+                  </small>
                 )}
-                <FinancialHealthBadge monthlyIncome={income} monthlyExpense={expense} />
-              </div>
-              {painel.heroDaily.length > 0 && (
-                <div className="painel-band-chart">
-                  <BalanceLineChart
-                    points={painel.heroDaily}
-                    todayDay={month === currentMonthParam() ? new Date().getDate() : null}
-                  />
-                </div>
-              )}
-            </div>
-            <div className="painel-band-kpis">
-              <div className="painel-band-kpi">
-                <span className="painel-band-kpi-label">Entrou</span>
-                <span className="painel-band-kpi-value income-text">{formatCurrency(income)}</span>
-                {incomeDelta !== null && (
-                  <span className={`stat-delta ${incomeDelta >= 0 ? "good" : "bad"}`}>
-                    {incomeDelta >= 0 ? "+" : ""}
-                    {Math.round(incomeDelta)}% vs {prevMonthName}
-                  </span>
-                )}
-              </div>
-              <div className="painel-band-kpi">
-                <span className="painel-band-kpi-label">Saiu</span>
-                <span className="painel-band-kpi-value">{formatCurrency(expense)}</span>
-                {expenseDelta !== null && (
-                  <span className={`stat-delta ${expenseDelta <= 0 ? "good" : "bad"}`}>
-                    {expenseDelta >= 0 ? "+" : ""}
-                    {Math.round(expenseDelta)}% vs {prevMonthName}
-                  </span>
-                )}
-              </div>
-              <div className="painel-band-kpi">
-                <span className="painel-band-kpi-label">Guardado</span>
-                <span className="painel-band-kpi-value">{formatCurrency(savedInCards)}</span>
-                <span className="painel-band-kpi-sub">em metas e cartões</span>
               </div>
             </div>
-            {moduleOn("loans") && (loansOutstanding > 0 || lentOut !== 0) && (
-              <p className="painel-band-line">
-                {lentOut > 0
-                  ? `${formatCurrency(lentOut)} emprestados este mês. Vai voltar pra você.`
-                  : lentOut < 0
-                  ? `${formatCurrency(-lentOut)} de empréstimos voltaram pra você este mês.`
-                  : `${formatCurrency(loansOutstanding)} emprestados ainda vão voltar pra você.`}
-              </p>
-            )}
+            <Kpi icon="download" tone="good" label="Entrou no mês" value={formatCurrency(income)}>
+              <Delta value={incomeDelta} suffix={`vs ${prevMonthName}`} />
+            </Kpi>
+            <Kpi icon="upload" tone="bad" label="Saiu no mês" value={formatCurrency(expense)}>
+              <Delta value={expenseDelta} goodWhenUp={false} suffix={`vs ${prevMonthName}`} />
+            </Kpi>
+            <Kpi icon="bank" label="Na conta hoje" value={formatCurrency(moneyTotal)}>
+              <small className="ui-muted">
+                {savedInCards > 0 ? `${formatCurrency(savedInCards)} guardado este mês` : "Contas, metas e cartões"}
+              </small>
+            </Kpi>
           </section>
+          {moduleOn("loans") && (loansOutstanding > 0 || lentOut !== 0) && (
+            <p className="ui-muted" style={{ margin: "-0.25rem 0 0" }}>
+              {lentOut > 0
+                ? `${formatCurrency(lentOut)} emprestados este mês. Vai voltar pra você.`
+                : lentOut < 0
+                ? `${formatCurrency(-lentOut)} de empréstimos voltaram pra você este mês.`
+                : `${formatCurrency(loansOutstanding)} emprestados ainda vão voltar pra você.`}
+            </p>
+          )}
+
+          {checklist && !checklistDismissed && (
+            <div className="ui-grid">
+              <FirstStepsCard checklist={checklist} onDismiss={handleDismissChecklist} />
+            </div>
+          )}
+
+          {/* 2. Entradas e saídas dos últimos meses | categorias do mês */}
+          <div className="ui-grid cols-12-8">
+            <CashflowCard points={painel.trend6m} />
+            <CategoryDonutCard
+              rows={(summary?.byCategory ?? []).map((row) => ({ name: row.categoryName ?? "Sem categoria", total: Number(row.total) }))}
+              total={Number(summary?.total ?? 0)}
+            />
+          </div>
 
           {isUncatOpen && (
             <UncategorizedModal
@@ -987,16 +990,9 @@ export function DashboardPage() {
             <ImportStatementModal onClose={() => setIsImportOpen(false)} onImported={() => load(month, { skipCache: true, silent: true })} />
           )}
 
-          {/* 2. Últimos 7 dias */}
-          {recentDays && (
-            <div className="painel-grid">
-              <RecentDaysCard data={recentDays} />
-            </div>
-          )}
-
           {/* 3. O que precisa de atenção (vence, banco, sem categoria). No PC,
               "Primeiros passos" fica do lado, pra não sobrar um vazio à direita. */}
-          <div className={`painel-grid${checklist && !checklistDismissed ? " painel-2" : ""}`}>
+          <div className="ui-grid cols-3">
           <section className="card painel-attention" aria-label="Precisa de atenção">
             <div className="section-header">
               <p className="card-title">Precisa de atenção</p>
@@ -1079,10 +1075,13 @@ export function DashboardPage() {
               <p className="empty-state">Tudo em dia. Nada vence nos próximos 7 dias.</p>
             )}
           </section>
-          {checklist && !checklistDismissed && (
-            <FirstStepsCard checklist={checklist} onDismiss={handleDismissChecklist} />
-          )}
+          {moduleOn("goals") && <GoalsMiniCard goals={painel.goals} />}
+          <InsightsCard insights={insights} />
           </div>
+
+          {payers.length > 1 && (
+            <CoupleBand shared={payers.reduce((sum, payer) => sum + payer.total, 0)} payers={payers} />
+          )}
 
           {firstImport.show && (
             <div className="card first-import">
@@ -1105,6 +1104,8 @@ export function DashboardPage() {
           )}
           {month === currentMonthParam() && user && <MonthCloseCard token={token} />}
 
+          <div className="ui-grid cols-2">
+          {recentDays && <RecentDaysCard data={recentDays} />}
           <section className="card" aria-label="Últimos lançamentos">
             <div className="section-header">
               <p className="card-title">Últimos lançamentos</p>
@@ -1231,6 +1232,8 @@ export function DashboardPage() {
               </ul>
             )}
           </section>
+
+          </div>
 
           {/* O resto do mês fica recolhido: abre e fecha, e o app lembra. */}
           <button

@@ -17,6 +17,7 @@ import { useToast } from "../components/ToastProvider";
 import { AppLayout } from "../layouts/AppLayout";
 import { categoryColor } from "../utils/categoryColor";
 import { currentMonthParam, formatCurrency, groupByDay, monthLongName, previousMonthParam } from "../utils/format";
+import { CategoryDonutCard, Delta, IncomeExpenseBars, Kpi, PeopleSpendCard } from "../components/DashboardV2";
 import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
 import { printMonthReport } from "../utils/printReport";
@@ -130,6 +131,13 @@ function buildGroups(rows: TransactionListRow[], mode: GroupMode): TxGroup[] {
 export function ReportsPage() {
   const navigate = useNavigate();
   const { user, token } = useAuth();
+  // Nomes de quem é do grupo (card "Gastos por pessoa").
+  const [memberNames, setMemberNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    apiRequest<{ members: { id: string; displayName: string }[] }>("/groups/me", { token })
+      .then((group) => setMemberNames(Object.fromEntries(group.members.map((m) => [m.id, m.displayName]))))
+      .catch(() => setMemberNames({}));
+  }, [token]);
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [isExporting, setIsExporting] = useState(false);
@@ -621,6 +629,17 @@ export function ReportsPage() {
     return { incomeTotal: income, expenseTotal: expense, savedInCards: saved, lentOut: lent };
   }, [transactions]);
   const monthBalance = incomeTotal - expenseTotal - savedInCards - lentOut;
+  // Quanto cada pessoa pagou do que saiu no mês (sem transferências).
+  const peopleSpend = useMemo(() => {
+    const byPayer = new Map<string, number>();
+    for (const tx of transactions ?? []) {
+      if (tx.transactionType !== "expense" || tx.loanId || tx.securedCardId || tx.transferKind) continue;
+      byPayer.set(tx.payerId, (byPayer.get(tx.payerId) ?? 0) + Number(tx.amount));
+    }
+    return [...byPayer.entries()]
+      .map(([id, total]) => ({ id, total, name: id === user?.id ? "Você" : (memberNames[id] ?? "Alguém do grupo") }))
+      .sort((a, b) => b.total - a.total);
+  }, [transactions, memberNames, user?.id]);
   const pieSlices = useMemo(
     () =>
       (summary?.byCategory ?? []).map((row) => ({
@@ -760,12 +779,15 @@ export function ReportsPage() {
   }
 
   return (
-    <AppLayout>
-      <div className="page-stack">
+    <AppLayout wide>
+      <div className="page-stack ui-stack">
         {isLoading && <p className="refresh-note">Atualizando...</p>}
-        <div className="section-header">
-          <h1>Relatórios</h1>
-          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
+        <div className="ui-page-head">
+          <div>
+            <h1>Análises</h1>
+            <p>Entenda seus gastos, suas receitas e como o mês está indo.</p>
+          </div>
+          <div className="ui-page-head-actions">
             <MonthPicker value={month} onChange={setMonth} />
             <ExportMenu
               monthLabel={monthLongName(month)}
@@ -783,25 +805,37 @@ export function ReportsPage() {
           </div>
         </div>
 
-        <div className="stat-card">
-          <p className="label">Saldo de {monthLongName(month)}</p>
-          <p className={`value${monthBalance < 0 ? " negative" : ""}`}>{formatCurrency(monthBalance)}</p>
-          <p className="hero-line">
-            Conta pessoal + conjunta
-            {savedInCards > 0 && `, ${formatCurrency(savedInCards)} guardados no cartão`}
-            {lentOut > 0 && `, ${formatCurrency(lentOut)} emprestados`}.
-          </p>
-        </div>
+        <section className="ui-kpis" aria-label="Números do mês">
+          <Kpi icon="download" tone="good" label="Receitas" value={formatCurrency(incomeTotal)} />
+          <Kpi icon="upload" tone="bad" label="Despesas" value={formatCurrency(expenseTotal)}>
+            {prevExpenseTotal ? (
+              <Delta value={((expenseTotal - prevExpenseTotal) / prevExpenseTotal) * 100} goodWhenUp={false} suffix={`vs ${monthLongName(previousMonthParam(month))}`} />
+            ) : null}
+          </Kpi>
+          <Kpi icon="coin" label={`Saldo de ${monthLongName(month)}`} value={formatCurrency(monthBalance)}>
+            <small className="ui-muted">
+              Pessoal + conjunta
+              {savedInCards > 0 && `, ${formatCurrency(savedInCards)} guardados`}
+              {lentOut > 0 && `, ${formatCurrency(lentOut)} emprestados`}
+            </small>
+          </Kpi>
+          {yearSummary && (
+            <Kpi icon="chart" tone="violet" label={`Saldo de ${yearSummary.year}`} value={formatCurrency(Number(yearSummary.totalIncome) - Number(yearSummary.totalExpense))} />
+          )}
+        </section>
 
-        <div className="stat-row wrap">
-          <div className="stat-box">
-            <p className="label">Entrada</p>
-            <p className="value-sm income-text">{formatCurrency(incomeTotal)}</p>
-          </div>
-          <div className="stat-box">
-            <p className="label">Saída</p>
-            <p className="value-sm">{formatCurrency(expenseTotal)}</p>
-          </div>
+        <div className="ui-grid cols-12-8">
+          <IncomeExpenseBars
+            highlight={month}
+            points={(yearSummary?.months ?? [])
+              .filter((point) => point.month <= month)
+              .slice(-6)
+              .map((point) => ({ month: point.month, income: Number(point.income), expense: Number(point.expense) }))}
+          />
+          <CategoryDonutCard
+            rows={(summary?.byCategory ?? []).map((row) => ({ name: row.categoryName ?? "Sem categoria", total: Number(row.total) }))}
+            total={Number(summary?.total ?? 0)}
+          />
         </div>
 
         {insight && (
@@ -811,6 +845,8 @@ export function ReportsPage() {
           </p>
         )}
 
+        <div className="ui-grid cols-2">
+        <PeopleSpendCard people={peopleSpend} />
         <div className="card">
           <p className="card-title">Por categoria</p>
           {summary && summary.byCategory.length === 0 ? (
@@ -818,6 +854,7 @@ export function ReportsPage() {
           ) : (
             <CategoryBars slices={pieSlices} selectedId={selectedCategoryId} onSelect={setSelectedCategoryId} />
           )}
+        </div>
         </div>
 
         <div className="card">
