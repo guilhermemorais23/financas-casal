@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PAR. — sozinho ou a dois</title>
+<!--
+  Vídeo vertical curto (~38 s) do PAR.: o Léo solteiro perdendo o salário, o
+  PAR. organizando, o encontro com a Ana no último pão de queijo e os dois
+  dividindo o aluguel no mesmo grupo. Cortes rápidos, zoom a cada fala,
+  efeitos sonoros e batida de fundo (sons.py).
+  Falas:   python3 promo/conversa/vozes.py promo/historia
+  Sons:    python3 promo/historia/sons.py
+  Assistir: abrir no navegador e clicar em "Assistir".
+  Gravar:   node promo/conversa/gravar.mjs saida.mp4 ../historia/historia.html
+-->
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+<script src="boca.js"></script>
+<style>
+  :root {
+    --ink: #16161d; --page: #f3f4f6; --line: #e4e5ea; --ink-2: #5f6070;
+    --purple: #2563eb; --purple-soft: #eaf1ff; --gold: #f2b33d; --red: #e2483d; --green: #1f9d6a;
+    --font: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --brand: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --capfont: "Inter Display", "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #111; overflow: hidden; }
+  body { display: grid; place-items: center; font-family: var(--font); color: var(--ink); }
+  #stage { position: relative; width: 540px; height: 960px; flex: none; overflow: hidden; background: #3b4a7a; transform-origin: center; }
+  .scene { position: absolute; inset: 0; transform-origin: 50% 60%; }
+  .scene > svg.bg, .layer { position: absolute; inset: 0; }
+  .char { position: absolute; left: 0; top: 0; width: 240px; height: 520px; transform-origin: 120px 520px; }
+  .char svg { width: 100%; height: 100%; overflow: visible; }
+  .fx { position: absolute; left: 0; top: 0; will-change: transform; }
+
+  #placa {
+    position: absolute; left: 50%; top: 96px; min-width: 280px; padding: 14px 26px 16px; text-align: center;
+    background: #263238; color: #fff; border-radius: 18px; border: 4px solid #1a1f24;
+    box-shadow: inset 0 0 0 3px var(--gold), 0 8px 0 rgba(0,0,0,.18);
+    font: 800 30px/1.12 var(--brand); letter-spacing: -.01em; white-space: pre-line; translate: -50% 0;
+  }
+  /* área segura do Reels/TikTok: nada importante nos 10%% de cima, nos 21%% de baixo nem colado na direita */
+  #cap { position: absolute; left: 22px; right: 58px; text-align: center; font: 900 58px/1.05 var(--capfont); letter-spacing: -.02em; color: #fff;
+    -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
+  #cap span { display: inline-block; margin: 0 7px; }
+  #cap .agora { color: #ffd84a; }
+
+  /* nota de dinheiro, cartões de gasto, coração, brilho */
+  .nota { width: 92px; height: 46px; border-radius: 6px; background: #7bc96f; border: 4px solid #2b2233; display: grid; place-items: center;
+    font: 900 20px var(--brand); color: #2e6b2a; box-shadow: inset 0 0 0 4px #a5dc9a; }
+  .gasto { width: 132px; padding: 10px 10px 12px; border-radius: 18px; background: #fff; border: 4px solid #2b2233; text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,.2); }
+  .gasto svg { width: 50px; height: 50px; display: block; margin: 0 auto 6px; }
+  .gasto b { display: block; font: 800 15px var(--font); }
+  .gasto i { display: inline-block; margin-top: 5px; font: 900 16px var(--brand); font-style: normal; color: #fff; background: var(--red); border: 3px solid #2b2233; border-radius: 999px; padding: 2px 9px; }
+  .conta { width: 200px; padding: 12px 14px; border-radius: 16px; background: #fff; border: 4px solid #2b2233; box-shadow: 0 6px 0 rgba(0,0,0,.2); text-align: center; }
+  .conta small { display: block; font: 800 13px var(--font); letter-spacing: .1em; color: var(--red); }
+  .conta b { font: 900 34px var(--brand); letter-spacing: -.02em; }
+  .dia { width: 112px; border-radius: 14px; background: #fff; border: 4px solid #2b2233; overflow: hidden; text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,.2); }
+  .dia small { display: block; background: var(--red); color: #fff; font: 800 15px var(--font); padding: 5px 0; border-bottom: 4px solid #2b2233; }
+  .dia b { display: block; font: 900 64px/1.1 var(--brand); }
+  .heart { width: 44px; height: 40px; }
+  .star { width: 34px; height: 34px; }
+
+  /* celular */
+  #phone { position: absolute; left: 0; top: 0; width: 310px; height: 660px; padding: 12px 10px 20px; transform-origin: 0 0;
+    border-radius: 46px; background: #16161d; box-shadow: 0 0 0 5px #2b2233, 0 30px 60px rgba(0,0,0,.35); opacity: 0; }
+  #phone::before { content: ""; position: absolute; top: 20px; left: 50%; width: 86px; height: 22px; margin-left: -43px; border-radius: 20px; background: #16161d; z-index: 5; }
+  #app { position: relative; width: 290px; height: 628px; border-radius: 36px; overflow: hidden; background: var(--page); }
+  .tela { position: absolute; inset: 0; opacity: 0; }
+  .tela img { width: 290px; display: block; }
+  .ui { padding: 60px 16px 16px; font-size: 13px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 10px; }
+  .eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+  .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 17px; font-weight: 800; }
+  .btn { display: block; text-align: center; background: var(--purple); color: #fff; font-weight: 700; padding: 13px; border-radius: 14px; font-size: 15px; }
+  .tap { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: rgba(109,84,236,.35); border: 3px solid rgba(109,84,236,.8); opacity: 0; }
+
+  /* cartelas de transição */
+  .cartela { position: absolute; inset: 0; display: grid; place-items: center; transform: translateX(101%); }
+  .cartela .t { color: #fff; font: 900 74px/1 var(--capfont); letter-spacing: -.03em; text-align: center;
+    -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 8px 0 #16161d; }
+
+  /* final */
+  #sc-fim { background: var(--purple-soft); }
+  .lockup { position: absolute; left: 0; right: 0; top: 140px; display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .lockup .name { font-family: var(--brand); font-weight: 800; letter-spacing: -.02em; font-size: 104px; line-height: 1; }
+  .dot { color: var(--purple); }
+  #fim-tag { position: absolute; left: 0; right: 0; top: 270px; text-align: center; font: 800 32px/1.15 var(--brand); letter-spacing: -.02em; }
+  #fim-tag em { font-style: normal; color: var(--purple); }
+  #cta { position: absolute; left: 26px; right: 40px; top: 372px; display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; border-radius: 22px; background: rgba(38,38,48,.95); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  #cta .ic { flex: none; width: 64px; height: 64px; border-radius: 16px; background: #fff; display: grid; place-items: center; }
+  #cta .n { font-weight: 800; font-size: 21px; }
+  #cta .s { font-size: 14px; opacity: .75; margin-top: 2px; }
+  #cta .ob { margin-left: auto; background: var(--purple); color: #fff; font-weight: 800; font-size: 17px; padding: 11px 18px; border-radius: 999px; }
+
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #play { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); z-index: 9; cursor: pointer; }
+  #play span { background: #fff; color: #16161d; font: 700 22px var(--font); padding: 16px 30px; border-radius: 999px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- ================= 1. Sozinho (apê à noite) ================= -->
+  <div class="scene" id="sc-sozinho">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960" stroke="#2b2233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="540" height="960" fill="#3b4a7a" stroke="none" />
+      <rect x="120" y="190" width="300" height="250" rx="10" fill="#1d2547" />
+      <circle cx="350" cy="250" r="26" fill="#fff6c9" />
+      <g fill="#2b3566"><rect x="130" y="320" width="50" height="120" /><rect x="186" y="290" width="44" height="150" /><rect x="236" y="340" width="60" height="100" /><rect x="302" y="300" width="46" height="140" /><rect x="354" y="330" width="56" height="110" /></g>
+      <g fill="#ffd96a" stroke="none"><rect x="140" y="336" width="8" height="10" /><rect x="160" y="360" width="8" height="10" /><rect x="198" y="306" width="8" height="10" /><rect x="212" y="340" width="8" height="10" />
+        <rect x="250" y="356" width="8" height="10" /><rect x="272" y="380" width="8" height="10" /><rect x="314" y="320" width="8" height="10" /><rect x="368" y="350" width="8" height="10" /><rect x="388" y="380" width="8" height="10" /></g>
+      <path d="M270 190 V440 M120 315 H420" stroke-width="8" stroke="#e7e2f7" />
+      <rect x="120" y="190" width="300" height="250" rx="10" fill="none" />
+      <!-- luminária -->
+      <path d="M470 0 V110" /><path d="M430 146 Q432 108 470 108 Q508 108 510 146 Z" fill="#e39b3b" />
+      <ellipse cx="470" cy="150" rx="14" ry="7" fill="#fff6c9" />
+      <path d="M440 160 L380 640 H560 L500 160 Z" fill="#fff6c9" stroke="none" opacity=".08" />
+      <!-- chão -->
+      <rect y="640" width="540" height="320" fill="#5c4f86" />
+      <path d="M0 640 H540" stroke-width="6" />
+      <path d="M270 640 L270 960 M190 640 L90 960 M110 640 L-80 960 M350 640 L450 960 M430 640 L620 960" stroke="#4d4274" stroke-width="3" />
+      <!-- caixas de delivery empilhadas -->
+      <rect x="20" y="580" width="96" height="66" rx="6" fill="#d9a066" /><rect x="34" y="530" width="72" height="52" rx="6" fill="#e6b27a" />
+      <path d="M20 604 H116 M34 548 H106" stroke-width="3" />
+    </svg>
+    <div class="layer" id="ly-sozinho"></div>
+    <div class="layer" id="fx-sozinho"></div>
+  </div>
+
+  <!-- ================= 2. Cafeteria ================= -->
+  <div class="scene" id="sc-cafe" style="opacity:0">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960" stroke="#2b2233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="540" height="960" fill="#f4d9b8" stroke="none" />
+      <path d="M0 0 H540 V60 H0 Z" fill="#e9c79e" stroke="none" />
+      <!-- toldo -->
+      <path d="M0 150 H540" />
+      <g><path d="M0 150 L30 190 L60 150 L90 190 L120 150 L150 190 L180 150 L210 190 L240 150 L270 190 L300 150 L330 190 L360 150 L390 190 L420 150 L450 190 L480 150 L510 190 L540 150" fill="#e2483d" /></g>
+      <!-- quadro de menu -->
+      <rect x="150" y="226" width="240" height="160" rx="10" fill="#2f3b33" />
+      <text x="270" y="266" text-anchor="middle" fill="#fff" stroke="none" font-family="Inter" font-weight="800" font-size="20">CARDÁPIO</text>
+      <text x="172" y="304" fill="#e9e2c9" stroke="none" font-family="Inter" font-weight="600" font-size="16">Café</text><text x="368" y="304" text-anchor="end" fill="#e9e2c9" stroke="none" font-family="Inter" font-weight="700" font-size="16">6,00</text>
+      <text x="172" y="334" fill="#e9e2c9" stroke="none" font-family="Inter" font-weight="600" font-size="16">Pão de queijo</text><text x="368" y="334" text-anchor="end" fill="#e9e2c9" stroke="none" font-family="Inter" font-weight="700" font-size="16">5,00</text>
+      <text x="172" y="364" fill="#e9e2c9" stroke="none" font-family="Inter" font-weight="600" font-size="16">Bolo</text><text x="368" y="364" text-anchor="end" fill="#e9e2c9" stroke="none" font-family="Inter" font-weight="700" font-size="16">9,00</text>
+      <!-- plantas e xícaras na prateleira -->
+      <rect x="20" y="420" width="110" height="10" fill="#8b6847" /><rect x="410" y="420" width="110" height="10" fill="#8b6847" />
+      <path d="M40 420 V392 H70 V420 M90 420 V398 H118 V420" fill="#fff" /><path d="M430 420 L424 384 H466 L460 420 Z" fill="#d0744a" />
+      <path d="M445 384 Q430 350 438 330 Q452 356 445 384 Q456 352 476 340 Q472 372 445 384" fill="#3e9a5d" />
+      <rect y="640" width="540" height="320" fill="#c9a37a" />
+    </svg>
+    <div class="layer" id="ly-cafe"></div>
+    <!-- balcão na frente dos personagens -->
+    <svg class="layer" viewBox="0 0 540 960" width="540" height="960" stroke="#2b2233" stroke-width="5" stroke-linejoin="round">
+      <rect x="-10" y="700" width="560" height="34" rx="8" fill="#8b5a32" />
+      <rect x="10" y="734" width="520" height="240" fill="#a86f3f" />
+      <path d="M60 760 V960 M180 760 V960 M300 760 V960 M420 760 V960" stroke="#8b5a32" stroke-width="4" />
+      <ellipse cx="270" cy="702" rx="74" ry="14" fill="#fff" />
+      <g id="pao"><g id="paoE"><path d="M270 642 A30 30 0 0 0 270 702 Z" fill="#f2c14e" /><circle cx="256" cy="668" r="3" fill="#d89b2b" stroke="none" /></g>
+        <g id="paoD"><path d="M270 642 A30 30 0 0 1 270 702 Z" fill="#f2c14e" /><circle cx="284" cy="668" r="3" fill="#d89b2b" stroke="none" /><circle cx="280" cy="686" r="3" fill="#d89b2b" stroke="none" /></g></g>
+    </svg>
+    <div class="layer" id="fx-cafe"></div>
+  </div>
+
+  <!-- ================= 3. Mudança ================= -->
+  <div class="scene" id="sc-mudanca" style="opacity:0">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960" stroke="#2b2233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="540" height="960" fill="#e7e1f7" stroke="none" />
+      <rect x="180" y="200" width="180" height="220" rx="8" fill="#bfe3f5" />
+      <path d="M270 200 V420 M180 310 H360" stroke="#fff" stroke-width="8" /><rect x="180" y="200" width="180" height="220" rx="8" fill="none" />
+      <circle cx="96" cy="250" r="30" fill="#fff" /><path d="M96 250 V230 M96 250 L110 258" />
+      <rect y="640" width="540" height="320" fill="#d6b98f" />
+      <path d="M0 640 H540" stroke-width="6" />
+      <!-- caixas -->
+      <g><rect x="14" y="560" width="120" height="86" rx="6" fill="#d9a066" /><path d="M14 590 H134" stroke-width="3" />
+        <text x="74" y="626" text-anchor="middle" font-family="Inter" font-weight="800" font-size="16" fill="#2b2233" stroke="none">COZINHA</text>
+        <rect x="30" y="494" width="92" height="68" rx="6" fill="#e6b27a" /><text x="76" y="536" text-anchor="middle" font-family="Inter" font-weight="800" font-size="14" fill="#e2483d" stroke="none">FRÁGIL</text></g>
+      <g><rect x="410" y="570" width="118" height="76" rx="6" fill="#d9a066" /><path d="M410 598 H528" stroke-width="3" />
+        <text x="469" y="630" text-anchor="middle" font-family="Inter" font-weight="800" font-size="16" fill="#2b2233" stroke="none">LIVROS</text></g>
+      <path d="M440 470 L432 570 H500 L492 470 Z" fill="#d0744a" />
+      <path d="M466 470 Q430 420 424 370 Q462 400 466 470 Q464 400 490 352 Q496 420 466 470" fill="#3e9a5d" />
+    </svg>
+    <div class="layer" id="ly-mudanca"></div>
+    <div class="layer" id="fx-mudanca"></div>
+  </div>
+
+  <!-- ================= Final ================= -->
+  <div class="scene" id="sc-fim" style="opacity:0">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960">
+      <rect x="-120" y="-130" width="300" height="300" rx="4" fill="#cddcfb" id="fsq1" />
+      <rect x="400" y="560" width="280" height="280" rx="4" fill="none" stroke="rgba(22,22,29,.06)" stroke-width="24" />
+    </svg>
+    <div class="lockup" id="lockup">
+      <svg viewBox="0 0 94 104" width="86" height="95" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#2563eb" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
+      <span class="name">PAR<span class="dot">.</span></span>
+    </div>
+    <div id="fim-tag">Sozinho ou <em>a dois</em>,<br />seu dinheiro no lugar.</div>
+    <div class="layer" id="ly-fim"></div>
+    <div class="layer" id="fx-fim"></div>
+    <div id="cta">
+      <span class="ic"><svg viewBox="0 0 94 104" width="40" height="44"><rect x="6" y="14" width="46" height="46" fill="#2563eb" /><rect x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg></span>
+      <div><div class="n">PAR.</div><div class="s">par-projeto.web.app</div></div>
+      <span class="ob">Grátis</span>
+    </div>
+  </div>
+
+  <!-- ================= Celular ================= -->
+  <div id="phone"><div id="app"></div></div>
+    <div class="tela" id="t-par"><img src="../telas/par.jpg" alt="" /></div>
+  </div></div>
+
+  <div class="cartela" id="c-ateque" style="background:#e2486e"><div class="t">Até<br />que...</div></div>
+  <div class="cartela" id="c-tres" style="background:#2563eb"><div class="t">3 meses<br />depois</div></div>
+  <div id="flash"></div>
+  <div id="placa"></div>
+  <div id="cap"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const ease = (p) => (p = clamp(p), p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const out = (p) => 1 - Math.pow(1 - clamp(p), 3);
+const back = (p) => { p = clamp(p); const c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const vis = (t, a, b, fi = 300, fo = 300) => Math.min(prog(t, a, a + fi), 1 - prog(t, b, b + fo));
+const ruido = (t, k) => Math.sin(t * 0.091 + k) * 0.6 + Math.sin(t * 0.173 + k * 2.3) * 0.4;
+</script>
+<script src="../conversa/bonecos.js"></script>
+<script src="../conversa/celular.js"></script>
+<script src="../conversa/gancho.js"></script>
+<script>
+// ------------------------------------------------------------------ linha do tempo
+const AGENDA = [], SFX = [], MARCA = {};
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+function palavras(texto, bounds) {
+  const tokens = texto.split(/\s+/).filter(Boolean);
+  const res = []; let j = 0;
+  for (const tk of tokens) {
+    const alvo = norm(tk);
+    const ini = bounds[j] ? bounds[j][1] : (res.at(-1)?.t ?? 0);
+    let acc = "", fim = ini;
+    while (j < bounds.length && acc.length < alvo.length) { acc += norm(bounds[j][0]); fim = bounds[j][1] + bounds[j][2]; j++; }
+    res.push({ w: tk, t: ini, f: fim });
+  }
+  const grupos = []; let g = [];
+  for (const p of res) {
+    g.push(p);
+    const letras = g.reduce((n, x) => n + x.w.length, 0);
+    if (/[.,!?:;…]$/.test(p.w) || g.length >= 2 || letras >= 11) { grupos.push(g); g = []; }
+  }
+  if (g.length) grupos.push(g);
+  return grupos;
+}
+function agendar() {
+  let t = 250;
+  MARCA.inicio = 0;
+  const corte = (env) => {
+    const a = env.findIndex((v) => v > 0.08);
+    let z = env.length - 1; while (z > 0 && env[z] <= 0.08) z--;
+    return [Math.max(0, a - 2) * (1000 / 30), (z + 3) * (1000 / 30)];
+  };
+  const T0 = t;
+  for (const f of falasDoVideo(FALAS)) {
+    if (f.id === "03") t += 150;
+    if (f.id === "04") { MARCA.ateque = t; t += 1500; }
+    if (f.id === "06") { MARCA.tres = t; t += 1200; }
+    if (f.id === "09") { MARCA.fim = t; t += 700; }
+    const b = window.BOCA[f.id];
+    const [lead, end] = corte(b.env);
+    const start = t - lead;
+    AGENDA.push({ ...f, start, fala: t, fim: start + end, env: b.env, dur: b.dur * 1000, grupos: palavras(f.texto, b.palavras || []) });
+    t = start + end + 140;
+    if (ehGancho(f.id)) { t += 220; MARCA.inicio = t - T0; }
+  }
+  window.TOTAL = AGENDA.at(-1).fim + 2600;
+}
+const fala = (id) => AGENDA.find((a) => a.id === id);
+// tempo (absoluto) em que a palavra começa a ser dita na fala `id`
+function wt(id, palavra) {
+  const a = fala(id);
+  for (const g of a.grupos) for (const p of g) if (norm(p.w).startsWith(norm(palavra))) return a.start + p.t;
+  return a.fala;
+}
+function voz(quem, t) {
+  for (const a of AGENDA) {
+    if (a.quem !== quem || t < a.start || t > a.start + a.dur) continue;
+    const i = (t - a.start) / (1000 / 30), i0 = Math.floor(i);
+    return lerp(a.env[i0] ?? 0, a.env[i0 + 1] ?? 0, i - i0);
+  }
+  return 0;
+}
+const falando = (quem, t) => AGENDA.some((a) => a.quem === quem && t >= a.fala - 100 && t <= a.fim);
+function caraDe(nome, t) {
+  let c = "neutra";
+  for (const a of AGENDA) if (t >= a.fala - 250 && a.caras?.[nome]) c = a.caras[nome];
+  return c;
+}
+function sons() {
+  const s = (tipo, start, vol) => SFX.push({ tipo, start, vol });
+  if (GANCHO) { s("whoosh", 0, 0.5); s("pop", wt(GANCHO, fala(GANCHO).destaque), 0.5); }
+  s("whoosh", MARCA.inicio + 120, 0.5); s("whoosh", wt("01", "sumia"), 0.7); s("impacto", wt("01", "cinco"), 0.8);
+  s("pop", wt("02", "Delivery")); s("pop", wt("02", "aplicativo")); s("pop", wt("02", "assinatura")); s("impacto", fala("02").fim - 200, 0.5);
+  s("notif", wt("03", "PAR"), 0.6); s("moeda", wt("03", "sabia"), 0.5); s("moeda", wt("03", "cada"), 0.5); s("moeda", wt("03", "real"), 0.5);
+  s("whoosh", MARCA.ateque, 0.7); s("coracao", MARCA.ateque + 500, 0.5);
+  s("whoosh", fala("04").fala - 700, 0.4); s("impacto", wt("04", "Opa"), 0.5);
+  s("coracao", wt("05", "comigo"), 0.6); s("pop", wt("05", "comigo") + 250, 0.5);
+  s("whoosh", MARCA.tres, 0.7);
+  s("impacto", wt("06", "aluguel"), 0.6);
+  s("notif", wt("07", "grupo"), 0.6); s("pop", fala("07").fim + 50, 0.6);
+  s("coracao", wt("08", "Gostei"), 0.6);
+  s("whoosh", MARCA.fim, 0.6); s("pop", MARCA.fim + 1500, 0.5);
+}
+
+// ------------------------------------------------------------------ efeitos (elementos soltos)
+function fx(layer, html, cls = "") {
+  const el = document.createElement("div");
+  el.className = "fx " + cls;
+  el.innerHTML = html;
+  $(layer).appendChild(el);
+  return el;
+}
+const pos = (el, x, y, s = 1, r = 0, o = 1) => { el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s}) rotate(${r}deg)`; el.style.opacity = o; };
+const HEART = `<svg class="heart" viewBox="0 0 44 40"><path d="M22 37 C6 26 2 18 2 12 A10 10 0 0 1 22 8 A10 10 0 0 1 42 12 C42 18 38 26 22 37 Z" fill="#e2486e" stroke="#2b2233" stroke-width="4" stroke-linejoin="round"/></svg>`;
+const STAR = `<svg class="star" viewBox="0 0 34 34"><path d="M17 2 L21 13 L32 17 L21 21 L17 32 L13 21 L2 17 L13 13 Z" fill="#ffd84a" stroke="#2b2233" stroke-width="3" stroke-linejoin="round"/></svg>`;
+const ICON = {
+  delivery: `<svg viewBox="0 0 50 50"><rect x="8" y="18" width="34" height="26" rx="4" fill="#e2483d" stroke="#2b2233" stroke-width="3"/><path d="M17 18 V12 A8 8 0 0 1 33 12 V18" fill="none" stroke="#2b2233" stroke-width="3"/><circle cx="25" cy="31" r="5" fill="#fff"/></svg>`,
+  app: `<svg viewBox="0 0 50 50"><rect x="13" y="4" width="24" height="42" rx="5" fill="#5b8fd6" stroke="#2b2233" stroke-width="3"/><rect x="18" y="12" width="6" height="6" rx="1" fill="#fff"/><rect x="26" y="12" width="6" height="6" rx="1" fill="#ffd84a"/><rect x="18" y="21" width="6" height="6" rx="1" fill="#7bc96f"/><rect x="26" y="21" width="6" height="6" rx="1" fill="#fff"/></svg>`,
+  assinatura: `<svg viewBox="0 0 50 50"><rect x="4" y="10" width="42" height="30" rx="6" fill="#2b2233" stroke="#2b2233" stroke-width="3"/><path d="M21 18 L32 25 L21 32 Z" fill="#ffd84a"/></svg>`,
+};
+let NOTAS = [], GASTOS = [], DIA, BRILHOS = [], CORACOES = [], CONTA, CORACOES_FIM = [];
+function criarFx() {
+  for (let i = 0; i < 7; i++) NOTAS.push(fx("#fx-sozinho", `<div class="nota">R$</div>`));
+  DIA = fx("#fx-sozinho", `<div class="dia"><small>DIA</small><b>5</b></div>`);
+  GASTOS = [["delivery", "Delivery", "-R$ 62,90"], ["app", "Aplicativo", "-R$ 34,90"], ["assinatura", "Assinatura", "-R$ 55,90"]]
+    .map(([k, n, v]) => fx("#fx-sozinho", `<div class="gasto">${ICON[k]}<b>${n}</b><i>${v}</i></div>`));
+  for (let i = 0; i < 6; i++) BRILHOS.push(fx("#fx-sozinho", STAR));
+  for (let i = 0; i < 6; i++) CORACOES.push(fx("#fx-cafe", HEART));
+  CONTA = fx("#fx-mudanca", `<div class="conta"><small>ALUGUEL</small><b>R$ 2.400</b></div>`);
+  for (let i = 0; i < 5; i++) CORACOES_FIM.push(fx("#fx-mudanca", HEART));
+}
+// corações subindo a partir de (x, y) desde t0
+function coracoes(lista, t, t0, x, y) {
+  lista.forEach((el, i) => {
+    const p = prog(t, t0 + i * 120, t0 + i * 120 + 1500);
+    if (p <= 0 || p >= 1) return pos(el, 0, 0, 0, 0, 0);
+    const dx = (i % 2 ? 1 : -1) * (30 + i * 18) * out(p) + Math.sin(p * 9 + i) * 10;
+    pos(el, x + dx, y - out(p) * 260, back(prog(p, 0, 0.25)) * (0.8 + (i % 3) * 0.2), Math.sin(p * 6 + i) * 15, 1 - prog(p, 0.7, 1));
+  });
+}
+
+// ------------------------------------------------------------------ câmera
+// cada fala dá um "soco" de zoom (de 1.14 pra 1.04) puxando pro lado de quem fala
+function camera(t, cena, xs) {
+  let s = 1.02, dx = 0, dy = 0;
+  for (const a of AGENDA) {
+    if (a.cena !== cena || t < a.fala - 120) continue;
+    const p = out(prog(t, a.fala - 120, a.fala + 260));
+    const alvo = xs[a.quem] ?? 270;
+    s = lerp(1.14, 1.05, p);
+    dx = (270 - alvo) * 0.18;
+  }
+  return { s, dx, dy };
+}
+function tremor(t, t0, dur = 280, forca = 10) {
+  const p = prog(t, t0, t0 + dur);
+  if (p <= 0 || p >= 1) return [0, 0];
+  const k = (1 - p) * forca;
+  return [ruido(t, 1) * k, ruido(t, 7) * k];
+}
+function aplicaCam(el, c, sh = [0, 0]) {
+  el.style.transform = `translate(${c.dx + sh[0]}px, ${c.dy + sh[1]}px) scale(${c.s})`;
+}
+
+let placaTxt = "";
+function placa(t, txt, a) {
+  const el = $("#placa");
+  if (txt !== placaTxt) { placaTxt = txt; el.textContent = txt; }
+  const p = prog(t, a, a + 380);
+  el.style.opacity = txt ? 1 : 0;
+  el.style.transform = `scale(${0.5 + back(p) * 0.5}) rotate(${(1 - out(p)) * -8}deg)`;
+}
+function cartela(id, t, t0, dur) {
+  const p = ease(prog(t, t0, t0 + 380)), q = ease(prog(t, t0 + dur - 380, t0 + dur));
+  $(id).style.transform = `translateX(${(1 - p - q) * 101}%)`;
+  const txt = $(id + " .t");
+  const k = prog(t, t0 + 200, t0 + 560);
+  txt.style.transform = `scale(${0.4 + back(k) * 0.6}) rotate(${(1 - out(k)) * -10}deg)`;
+}
+
+// ------------------------------------------------------------------ render(t)
+function render(t) {
+  const M = MARCA;
+  const a01 = fala("01"), a02 = fala("02"), a03 = fala("03"), a04 = fala("04"), a05 = fala("05"), a06 = fala("06"), a07 = fala("07"), a08 = fala("08");
+  const corte1 = M.ateque + 400, corte2 = M.tres + 400, corte3 = M.fim + 100;
+  const cena = t < corte1 ? "sozinho" : t < corte2 ? "cafe" : t < corte3 ? "mudanca" : "fim";
+  for (const c of ["sozinho", "cafe", "mudanca"]) $("#sc-" + c).style.opacity = cena === c ? 1 : 0;
+  $("#sc-fim").style.opacity = cena === "fim" ? 1 : 0;
+  const tela = (id, o) => ($(id).style.opacity = o);
+  let phOp = 0, phTela = null;
+  MODO_CEL = 0;
+
+  // ---------- 1. Sozinho ----------
+  if (cena === "sozinho") {
+    placa(t, t < a03.fala - 100 ? "Léo, 27,\nsolteiro" : "Aí veio\no PAR.", t < a03.fala - 100 ? M.inicio + 150 : a03.fala - 100);
+    const c = camera(t, "sozinho", { leo: 270 });
+    // entrada: zoom forte no primeiro quadro (gancho)
+    c.s *= lerp(1.35, 1, out(prog(t, M.inicio, M.inicio + 500)));
+    const sh = [tremor(t, wt("01", "cinco"), 320, 14), tremor(t, a02.fim - 200, 300, 9)].reduce((a, b) => [a[0] + b[0], a[1] + b[1]]);
+    aplicaCam($("#sc-sozinho"), c, sh);
+    const ph = vis(t, wt("03", "PAR") - 150, a03.fim + 200, 350, 250);
+    phOp = ph; phTela = t < wt("03", "sabia") ? "painel" : "analises"; MODO_CEL = phOp;
+    pose(CH.leo1, t, { x: 270, y: 930, s: 1.12, quem: "leo", olhar: 0 });
+    // notas fugindo no "sumia" e voltando no "sabia"
+    const sai = wt("01", "sumia"), volta = wt("03", "sabia");
+    NOTAS.forEach((el, i) => {
+      const ang = -Math.PI / 2 + (i - 3) * 0.32;
+      const ps = out(prog(t, sai + i * 70, sai + i * 70 + 900));
+      const pv = ease(prog(t, volta + i * 90, volta + i * 90 + 700));
+      const x0 = 270 + (i - 3) * 8, y0 = 700;
+      const xf = 270 + Math.cos(ang) * 620, yf = 700 + Math.sin(ang) * 760;
+      // volta pro celular (em cima)
+      const xc = 270 + (i - 3) * 16, yc = 360;
+      let x = lerp(x0, xf, ps), y = lerp(y0, yf, ps) + Math.sin(ps * 6 + i) * 20, o = ps > 0 ? 1 : 0;
+      if (pv > 0) { x = lerp(xf, xc, pv); y = lerp(yf, yc, pv); o = 1 - prog(pv, 0.85, 1); }
+      pos(el, x, y, 1, ps * (i % 2 ? 260 : -220) * (1 - pv), o);
+    });
+    // dia 5 batendo
+    const pd = prog(t, wt("01", "dia") - 80, wt("01", "dia") + 220);
+    pos(DIA, 396, 470, pd > 0 ? 2.2 - back(pd) * 1.2 : 0, -8, pd > 0 ? (1 - prog(t, a02.fala, a02.fala + 250)) : 0);
+    // gastos caindo em cima dele
+    const xsG = [116, 396, 262], ysG = [400, 400, 300];
+    GASTOS.forEach((el, i) => {
+      const t0 = wt("02", ["Delivery", "aplicativo", "assinatura"][i]) - 120;
+      const p = prog(t, t0, t0 + 380);
+      const some = prog(t, a03.fala - 100, a03.fala + 150);
+      const y = lerp(-160, ysG[i], back(p)) + Math.sin((t - t0) / 260 + i) * 4 * p;
+      pos(el, xsG[i], y, 1 - some, (i - 1) * 8 + Math.sin((t - t0) / 300) * 3, p > 0 ? 1 - some : 0);
+    });
+    // brilhos quando o dinheiro volta
+    BRILHOS.forEach((el, i) => {
+      const t0 = volta + 300 + i * 140;
+      const p = prog(t, t0, t0 + 700);
+      const ang = (i / 6) * Math.PI * 2;
+      pos(el, 270 + Math.cos(ang) * 210, 560 + Math.sin(ang) * 150, Math.sin(p * Math.PI) * 1.2, p * 180, p > 0 && p < 1 ? 1 : 0);
+    });
+  }
+
+  // ---------- 2. Café ----------
+  if (cena === "cafe") {
+    placa(t, "O último\npão de queijo", M.ateque + 1300);
+    const xs = { ana: 140, leo: 400 };
+    const c = camera(t, "cafe", xs);
+    aplicaCam($("#sc-cafe"), c, tremor(t, wt("04", "Opa"), 300, 10));
+    // os dois vão no pão ao mesmo tempo (e recolhem a mão no "Divide comigo?")
+    const pega = ease(prog(t, a04.fala - 700, a04.fala - 250)) * (1 - ease(prog(t, wt("05", "comigo"), wt("05", "comigo") + 400)));
+    pose(CH.ana2, t, { x: xs.ana, y: 812, s: 0.95, quem: "ana", olhar: 1, braco: [-62, 0, pega] });
+    pose(CH.leo2, t, { x: xs.leo, y: 812, s: 0.95, quem: "leo", olhar: -1, braco: [0, 62, pega] });
+    // pão se divide em dois
+    const div = back(prog(t, wt("05", "comigo"), wt("05", "comigo") + 450));
+    $("#paoE").setAttribute("transform", `translate(${-div * 34} ${-div * 6}) rotate(${-div * 12} 270 676)`);
+    $("#paoD").setAttribute("transform", `translate(${div * 34} ${-div * 6}) rotate(${div * 12} 270 676)`);
+    coracoes(CORACOES, t, wt("05", "comigo"), 270, 620);
+  }
+
+  // ---------- 3. Mudança ----------
+  if (cena === "mudanca") {
+    placa(t, "Nossa\ncasa", M.tres + 1000);
+    const xs = { ana: 150, leo: 390 };
+    const c = camera(t, "mudanca", xs);
+    aplicaCam($("#sc-mudanca"), c, tremor(t, wt("06", "aluguel"), 300, 10));
+    const pc = prog(t, wt("06", "aluguel") - 80, wt("06", "aluguel") + 300);
+    pos(CONTA, 270, 360, pc > 0 ? 1.8 - back(pc) * 0.8 : 0, -5 + Math.sin(t / 300) * 2, pc > 0 ? 1 - prog(t, a07.fala + 200, a07.fala + 450) : 0);
+    // celular: convite (fala 07) e a tela do Par com os dois (fala 08)
+    const p1 = vis(t, wt("07", "chamei") - 150, a08.fala + 200, 350, 1);
+    const p2 = vis(t, a08.fala + 200, M.fim - 150, 1, 250);
+    phOp = Math.max(p1, p2); phTela = p2 > 0 ? "par" : "convite"; MODO_CEL = phOp;
+    // toque no "Entrar no grupo" no fim da fala 07
+    TELAS.convite.tocar(195, 520 - 24, prog(t, a07.fim - 150, a07.fim + 250));
+    // no Par: destaca "quem pagou o quê" e depois a conta da casa
+    TELAS.par.rolar(0);
+    TELAS.par.marcar(8, 296, 374, 100, vis(t, a08.fala + 300, wt("08", "Gostei") - 100, 200, 200));
+        pose(CH.ana4, t, { x: xs.ana, y: 924, s: 1, quem: "ana", olhar: 1 });
+    pose(CH.leo4, t, { x: xs.leo, y: 924, s: 1, quem: "leo", olhar: -1 });
+    coracoes(CORACOES_FIM, t, wt("08", "Gostei"), 270, 760);
+  }
+
+  // ---------- Final ----------
+  if (cena === "fim") {
+    placa(t, "", 0);
+    const f0 = M.fim;
+    const lg = prog(t, f0 + 150, f0 + 700);
+    $("#lockup").style.opacity = lg; $("#lockup").style.transform = `scale(${0.6 + back(lg) * 0.4})`;
+    const ab = Math.sin(prog(t, f0 + 500, f0 + 1200) * Math.PI);
+    $("#sqf").setAttribute("transform", `translate(${-ab * 10} ${-ab * 6})`);
+    $("#sqo").setAttribute("transform", `translate(${ab * 10} ${ab * 6})`);
+    const tg = prog(t, f0 + 500, f0 + 900);
+    $("#fim-tag").style.opacity = tg; $("#fim-tag").style.transform = `scale(${0.7 + back(tg) * 0.3})`;
+    const ct = prog(t, f0 + 1500, f0 + 1900);
+    $("#cta").style.opacity = ct; $("#cta").style.transform = `translateY(${(1 - back(ct)) * 60}px)`;
+    $("#fsq1").setAttribute("transform", `rotate(${t * 0.004} 30 20)`);
+    for (const [k, x, d] of [["ana5", 175, 300], ["leo5", 365, 420]]) {
+      const p = prog(t, f0 + d, f0 + d + 600);
+      pose(CH[k], t, { x, y: 905 + (1 - back(p)) * 420, s: 0.72, quem: "-", cara: "feliz", olhar: k === "ana5" ? 1 : -1, tchau: prog(t, f0 + d + 600, f0 + d + 1000) });
+    }
+  }
+
+  // cartelas de transição + flash nos cortes
+  if ((t > M.ateque && t < M.ateque + 1300) || (t > M.tres && t < M.tres + 1000)) $("#placa").style.opacity = 0;
+  cartela("#c-ateque", t, M.ateque, 1500);
+  cartela("#c-tres", t, M.tres, 1200);
+  $("#flash").style.opacity = Math.max(1 - prog(t, corte3, corte3 + 250), 0) * (t >= corte3 ? 0.9 : 0);
+
+  // celular
+  for (const [k, tl] of Object.entries(TELAS)) tl.mostrar(k === phTela ? 1 : 0);
+  if (phTela === "painel") TELAS.painel.rolar(0);
+  if (phTela === "analises") { TELAS.analises.rolar(lerp(520, 700, ease(prog(t, wt("03", "sabia"), wt("03", "sabia") + 600)))); }
+  const ph = $("#phone");
+  ph.style.opacity = phOp > 0 ? 1 : 0;
+  ph.style.transform = `translate(${(540 - 310 * 0.82) / 2}px, ${118 + (1 - back(phOp)) * 700}px) scale(0.82) rotate(${(1 - out(phOp)) * 8}deg)`;
+  if (phOp > 0.05) $("#placa").style.opacity = 1 - phOp; // com o celular, a placa sai
+  desenhaGancho(t, AGENDA);
+
+  // legenda palavra por palavra (a narração final não tem legenda: o texto já está na tela)
+  const cap = $("#cap");
+  const a = AGENDA.find((a) => t >= a.start && t <= a.fim + 200 && a.quem !== "narra" && !ehGancho(a.id));
+  let html = "", pop = 1;
+  if (a) {
+    const r = t - a.start;
+    const g = a.grupos.findLast((g) => r >= g[0].t - 60);
+    if (g && r <= g.at(-1).f + 500) {
+      const atual = g.findLast((q) => r >= q.t - 40);
+      html = g.map((p) => `<span class="${p === atual ? "agora" : ""}">${p.w}</span>`).join("");
+      pop = back(prog(r, g[0].t - 60, g[0].t + 110));
+    }
+  }
+  if (cap.dataset.h !== html) { cap.innerHTML = html; cap.dataset.h = html; }
+  cap.style.top = (phOp > 0.05 ? 676 : cena === "cafe" ? 250 : 640) + "px";
+  cap.style.transform = `scale(${0.7 + pop * 0.3}) rotate(${(1 - pop) * -4}deg)`;
+}
+
+// ------------------------------------------------------------------ início
+criar("leo1", "leo", "#ly-sozinho");
+criar("ana2", "ana", "#ly-cafe"); criar("leo2", "leo", "#ly-cafe");
+criar("ana4", "ana", "#ly-mudanca"); criar("leo4", "leo", "#ly-mudanca");
+criar("ana5", "ana", "#ly-fim"); criar("leo5", "leo", "#ly-fim");
+criarFx();
+const TELAS = { painel: telaReal("#app", "v2-painel"), analises: telaReal("#app", "v2-analises"), convite: telaReal("#app", "v2-convite", { barras: false }), par: telaReal("#app", "v2-par") };
+agendar();
+sons();
+window.AGENDA = AGENDA.map(({ id, start }) => ({ id, start }));
+window.SFX = SFX;
+window.MUSICA = { arquivo: "sons/musica.wav", vol: 0.32 };
+window.seek = render;
+
+const gravar = location.search.includes("gravar");
+function encaixar() { $("#stage").style.transform = gravar ? "none" : `scale(${Math.min(innerWidth / 540, innerHeight / 960)})`; }
+encaixar(); addEventListener("resize", encaixar);
+
+Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]).then(() => {
+  render(0);
+  window.pronto = true;
+  if (gravar) return;
+  const b = document.createElement("div");
+  b.id = "play"; b.innerHTML = "<span>▶ Assistir</span>";
+  document.body.appendChild(b);
+  b.onclick = () => {
+    b.remove();
+    const audios = AGENDA.map((a) => Object.assign(new Audio(`audio/${a.id}.mp3`), { preload: "auto" }));
+    const efeitos = SFX.map((s) => Object.assign(new Audio(`sons/${s.tipo}.wav`), { volume: Math.min(1, s.vol ?? 0.6) }));
+    const musica = Object.assign(new Audio(MUSICA.arquivo), { loop: true, volume: 0.15 });
+    musica.play();
+    const t0 = performance.now(), tocados = new Set();
+    (function loop() {
+      const t = performance.now() - t0;
+      AGENDA.forEach((a, i) => { if (t >= a.start && !tocados.has("f" + i)) { tocados.add("f" + i); audios[i].play(); } });
+      SFX.forEach((s, i) => { if (t >= s.start && !tocados.has("s" + i)) { tocados.add("s" + i); efeitos[i].play(); } });
+      render(Math.min(t, TOTAL));
+      if (t < TOTAL) requestAnimationFrame(loop); else musica.pause();
+    })();
+  };
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "_leia": "Id de cada voz no ElevenLabs (Voices > a voz > 'Copy voice ID'). Pra ver as vozes da sua conta: VOZ=elevenlabs python3 promo/conversa/vozes.py --vozes",
+  "modelo": "eleven_multilingual_v2",
+  "ajustes": {
+    "stability": 0.4,
+    "similarity_boost": 0.8,
+    "style": 0.35,
+    "use_speaker_boost": true
+  },
+  "vozes": {
+    "ana": {
+      "id": "ohZOfA9iwlZ5nOsoY7LB",
+      "nome": "Roberta - Casual Sales"
+    },
+    "leo": {
+      "id": "tS45q0QcrDHqHoaWdCDR",
+      "nome": "Lax"
+    },
+    "rafa": {
+      "id": "qgFXk2rcYdfY4u2WDfxh",
+      "nome": "Rafa Ducki - Casual"
+    },
+    "bia": {
+      "id": "Eyspt3SYhZzXd1Jd3J8O",
+      "nome": "Bia - Direct and Assertive"
+    },
+    "narra": {
+      "id": "zNEsdgTUa3ndwKry8Xcq",
+      "nome": "Elvis - Resonating, Deep and Engaging"
+    }
+  }
+}
