@@ -1,0 +1,11 @@
+[
+  {"id": "01", "quem": "leo", "cena": "sozinho", "texto": "Eu morava sozinho, e o salário sumia no dia cinco.", "caras": {"leo": "preocupada"}},
+  {"id": "02", "quem": "leo", "cena": "sozinho", "texto": "Delivery, aplicativo, assinatura que eu nem lembrava...", "caras": {"leo": "brava"}},
+  {"id": "03", "quem": "leo", "cena": "sozinho", "texto": "Aí eu baixei o PAR. Em uma semana, eu sabia pra onde ia cada real.", "caras": {"leo": "feliz"}},
+  {"id": "04", "quem": "ana", "cena": "cafe", "texto": "Opa, esse é meu!", "caras": {"ana": "surpresa", "leo": "surpresa"}},
+  {"id": "05", "quem": "leo", "cena": "cafe", "texto": "Divide comigo?", "caras": {"leo": "feliz", "ana": "feliz"}},
+  {"id": "06", "quem": "ana", "cena": "mudanca", "texto": "E o aluguel? A gente divide como?", "caras": {"ana": "preocupada", "leo": "feliz"}},
+  {"id": "07", "quem": "leo", "cena": "mudanca", "texto": "Fácil. Te chamei pro meu grupo no PAR.", "caras": {"leo": "feliz", "ana": "surpresa"}},
+  {"id": "08", "quem": "ana", "cena": "mudanca", "texto": "Cada um vê o seu, e o nosso. Gostei de você!", "caras": {"ana": "feliz", "leo": "feliz"}},
+  {"id": "09", "quem": "narra", "cena": "fim", "texto": "PAR. Sozinho ou a dois, seu dinheiro no lugar.", "caras": {}}
+]

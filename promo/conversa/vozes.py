@@ -3,13 +3,13 @@
 Para cada fala: audio/<id>.mp3 e, em boca.js, a duração, o "volume" a cada
 1/30 s (mexe a boca) e o tempo de cada palavra (legenda palavra por palavra). Precisa de: pip install edge-tts,
 ffmpeg no PATH e acesso a speech.platform.bing.com.
-Uso: python3 promo/conversa/vozes.py
+Uso: python3 promo/conversa/vozes.py [pasta com falas.json; padrão: promo/conversa]
 """
-import asyncio, json, os, struct, subprocess
+import asyncio, json, os, struct, subprocess, sys
 from pathlib import Path
 import edge_tts
 
-AQUI = Path(__file__).parent
+AQUI = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
 VOZES = {
     "ana":   dict(voice="pt-BR-FranciscaNeural", rate="+4%"),
     "leo":   dict(voice="pt-BR-AntonioNeural", rate="+2%"),
