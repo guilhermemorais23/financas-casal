@@ -359,7 +359,7 @@ function sons() {
   const f = (id) => AGENDA.find((a) => a.id === id);
   const s = (tipo, start, vol) => SFX.push({ tipo, start, vol });
   s("whoosh", 200, 0.5);
-  s("pop", f("03").fala + 1200, 0.5); s("impacto", f("04").fala + 2200, 0.5); s("moeda", f("04").fala + 2350, 0.4);
+  s("pop", f("03").fala + 1200, 0.5); s("impacto", f("04").fala + 1850, 0.5); s("moeda", f("04").fala + 2000, 0.4);
   s("pop", f("08").fala + 900, 0.5);
   s("whoosh", MARCA.wipe, 0.7); s("impacto", MARCA.wipe + 450, 0.5);
   s("notif", f("09").fala - 400, 0.5); s("impacto", f("10").fala - 100, 0.6); s("kaching", f("10").fala + 150, 0.5);
@@ -482,7 +482,7 @@ function render(t) {
   const posV = (id, x, y, sc, rot, o) => { const el = $(id); el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${sc}) rotate(${rot}deg)`; el.style.opacity = o; };
   $("#v-deve").style.opacity = 0; $("#v-cada").style.opacity = 0; // cada cena mostra o seu
   if (t < M.wipe) {
-    const p1 = vis(t, a03.fala + 1200, a04.fala + 2200, 500, 400);
+    const p1 = vis(t, a03.fala + 1200, a04.fala + 1600, 500, 300);
     const p2 = vis(t, a08.fala + 900, M.wipe - 300, 500, 300);
     phOp = Math.max(p1, p2);
     phY = 26 + (1 - out(Math.max(p1, p2))) * 120;
@@ -491,8 +491,8 @@ function render(t) {
     // Par do casal (tela real): "quem pagou o quê" na fala 03, "Ana te deve" na 04
     TELAS.par.rolar(0);
     if (t < a04.fala - 100) TELAS.par.marcar(8, 296, 374, 100, vis(t, wpal("03", "cada"), a03.fim, 200, 200));
-    else TELAS.par.marcar(8, 410, 374, 184, vis(t, a04.fala, a04.fala + 2100, 200, 200));
-    const pd = prog(t, a04.fala + 2200, a04.fala + 2500);
+    else TELAS.par.marcar(8, 410, 374, 184, vis(t, a04.fala, a04.fala + 1550, 200, 200));
+    const pd = prog(t, a04.fala + 1850, a04.fala + 2150);
     posV("#v-deve", 640, 190, pd > 0 ? 1.6 - back(pd) * 0.6 : 0, -3, pd > 0 ? 1 - prog(t, a04.fim + 200, a04.fim + 450) : 0);
     // novo grupo: nome digitado e as pessoas entrando
     const nome = "Fut de quinta";

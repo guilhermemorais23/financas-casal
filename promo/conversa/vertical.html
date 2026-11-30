@@ -268,7 +268,7 @@ function sons() {
   const s = (tipo, start, vol) => SFX.push({ tipo, start, vol });
   if (GANCHO) { s("whoosh", 0, 0.5); s("pop", wpal(GANCHO, fala(GANCHO).destaque), 0.5); }
   s("whoosh", MARCA.inicio + 150, 0.5);
-  s("pop", fala("03").fala + 1300, 0.5); s("impacto", fala("04").fala + 2200, 0.5); s("moeda", fala("04").fala + 2350, 0.4);
+  s("pop", fala("03").fala + 1300, 0.5); s("impacto", fala("04").fala + 1850, 0.5); s("moeda", fala("04").fala + 2000, 0.4);
   s("pop", fala("08").fala + 900, 0.5);
   s("whoosh", MARCA.wipe, 0.7); s("impacto", MARCA.wipe + 450, 0.5);
   s("notif", fala("09").fala + 600, 0.5); s("impacto", fala("10").fala - 100, 0.6); s("kaching", fala("10").fala + 150, 0.5);
@@ -349,7 +349,7 @@ function render(t) {
   // celular: Par do casal (03-04), novo grupo (08), lançamentos do fut (09) e o orçamento da cerveja (10-11)
   const w10 = wpal("10", "quatrocentos");
   const phOp = t < M.wipe
-    ? Math.max(vis(t, a03.fala + 1300, a04.fala + 2200, 450, 350), vis(t, a08.fala + 900, M.wipe - 250, 450, 250))
+    ? Math.max(vis(t, a03.fala + 1300, a04.fala + 1600, 450, 300), vis(t, a08.fala + 900, M.wipe - 250, 450, 250))
     : t < M.fim ? Math.max(vis(t, a09.fala + 600, a10.fala - 150, 450, 300), vis(t, w10 - 300, M.fim - 200, 400, 300)) : 0;
   MODO_CEL = phOp;
 
@@ -376,9 +376,9 @@ function render(t) {
     TELAS.par.rolar(0);
     // um destaque só: "quem pagou o quê" na fala 03, "Ana te deve" na 04
     if (t < a04.fala - 100) TELAS.par.marcar(8, 296, 374, 100, vis(t, wpal("03", "cada"), a03.fim, 200, 200));
-    else TELAS.par.marcar(8, 410, 374, 184, vis(t, a04.fala, a04.fala + 2100, 200, 200));
+    else TELAS.par.marcar(8, 410, 374, 184, vis(t, a04.fala, a04.fala + 1550, 200, 200));
     // o valor grande fora do celular, pra dar pra ler
-    const pd = prog(t, a04.fala + 2200, a04.fala + 2500);
+    const pd = prog(t, a04.fala + 1850, a04.fala + 2150);
     posV("#v-deve", 270, 330, pd > 0 ? 1.6 - back(pd) * 0.6 : 0, -3, pd > 0 ? 1 - prog(t, a04.fim + 200, a04.fim + 450) : 0);
     const nome = "Fut de quinta", pn = prog(t, a08.fala + 1400, a08.fala + 2300);
     $("#g-nome").textContent = nome.slice(0, Math.round(pn * nome.length)) || " ";
