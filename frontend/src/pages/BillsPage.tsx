@@ -13,6 +13,8 @@ import { PayBillSheet, type BillReminder } from "../components/BillReminders";
 import { useModules } from "../hooks/useModules";
 import { EmptyState } from "../components/EmptyState";
 import type { ModuleKey } from "../utils/preferences";
+import { Kpi } from "../components/DashboardV2";
+import { CardTiles } from "../components/CardTiles";
 
 type BillKind = "card" | "debt" | "recurring";
 
@@ -286,19 +288,35 @@ export function BillsPage() {
   const nothing = !!data && data.items.length === 0 && loans.length === 0;
 
   return (
-    <AppLayout>
-      <div className="page-stack bills-page">
+    <AppLayout wide>
+      <div className="page-stack ui-stack bills-page">
+        <div className="ui-page-head">
+          <div>
+            <h1>Contas e pagamentos</h1>
+            <p>Suas contas, cartões, faturas e empréstimos num lugar só.</p>
+          </div>
+        </div>
         <BillsTabs />
         {error && <p className="alert">{error}</p>}
         {!data ? (
           !error && <PageSkeleton cards={3} />
         ) : (
           <>
-            <div className="bills-summary">
-              <span>Falta pagar nos próximos 30 dias</span>
-              <strong>{formatCurrency(summary!.toPay)}</strong>
-              <span>{soonText}</span>
-            </div>
+            <section className="ui-kpis cols-3" aria-label="Resumo das contas">
+              <Kpi icon="receipt" label="Falta pagar (30 dias)" value={formatCurrency(summary!.toPay)}>
+                <small className={summary!.overdueCount > 0 ? "ui-due is-late" : "ui-muted"}>{soonText}</small>
+              </Kpi>
+              <Kpi icon="alert" tone="bad" label="Vencidas" value={formatCurrency(view?.late.reduce((sum, item) => sum + item.amount, 0) ?? 0)}>
+                <small className="ui-muted">
+                  {summary!.overdueCount} {summary!.overdueCount === 1 ? "conta" : "contas"}
+                </small>
+              </Kpi>
+              <Kpi icon="file" tone="violet" label="Contas em aberto" value={String((data?.items ?? []).filter((item) => !item.isPaid).length)} />
+            </section>
+
+            {moduleOn("cards") && <CardTiles />}
+
+            <h2 className="ui-section-title">Contas e pagamentos</h2>
 
             <div className="bills-filters" role="group" aria-label="Filtrar">
               {FILTERS.filter(([, , module]) => !module || moduleOn(module)).map(([value, label]) => (

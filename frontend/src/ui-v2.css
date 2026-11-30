@@ -455,3 +455,84 @@ a.btn { text-decoration: none; }
 .ui-goal-card .goal-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .ui-goal-card .goal-actions .btn { width: auto; flex: 0 1 auto; padding-inline: 1.2rem; }
 @media (max-width: 699px) { .ui-filters > select { flex: 1 1 calc(50% - 0.5rem); } .ui-filters > input[type="search"] { flex-basis: 100%; } }
+
+/* ---- Menu lateral azul-marinho (referência nov/2026) ---------------------- */
+@media (min-width: 1024px) {
+  .app-topnav {
+    background: linear-gradient(180deg, #0f1f45 0%, #0b1733 100%);
+    border-right: 0;
+    color: #e2e8f0;
+  }
+  .app-topnav .brand-lockup, .app-topnav .brand-lockup * { color: #fff; }
+  .app-topnav .app-version, .app-topnav [class*="version"] { color: rgba(226, 232, 240, 0.6); border-color: rgba(226, 232, 240, 0.2); background: transparent; }
+  .app-topnav .group-switcher button, .app-topnav .group-switcher > * { background: rgba(255, 255, 255, 0.06); color: #e2e8f0; border-color: rgba(255, 255, 255, 0.1); }
+  .app-topnav-link { color: rgba(226, 232, 240, 0.78); }
+  .app-topnav-link:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+  .app-topnav-link.active { background: #2563eb; color: #fff; box-shadow: 0 6px 16px -6px rgba(37, 99, 235, 0.8); }
+  .app-side-premium { background: rgba(255, 255, 255, 0.07); color: #fff; }
+  .app-side-premium span { color: rgba(226, 232, 240, 0.7); }
+  .app-topnav-right { border-top-color: rgba(255, 255, 255, 0.1); }
+}
+
+/* ---- Par: card azul do saldo do casal ------------------------------------- */
+.ui-par-hero {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.5rem 1.6rem;
+  border-radius: var(--radius);
+  background: var(--band-gradient), radial-gradient(circle at 85% 30%, rgba(255, 255, 255, 0.18), transparent 50%);
+  background-blend-mode: normal;
+  color: #fff;
+  box-shadow: 0 14px 34px -16px rgba(37, 99, 235, 0.75);
+  overflow: hidden;
+  position: relative;
+}
+.ui-par-hero::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 260px; height: 160px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); }
+.ui-par-hero > div { display: grid; gap: 0.15rem; position: relative; z-index: 1; }
+.ui-par-hero span { font-size: 0.9rem; opacity: 0.9; }
+.ui-par-hero strong { font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ui-par-hero small { opacity: 0.8; }
+.ui-par-hero-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; background: rgba(255, 255, 255, 0.16); flex: none; position: relative; z-index: 1; }
+.ui-par-hero-icon .icon { width: 34px; height: 34px; }
+.ui-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 0.72rem; font-weight: 800; }
+.ui-due { font-weight: 600; }
+.ui-due.is-late { color: var(--bad-ink); }
+.ui-due.is-soon { color: var(--warn-ink); }
+.par-title-row { display: flex; align-items: center; gap: 0.75rem; }
+
+/* ---- Contas: abas em pílula, cartões e lista ------------------------------ */
+.bills-page .bills-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; border: 0; background: none; padding: 0; }
+.bills-page .bills-tab { border-radius: 999px; padding: 0.5rem 1.1rem; background: var(--color-card); border: var(--card-border); box-shadow: var(--card-shadow); color: var(--color-text); font-weight: 600; text-decoration: none; }
+.bills-page .bills-tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.ui-card-tiles-wrap .ui-card-head { margin-bottom: 0.6rem; }
+.ui-card-tiles-wrap .ui-card-head a { display: inline-flex; align-items: center; gap: 0.25rem; text-decoration: none; }
+.ui-card-tiles-wrap .ui-card-head a .icon { width: 14px; height: 14px; }
+.ui-card-tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.ui-card-tile { display: grid; gap: 0.35rem; padding: 1.15rem 1.25rem; min-height: 150px; border-radius: 18px; color: #fff; text-decoration: none; box-shadow: 0 14px 30px -16px rgba(15, 23, 42, 0.7); position: relative; overflow: hidden; }
+.ui-card-tile::after { content: ""; position: absolute; right: -50px; top: -50px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); }
+.ui-card-tile-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: auto; }
+.ui-card-tile-top strong { font-size: 1.05rem; }
+.ui-card-tile-top span { font-size: 0.75rem; opacity: 0.85; }
+.ui-card-tile-line { font-size: 0.85rem; opacity: 0.92; font-variant-numeric: tabular-nums; }
+.ui-card-tile-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); overflow: hidden; margin-top: 0.3rem; }
+.ui-card-tile-bar i { display: block; height: 100%; border-radius: 999px; background: #fff; }
+.bills-page .bills-filters { display: flex; gap: 0.45rem; flex-wrap: wrap; }
+.bills-page .bills-filter { border-radius: 999px; }
+.bills-page .bills-filter.active { background: #0f1f45; border-color: #0f1f45; color: #fff; }
+.bills-page .bills-list { background: var(--color-card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 0 1rem; }
+.bills-page .bills-section-title.late { color: var(--bad-ink); }
+.bills-page .bills-section:has(.bills-section-title.late) .bill-row { background: var(--bad-bg); margin-inline: -1rem; padding-inline: 1rem; }
+.bills-page .bill-row-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--coffee-100); color: var(--coffee-500); display: grid; place-items: center; }
+.bills-page .bill-pay { border-radius: 999px; padding: 0.4rem 1rem; background: var(--color-card); border: 1px solid #c7d6fb; color: #2563eb; font-weight: 700; }
+.bills-page .bill-pay:hover { background: #2563eb; color: #fff; }
+.bills-page .bill-pay.done { background: var(--good-bg); color: var(--good-ink); border-color: transparent; }
+@media (min-width: 1024px) {
+  .app-topnav .group-switcher { background: rgba(255, 255, 255, 0.08) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+  .app-topnav .group-switcher-chevron { color: rgba(226, 232, 240, 0.7); }
+  .app-topnav .group-switcher-emoji { background: rgba(255, 255, 255, 0.12); }
+}
+.bills-page .bills-tab { flex: 0 0 auto; }
+.bills-page .bill-row { padding-block: 0.15rem; }
+.bills-page .bill-row-main { padding-block: 0.55rem; }
+.bills-page .bill-row-side { padding-block: 0.45rem; gap: 0.25rem; }

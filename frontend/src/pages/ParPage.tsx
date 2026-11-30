@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { CategoryPieChart } from "../components/CategoryPieChart";
+import { ParOverview } from "../components/ParOverview";
 import { EditTransactionModal } from "../components/EditTransactionModal";
 import { SplitStatusPill } from "../components/SplitStatusPill";
 import { SplitSummary } from "../components/SplitSummary";
 import { AppLayout } from "../layouts/AppLayout";
-import { categoryColor, personColor, personTint } from "../utils/categoryColor";
+import { personColor, personTint } from "../utils/categoryColor";
 import { currentMonthParam, formatCurrency, parseLocalDate } from "../utils/format";
 import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
@@ -265,14 +265,6 @@ export function ParPage() {
   const spentByUser = (userId: string | undefined) =>
     userId ? summary?.byPayer.find((row) => row.payerId === userId)?.total ?? "0" : "0";
 
-  const pieSlices = (summary?.byCategory ?? []).map((row) => ({
-    id: row.categoryId ?? "none",
-    label: row.categoryName ?? "Sem categoria",
-    emoji: row.categoryEmoji,
-    value: Number(row.total),
-    color: categoryColor(row.categoryId),
-  }));
-
   const cap = budget?.budget ? Number(budget.budget.capAmount) : null;
   const spent = budget?.spent ?? 0;
   const rawPercent = cap ? Math.round((spent / cap) * 100) : 0;
@@ -280,12 +272,13 @@ export function ParPage() {
   const budgetSeverity = rawPercent >= 100 ? "over" : rawPercent >= 80 ? "warning" : "";
 
   return (
-    <AppLayout>
-      <div className="page-stack">
+    <AppLayout wide>
+      <div className="page-stack ui-stack">
         {isLoading && <p className="refresh-note">Atualizando...</p>}
-        <div>
+        <div className="ui-page-head">
+          <div>
           <div className="par-title-row">
-            <h1>Par</h1>
+            <h1>Painel do casal</h1>
             <div className="par-avatars">
               {orderedMembers.map((member, index) => (
                 <span
@@ -303,13 +296,15 @@ export function ParPage() {
               ))}
             </div>
           </div>
-          <p className="card-subtitle">O que é de vocês dois. O pessoal continua só seu.</p>
+          <p>O que é de vocês dois. O pessoal continua só seu.</p>
+          </div>
         </div>
 
-        <div className="stat-card">
-          <p className="label">{jointAccount?.name ?? "Conta conjunta"}</p>
-          <p className="value">{formatCurrency(jointAccount?.balance ?? 0)}</p>
-        </div>
+        <ParOverview
+          jointBalance={jointAccount?.balance ?? 0}
+          categories={(summary?.byCategory ?? []).map((row) => ({ name: row.categoryName ?? "Sem categoria", total: Number(row.total) }))}
+          categoriesTotal={(summary?.byCategory ?? []).reduce((sum, row) => sum + Number(row.total), 0)}
+        />
 
         {orderedMembers.length > 1 && (
           <SplitSummary
@@ -379,13 +374,6 @@ export function ParPage() {
           )}
         </div>
 
-        {orderedMembers.length > 1 && pieSlices.length > 0 && (
-          <div className="card">
-            <p className="card-title">Onde vocês mais gastaram</p>
-            <p className="card-subtitle">Da conta de vocês, neste mês.</p>
-            <CategoryPieChart slices={pieSlices} />
-          </div>
-        )}
 
         <div className="card">
           <div className="section-header">
