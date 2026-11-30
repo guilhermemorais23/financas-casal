@@ -638,3 +638,56 @@ a.btn { text-decoration: none; }
 .ui-receipt-actions .btn { width: auto; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
 .ui-receipt-actions .btn .icon { width: 15px; height: 15px; }
 .ui-receipt-actions .is-disabled { opacity: 0.6; pointer-events: none; }
+
+/* ---- Lançar compacto (referência dez/2026): menos altura, mesma cara ------ */
+.ui-tx-form { max-width: 640px !important; padding: 1.15rem 1.25rem !important; }
+.ui-tx-form form { gap: 0.7rem; }
+.ui-tx-form-head { margin-bottom: 0.8rem; gap: 0.7rem; }
+.ui-tx-form-icon { width: 38px; height: 38px; border-radius: 11px; }
+.ui-tx-form-icon .icon { width: 19px; height: 19px; }
+.ui-tx-form h1 { font-size: 1.12rem; }
+.ui-tx-form-title p { font-size: 0.78rem; }
+.ui-tx-form .sheet-close { width: 30px; height: 30px; }
+.ui-type-toggle { margin-bottom: 0.8rem; padding: 0.22rem; }
+.ui-type-toggle button { padding: 0.5rem; font-size: 0.88rem; }
+.ui-tx-form label, .ui-tx-form .field-label { font-size: 0.78rem; margin-bottom: 0.25rem; display: inline-block; }
+.ui-tx-form .field-label-row { margin-bottom: 0.25rem; }
+.ui-tx-form .field-label-row label { margin-bottom: 0; }
+.ui-tx-form input:not([type="checkbox"]), .ui-tx-form select { padding: 0.5rem 0.7rem !important; font-size: 0.88rem !important; min-height: 38px; }
+.ui-amount-box { padding: 0 0.75rem; border-radius: 12px; min-height: 38px; }
+.ui-amount-prefix { font-size: 1rem; }
+.ui-amount-box input { font-size: 1.15rem !important; padding: 0.35rem 0 !important; min-height: 0 !important; }
+.ui-form-row { gap: 0.7rem; }
+.ui-form-row.is-amount { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.ui-payer-chips { gap: 0.45rem; margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.ui-payer-chips button { padding: 0.45rem 0.6rem; font-size: 0.84rem; border-radius: 10px; }
+.ui-payer-chips button .icon { width: 15px; height: 15px; }
+.ui-tag-chips { gap: 0.4rem; margin-top: 0; }
+.ui-tag-chips button { padding: 0.32rem 0.7rem; font-size: 0.78rem; }
+.ui-tag-chips button .icon { width: 13px; height: 13px; }
+.ui-receipt-drop { padding: 0.5rem 0.75rem; margin-top: 0; gap: 0.65rem; border-radius: 12px; }
+.ui-receipt-drop strong { font-size: 0.82rem; }
+.ui-receipt-drop small { font-size: 0.72rem; }
+.ui-receipt-icon { width: 32px; height: 32px; border-radius: 9px; }
+.ui-receipt-icon .icon { width: 17px; height: 17px; }
+.ui-receipt-cam { width: 28px; height: 28px; border-radius: 8px; }
+.ui-receipt-cam .icon { width: 15px; height: 15px; }
+.ui-receipt-picked { margin-top: 0; padding: 0.45rem 0.7rem; }
+.ui-receipt-picked img { width: 36px; height: 36px; }
+.ui-tx-form .more-options-toggle { padding: 0.4rem 0.75rem; font-size: 0.82rem; }
+.ui-tx-form .more-options-toggle small { font-size: 0.72rem; }
+.ui-tx-form .field-hint { font-size: 0.74rem; margin-top: 0.25rem; }
+.ui-tx-form-footer { padding-top: 0.2rem; gap: 0.5rem; }
+.ui-tx-form-footer .btn { min-height: 38px; padding: 0.45rem 1.1rem; font-size: 0.9rem; }
+@media (max-width: 560px) {
+  .ui-tx-form { padding: 0.9rem 0.95rem !important; border-radius: 18px; }
+  .ui-tx-form form { gap: 0.6rem; }
+  .ui-tx-form-title p { display: none; }
+  .ui-form-row, .ui-form-row.is-amount { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .ui-form-row.is-amount { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .ui-payer-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ui-tx-form-footer .btn { flex: 1; justify-content: center; }
+}
+.ui-tx-form label.ui-receipt-drop { display: flex; margin-bottom: 0; font-size: inherit; font-weight: 400; }
+.ui-tx-form label.checkbox-field { display: flex; margin-bottom: 0; font-size: 0.85rem; }
+.ui-tx-form .more-options-toggle strong { font-size: 0.85rem; }

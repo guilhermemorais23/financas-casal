@@ -484,6 +484,7 @@ export function NewTransactionPage() {
         </div>
 
         <form onSubmit={handleSubmit}>
+          <div className="ui-form-row is-amount">
           {/* Valor primeiro, grande e já com o cursor: o lançamento do dia a
               dia é valor, o que foi e salvar. */}
           <div className="field">
@@ -502,8 +503,12 @@ export function NewTransactionPage() {
             />
             </div>
           </div>
+          <div className="field">
+            <label htmlFor="occurredAt">Data</label>
+            <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
+          </div>
+          </div>
 
-          <div className="ui-form-row">
           <div className="field">
             <label htmlFor="description">{isIncome ? "De onde veio" : "Com o quê"}</label>
             <input
@@ -520,11 +525,6 @@ export function NewTransactionPage() {
                 <option key={text} value={text} />
               ))}
             </datalist>
-          </div>
-          <div className="field">
-            <label htmlFor="occurredAt">Data</label>
-            <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
-          </div>
           </div>
 
           <div className="ui-form-row">
