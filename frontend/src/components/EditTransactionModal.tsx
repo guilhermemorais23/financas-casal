@@ -7,6 +7,7 @@ import { Sheet } from "./Sheet";
 import { isLinkedTransaction, linkedHint, type LinkKind } from "../utils/linkedTransaction";
 import { categoriesFor, parseTagsInput, withSubcategories, type CategoryType } from "../utils/categories";
 import { useModules } from "../hooks/useModules";
+import { ReceiptControl } from "./ReceiptControl";
 import { parseMoney, toMoneyInput } from "../utils/money";
 
 interface CategoryRow {
@@ -42,6 +43,7 @@ export interface EditableTransaction {
   splitType?: string;
   linkKind?: LinkKind | null;
   tags?: string[];
+  hasReceipt?: boolean;
 }
 
 export function EditTransactionModal({
@@ -62,7 +64,10 @@ export function EditTransactionModal({
   const [description, setDescription] = useState(transaction.description);
   const sheetOn = useModules()("sheet");
   const [tagsText, setTagsText] = useState((transaction.tags ?? []).join(", "));
-  const tagsBody = sheetOn ? { tags: parseTagsInput(tagsText) } : {};
+  // Marcações aparecem com a Planilha ligada ou quando o lançamento já tem
+  // alguma (Essencial, Reembolsável...).
+  const showTags = sheetOn || (transaction.tags ?? []).length > 0;
+  const tagsBody = showTags ? { tags: parseTagsInput(tagsText) } : {};
   const [amount, setAmount] = useState(() => toMoneyInput(Number(transaction.amount)));
   const [transactionType, setTransactionType] = useState<"expense" | "income">(
     transaction.transactionType
@@ -207,12 +212,14 @@ export function EditTransactionModal({
           </select>
         </div>
 
-        {sheetOn && (
+        {showTags && (
           <div className="field">
             <label htmlFor="edit-tags">Marcações</label>
             <input id="edit-tags" placeholder="Ex.: remédio, mãe" value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
           </div>
         )}
+
+        <ReceiptControl transactionId={transaction.id} hasReceipt={Boolean(transaction.hasReceipt)} onChanged={() => onSaved()} />
 
         <div className="field-row">
           <div className="field">

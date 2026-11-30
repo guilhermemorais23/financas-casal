@@ -77,6 +77,8 @@ export interface TransactionRow {
   tags: string[];
   // Veio da importação de uma planilha (dá pra desfazer a importação inteira).
   sheetImportId: string | null;
+  // Tem foto ou PDF do comprovante (o arquivo fica em receipts/<id>).
+  hasReceipt: boolean;
 }
 
 export type TransferKind = "goal" | "accounts";
@@ -127,6 +129,7 @@ function toTransactionRow(doc: FirebaseFirestore.DocumentSnapshot): TransactionR
     linkKind: data.linkKind ?? null,
     tags: Array.isArray(data.tags) ? data.tags : [],
     sheetImportId: data.sheetImportId ?? null,
+    hasReceipt: data.hasReceipt === true,
   };
 }
 
@@ -337,6 +340,8 @@ export async function prepareTransactionDelete(
     apply: () => {
       splits.docs.forEach((split) => t.delete(split.ref));
       if (doc.exists) t.delete(ref);
+      // O comprovante (se tiver) vai junto.
+      t.delete(db.collection("receipts").doc(transactionId));
     },
   };
 }
@@ -390,6 +395,8 @@ export async function deleteTransactionsBatch(transactionIds: string[]): Promise
   const ops: ((writer: Writer) => void)[] = [];
   splitSnaps.forEach((snap) => snap.docs.forEach((split) => ops.push((writer) => writer.delete(split.ref))));
   refs.forEach((ref) => ops.push((writer) => writer.delete(ref)));
+  // O comprovante (se tiver) vai junto. Apagar um que não existe não dá erro.
+  transactionIds.forEach((id) => ops.push((writer) => writer.delete(db.collection("receipts").doc(id))));
   await commitInChunks(ops);
   const groupIds = new Set(docs.filter((doc) => doc.exists).map((doc) => doc.data()!.groupId as string));
   groupIds.forEach((groupId) => invalidateTransactionReads(groupId));

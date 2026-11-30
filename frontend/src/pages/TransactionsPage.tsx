@@ -16,6 +16,7 @@ import { EditTransactionModal, type EditableTransaction } from "../components/Ed
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
 import { Kpi } from "../components/DashboardV2";
+import { openReceipt } from "../components/ReceiptControl";
 import { MonthPicker } from "../components/MonthPicker";
 import { AppLayout } from "../layouts/AppLayout";
 import { currentMonthParam, formatCurrency, parseLocalDate } from "../utils/format";
@@ -211,7 +212,21 @@ export function TransactionsPage() {
                 <div key={tx.id} className="ui-tx">
                   <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
                   <span className="ui-tx-main">
-                    <strong>{tx.description}</strong>
+                    <strong>
+                      {tx.description}
+                      {tx.hasReceipt && (
+                        <button
+                          type="button"
+                          className="ui-tx-clip link-button"
+                          aria-label={`Ver comprovante de ${tx.description}`}
+                          title="Ver comprovante"
+                          onClick={() => openReceipt(token, tx.id).catch(() => setError("Não abriu o comprovante."))}
+                        >
+                          {" "}
+                          <Icon name="file" />
+                        </button>
+                      )}
+                    </strong>
                     <small>
                       {isTransfer(tx) ? "Transferência" : (tx.categoryName ?? "Sem categoria")}
                       {(tx.tags ?? []).length > 0 && ` · ${(tx.tags ?? []).map((tag) => `#${tag}`).join(" ")}`}

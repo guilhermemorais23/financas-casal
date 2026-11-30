@@ -52,6 +52,7 @@ import { pushRouter } from "./modules/push/push.routes";
 import { statementsRouter } from "./modules/statements/statements.routes";
 import { shoppingRouter } from "./modules/shopping/shopping.routes";
 import { sheetRouter } from "./modules/sheet/sheet.routes";
+import { receiptsRouter } from "./modules/receipts/receipts";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
 import {
   bootstrapHandler,
@@ -152,6 +153,8 @@ export function createApp() {
   // data URL (o base64 fica ~33% maior que os bytes da imagem).
   // Extrato em PDF vem em base64 (até 4MB de arquivo => ~5.4MB de JSON).
   app.use("/api/statements/preview", express.json({ limit: "6mb" }));
+  // Comprovante (foto ou PDF) em data URL: até ~900 KB de texto.
+  app.use(/^\/api\/transactions\/[^/]+\/receipt$/, express.json({ limit: "2mb" }));
   // O webhook do WhatsApp precisa do corpo cru pra conferir a assinatura da Meta.
   app.use(
     express.json({
@@ -190,6 +193,7 @@ export function createApp() {
   app.use("/api/dashboard", dashboardRouter);
   app.use("/api/bills", billsRouter);
   app.use("/api/categories", categoriesRouter);
+  app.use("/api/transactions/:id/receipt", receiptsRouter);
   app.use("/api/transactions", transactionsRouter);
   app.use("/api/goals", goalsRouter);
   app.use("/api/budgets", budgetsRouter);

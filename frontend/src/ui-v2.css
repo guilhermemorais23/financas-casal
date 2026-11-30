@@ -612,3 +612,29 @@ a.btn { text-decoration: none; }
 .ui-tx-form-footer { align-items: stretch; }
 .ui-tx-form-footer .btn { min-height: 46px; margin: 0; }
 .ui-payer-chips .icon.ui-payer-check { width: 16px; height: 16px; }
+
+/* Marcações rápidas e comprovante (Lançar). */
+.ui-optional { font-weight: 400; color: var(--f-muted, var(--color-text-muted)); }
+.ui-tag-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.4rem; }
+.ui-tag-chips button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.85rem; border-radius: 999px; border: 1px solid var(--f-line, var(--color-border)); background: var(--f-field, var(--color-card)); color: var(--f-ink, var(--color-text)); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.ui-tag-chips button .icon { width: 15px; height: 15px; }
+.ui-tag-chips button.active { border-color: #3b82f6; background: rgba(37, 99, 235, 0.25); }
+.ui-receipt-drop { position: relative; display: flex; align-items: center; gap: 0.85rem; padding: 0.9rem 1rem; margin-top: 0.4rem; border-radius: 14px; border: 1.5px dashed var(--f-line, var(--color-border)); background: rgba(255, 255, 255, 0.03); cursor: pointer; }
+.ui-receipt-drop:hover { border-color: #3b82f6; }
+.ui-receipt-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ui-receipt-drop strong { display: block; font-size: 0.9rem; }
+.ui-receipt-drop small { color: var(--f-muted, var(--color-text-muted)); font-size: 0.78rem; }
+.ui-receipt-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); flex: none; }
+.ui-receipt-icon .icon { width: 22px; height: 22px; }
+.ui-receipt-cam { margin-left: auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--f-line, var(--color-border)); }
+.ui-receipt-cam .icon { width: 18px; height: 18px; }
+.ui-receipt-picked { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.4rem; padding: 0.6rem 0.8rem; border-radius: 14px; border: 1px solid var(--f-line, var(--color-border)); }
+.ui-receipt-picked img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+.ui-receipt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.88rem; }
+.ui-receipt-error { color: #fca5a5 !important; }
+.ui-tx-clip { display: inline-flex; align-items: center; color: var(--color-text-muted); }
+.ui-tx-clip .icon { width: 14px; height: 14px; }
+.ui-receipt-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.35rem; }
+.ui-receipt-actions .btn { width: auto; display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+.ui-receipt-actions .btn .icon { width: 15px; height: 15px; }
+.ui-receipt-actions .is-disabled { opacity: 0.6; pointer-events: none; }
