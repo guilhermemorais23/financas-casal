@@ -1,14 +1,14 @@
 [
-  { "id": "01", "quem": "ana",  "cena": "casa", "texto": "Amor, chegou a conta de luz. E o mercado do mês... quem pagou o quê, mesmo?" },
-  { "id": "02", "quem": "leo",  "cena": "casa", "texto": "Ih... eu paguei o mercado. Ou foi o aluguel? Tá tudo nos meus prints." },
-  { "id": "03", "quem": "ana",  "cena": "casa", "texto": "Por isso eu coloquei tudo no PAR. Olha: cada um vê o seu saldo, e o da casa." },
-  { "id": "04", "quem": "leo",  "cena": "casa", "texto": "Ah, então eu te devo cento e vinte reais. Justo!" },
-  { "id": "05", "quem": "rafa", "cena": "casa", "texto": "Fala, casal! Bora, Léo? Futebol com a galera, e depois tem churrasco!" },
-  { "id": "06", "quem": "leo",  "cena": "casa", "texto": "Bora! Mas e a cerveja? Da última vez, ninguém sabia quanto deu." },
-  { "id": "07", "quem": "rafa", "cena": "casa", "texto": "Verdade. Acho que eu paguei umas três rodadas sozinho!" },
-  { "id": "08", "quem": "ana",  "cena": "casa", "texto": "Cria um grupo no PAR pro fut. Cada um lança o que pagou, e o app mostra quem deve pra quem." },
-  { "id": "09", "quem": "rafa", "cena": "churras", "texto": "Lancei aqui: cerveja, cento e oitenta reais. Carne e carvão, duzentos e quarenta." },
-  { "id": "10", "quem": "leo",  "cena": "churras", "texto": "Deu sessenta por cabeça! E olha isso: quatrocentos reais só de cerveja esse mês." },
-  { "id": "11", "quem": "rafa", "cena": "churras", "texto": "Quatrocentos?! Melhor criar uma meta aí, hein!" },
-  { "id": "12", "quem": "narra", "cena": "fim", "texto": "PAR. Finanças em grupo, sem atrito. Pro casal, pra família e pra galera do fut. Grátis, em par-projeto ponto web ponto app." }
+  {"id": "01", "quem": "ana", "cena": "casa", "texto": "Amor, chegou a conta de luz. E o mercado do mês... quem pagou o quê, mesmo?", "caras": {"ana": "preocupada", "leo": "preocupada"}},
+  {"id": "02", "quem": "leo", "cena": "casa", "texto": "Ih... eu paguei o mercado. Ou foi o aluguel? Tá tudo nos meus prints.", "caras": {"leo": "preocupada", "ana": "brava"}},
+  {"id": "03", "quem": "ana", "cena": "casa", "texto": "Por isso eu coloquei tudo no PAR. Olha: cada um vê o seu saldo, e o da casa.", "caras": {"ana": "feliz", "leo": "surpresa"}},
+  {"id": "04", "quem": "leo", "cena": "casa", "texto": "Ah, então eu te devo cento e vinte reais. Justo!", "caras": {"leo": "feliz", "ana": "feliz"}},
+  {"id": "05", "quem": "rafa", "cena": "casa", "texto": "Fala, casal! Bora, Léo? Futebol com a galera, e depois tem churrasco!", "caras": {"rafa": "feliz", "ana": "surpresa", "leo": "feliz"}},
+  {"id": "06", "quem": "leo", "cena": "casa", "texto": "Bora! Mas e a cerveja? Da última vez, ninguém sabia quanto deu.", "caras": {"leo": "preocupada", "rafa": "neutra", "ana": "neutra"}},
+  {"id": "07", "quem": "rafa", "cena": "casa", "texto": "Verdade. Acho que eu paguei umas três rodadas sozinho!", "caras": {"rafa": "preocupada", "leo": "brava", "ana": "neutra"}},
+  {"id": "08", "quem": "ana", "cena": "casa", "texto": "Cria um grupo no PAR pro fut. Cada um lança o que pagou, e o app mostra quem deve pra quem.", "caras": {"ana": "feliz", "leo": "feliz", "rafa": "feliz"}},
+  {"id": "09", "quem": "rafa", "cena": "churras", "texto": "Lancei aqui: cerveja, cento e oitenta reais. Carne e carvão, duzentos e quarenta.", "caras": {"rafa": "feliz", "leo": "feliz"}},
+  {"id": "10", "quem": "leo", "cena": "churras", "texto": "Deu sessenta por cabeça! E olha isso: quatrocentos reais só de cerveja esse mês.", "caras": {"leo": "surpresa", "rafa": "surpresa"}},
+  {"id": "11", "quem": "rafa", "cena": "churras", "texto": "Quatrocentos?! Melhor criar uma meta aí, hein!", "caras": {"rafa": "surpresa", "leo": "feliz"}},
+  {"id": "12", "quem": "narra", "cena": "fim", "texto": "PAR. Finanças em grupo, sem atrito. Pro casal, pra família e pra galera do fut. Grátis, em par-projeto ponto web ponto app.", "caras": {}}
 ]

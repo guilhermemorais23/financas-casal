@@ -1,7 +1,7 @@
 // Grava promo/conversa/conversa.html como MP4 1920x1080 a 30 fps, com as vozes.
 // Precisa de: playwright, ffmpeg (libx264 + aac) no PATH (ou em FFMPEG) e as
 // falas já geradas (python3 promo/conversa/vozes.py).
-// Uso: node promo/conversa/gravar.mjs [saida.mp4]
+// Uso: node promo/conversa/gravar.mjs [saida.mp4] [conversa.html|vertical.html]
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -12,6 +12,7 @@ import { rmSync } from "node:fs";
 const FPS = 30;
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] ?? "par-conversa.mp4";
+const html = process.argv[3] ?? "conversa.html";
 const FF = process.env.FFMPEG ?? "ffmpeg";
 const run = (args, opts = {}) => new Promise((ok, erro) => {
   const p = spawn(FF, args, { stdio: opts.stdin ? ["pipe", "inherit", "inherit"] : "inherit" });
@@ -20,8 +21,10 @@ const run = (args, opts = {}) => new Promise((ok, erro) => {
 });
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1.5 });
-await page.goto(pathToFileURL(join(AQUI, "conversa.html")).href + "?gravar");
+// vertical.html: 540x960 x2 = 1080x1920; conversa.html: 1280x720 x1.5 = 1920x1080
+const [w, h, escala] = html.includes("vertical") ? [540, 960, 2] : [1280, 720, 1.5];
+const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: escala });
+await page.goto(pathToFileURL(join(AQUI, html)).href + "?gravar");
 await page.waitForFunction(() => window.pronto === true, null, { timeout: 60000 });
 const { total, agenda, sfx } = await page.evaluate(() => ({ total: window.TOTAL, agenda: window.AGENDA, sfx: window.SFX }));
 
@@ -47,13 +50,13 @@ const ins = [], filtros = [], nomes = [];
 agenda.forEach((a, i) => {
   ins.push("-i", join(AQUI, "audio", `${a.id}.mp3`));
   const ms = Math.round(a.start);
-  filtros.push(`[${i}:a]aresample=48000,adelay=${ms}|${ms},aformat=channel_layouts=stereo[v${i}]`);
+  filtros.push(`[${i + 1}:a]aresample=48000,adelay=${ms}|${ms},aformat=channel_layouts=stereo[v${i}]`);
   nomes.push(`[v${i}]`);
 });
 sfx.forEach((s, j) => {
   const ms = Math.round(s.start);
   for (const [k, [f, d]] of [[830, 0], [660, 450]].entries()) {
-    const n = agenda.length + j * 2 + k;
+    const n = agenda.length + 1 + j * 2 + k; // a entrada 0 é o vídeo
     ins.push("-f", "lavfi", "-i", `sine=frequency=${f}:duration=0.9:sample_rate=48000`);
     filtros.push(`[${n}:a]afade=t=out:st=0.05:d=0.85,volume=0.25,adelay=${ms + d}|${ms + d},aformat=channel_layouts=stereo[s${n}]`);
     nomes.push(`[s${n}]`);

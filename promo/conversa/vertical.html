@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PAR. — o casal, o fut e a cerveja (vertical)</title>
+<!--
+  Versão vertical (1080x1920, pra Reels/TikTok/Shorts) do vídeo do casal, do
+  fut e da cerveja: personagens de contorno grosso, placa de título no topo e
+  legenda grande palavra por palavra. Usa as mesmas falas da versão deitada
+  (falas.json -> vozes.py -> audio/*.mp3 + boca.js).
+  Assistir: abrir no navegador e clicar em "Assistir".
+  Gravar:   node promo/conversa/gravar.mjs saida.mp4 vertical.html
+-->
+<script src="boca.js"></script>
+<style>
+  :root {
+    --ink: #16161d; --o: #2b2233; --page: #f3f4f6; --line: #e4e5ea; --ink-2: #5f6070;
+    --purple: #6d54ec; --purple-soft: #ece9fc; --gold: #f2b33d;
+    --font: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --brand: "Inter Display", "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #111; overflow: hidden; }
+  body { display: grid; place-items: center; font-family: var(--font); color: var(--ink); }
+  #stage { position: relative; width: 540px; height: 960px; flex: none; overflow: hidden; background: #cfe8dc; transform-origin: center; }
+  .scene, .layer { position: absolute; inset: 0; }
+  .scene > svg.bg { position: absolute; inset: 0; }
+  .char { position: absolute; left: 0; top: 0; width: 240px; height: 520px; transform-origin: 120px 520px; }
+  .char svg { width: 100%; height: 100%; overflow: visible; }
+
+  /* Placa de título */
+  #placa {
+    position: absolute; left: 50%; top: 58px; min-width: 300px; padding: 14px 26px 16px; text-align: center;
+    background: #263238; color: #fff; border-radius: 18px; border: 4px solid #1a1f24;
+    box-shadow: inset 0 0 0 3px var(--gold), 0 8px 0 rgba(0,0,0,.18);
+    font: 800 31px/1.12 var(--brand); letter-spacing: -.01em; white-space: pre-line; translate: -50% 0;
+  }
+
+  /* Legenda grande, palavra por palavra */
+  #cap { position: absolute; left: 18px; right: 18px; text-align: center; font: 900 62px/1.05 var(--brand); letter-spacing: -.02em; color: #fff;
+    -webkit-text-stroke: 13px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
+  #cap span { display: inline-block; margin: 0 7px; }
+  #cap .ja { color: #fff; }
+  #cap .agora { color: #ffd84a; }
+
+  /* Celular (aparece em destaque, com o fundo escurecido) */
+  #dim { position: absolute; inset: 0; background: rgba(22,22,29,.55); opacity: 0; }
+  #phone {
+    position: absolute; left: 0; top: 0; width: 310px; height: 660px; padding: 12px 10px 20px; transform-origin: 0 0;
+    border-radius: 46px; background: #16161d; box-shadow: 0 0 0 5px #2b2233, 0 30px 60px rgba(0,0,0,.35); opacity: 0;
+  }
+  #phone::before { content: ""; position: absolute; top: 20px; left: 50%; width: 86px; height: 22px; margin-left: -43px; border-radius: 20px; background: #16161d; z-index: 5; }
+  #app { position: relative; width: 290px; height: 628px; border-radius: 36px; overflow: hidden; background: var(--page); }
+  .tela { position: absolute; inset: 0; opacity: 0; }
+  .tela img { width: 290px; display: block; }
+  .ui { padding: 54px 16px 16px; font-size: 13px; }
+  .ui h3 { font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 2px; }
+  .ui .sub { color: var(--ink-2); font-size: 12.5px; margin-bottom: 14px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+  .eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+  .big { font-size: 30px; font-weight: 800; letter-spacing: -.03em; margin-top: 2px; white-space: nowrap; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row + .row { margin-top: 10px; }
+  .ico { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; }
+  .ico svg { width: 20px; height: 20px; }
+  .grow { flex: 1; min-width: 0; }
+  .t1 { font-weight: 700; font-size: 13.5px; }
+  .t2 { color: var(--ink-2); font-size: 11.5px; margin-top: 1px; }
+  .val { font-weight: 800; font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 5px; border-radius: 999px; background: var(--page); font-weight: 600; font-size: 12px; }
+  .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 800; }
+  .btn { display: block; text-align: center; background: var(--purple); color: #fff; font-weight: 700; padding: 12px; border-radius: 14px; font-size: 14px; }
+  .pill { display: inline-block; white-space: nowrap; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 74px; margin-top: 12px; }
+  .bars div { flex: 1; border-radius: 7px 7px 3px 3px; background: var(--gold); transform-origin: bottom; }
+  .bars + .lbl { display: flex; gap: 10px; margin-top: 5px; color: var(--ink-2); font-size: 10.5px; }
+  .bars + .lbl span { flex: 1; text-align: center; }
+  .hl { box-shadow: 0 0 0 3px var(--purple); }
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 18px; background: var(--ink); color: #fff; border-radius: 16px;
+    padding: 12px 14px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; font-weight: 600; opacity: 0; }
+  .toast b { display: block; font-size: 13.5px; }
+
+  /* Transição */
+  #wipe { position: absolute; inset: 0; background: var(--purple); transform: translateY(101%); display: grid; place-items: center; }
+  #wipe .t { color: #fff; font: 900 64px/1 var(--brand); letter-spacing: -.03em; text-align: center; opacity: 0;
+    -webkit-text-stroke: 12px #16161d; paint-order: stroke fill; text-shadow: 0 7px 0 #16161d; }
+  #wipe .t small { display: block; font-size: 32px; margin-bottom: 14px; -webkit-text-stroke: 8px #16161d; }
+  #bola { position: absolute; left: 0; top: 640px; width: 80px; height: 80px; }
+
+  /* Final */
+  #sc-fim { background: var(--purple-soft); }
+  .lockup { position: absolute; left: 0; right: 0; top: 112px; display: flex; justify-content: center; align-items: center; gap: 22px; }
+  .lockup .name { font-family: var(--brand); font-weight: 800; letter-spacing: -.02em; font-size: 104px; line-height: 1; }
+  .dot { color: var(--purple); }
+  #fim-tag { position: absolute; left: 0; right: 0; top: 248px; text-align: center; font: 800 30px/1.15 var(--brand); letter-spacing: -.02em; }
+  #cta {
+    position: absolute; left: 22px; right: 22px; bottom: 26px; display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; border-radius: 22px; background: rgba(38,38,48,.94); color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  #cta .ic { flex: none; width: 64px; height: 64px; border-radius: 16px; background: #fff; display: grid; place-items: center; }
+  #cta .n { font-weight: 800; font-size: 21px; }
+  #cta .s { font-size: 14px; opacity: .75; margin-top: 2px; }
+  #cta .ob { margin-left: auto; background: var(--purple); color: #fff; font-weight: 800; font-size: 17px; padding: 11px 18px; border-radius: 999px; }
+
+  #play { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); z-index: 9; cursor: pointer; }
+  #play span { background: #fff; color: #16161d; font: 700 22px var(--font); padding: 16px 30px; border-radius: 999px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- ================= Sala ================= -->
+  <div class="scene" id="sc-casa">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960" stroke="#2b2233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <rect width="540" height="960" fill="#cfe8dc" stroke="none" />
+      <rect width="540" height="34" fill="#b9dccd" stroke="none" />
+      <!-- janela -->
+      <rect x="170" y="200" width="200" height="190" rx="8" fill="#bfe3f5" />
+      <path d="M170 330 Q240 300 300 320 T370 310 V390 H170 Z" fill="#9ed49a" stroke="none" />
+      <circle cx="320" cy="250" r="20" fill="#fff6c9" />
+      <path d="M270 200 V390 M170 295 H370" stroke-width="8" stroke="#fff" />
+      <rect x="170" y="200" width="200" height="190" rx="8" fill="none" />
+      <path d="M150 190 Q178 300 156 404 L136 404 L136 190 Z" fill="#f2b33d" /><path d="M390 190 Q362 300 384 404 L404 404 L404 190 Z" fill="#f2b33d" />
+      <rect x="126" y="180" width="288" height="12" rx="6" fill="#8a5a2b" />
+      <!-- luminárias -->
+      <path d="M80 0 V96 M460 0 V96" />
+      <path d="M44 128 Q46 92 80 92 Q114 92 116 128 Z" fill="#e39b3b" /><path d="M424 128 Q426 92 460 92 Q494 92 496 128 Z" fill="#e39b3b" />
+      <ellipse cx="80" cy="132" rx="12" ry="6" fill="#fff6c9" /><ellipse cx="460" cy="132" rx="12" ry="6" fill="#fff6c9" />
+      <!-- porta -->
+      <rect x="452" y="330" width="100" height="320" fill="#6e4a2c" />
+      <g id="porta"><rect x="460" y="338" width="90" height="312" fill="#c58c55" /><circle cx="472" cy="500" r="6" fill="#f2b33d" /></g>
+      <!-- quadro -->
+      <rect x="26" y="230" width="84" height="104" rx="4" fill="#fff" /><rect x="40" y="246" width="26" height="26" fill="#6d54ec" stroke="none" /><rect x="52" y="258" width="26" height="26" fill="none" stroke-width="5" />
+      <!-- chão -->
+      <rect y="640" width="540" height="320" fill="#e2b27c" />
+      <path d="M0 640 H540" stroke-width="6" />
+      <path d="M270 640 L270 960 M200 640 L120 960 M130 640 L-20 960 M60 640 L-160 960 M340 640 L420 960 M410 640 L560 960 M480 640 L700 960" stroke="#c48f58" stroke-width="3" />
+      <!-- mesinha com as contas -->
+      <rect x="18" y="566" width="104" height="12" rx="5" fill="#8b6847" /><path d="M30 578 V646 M110 578 V646" stroke-width="8" />
+      <g transform="rotate(-8 60 548)"><rect x="30" y="532" width="62" height="38" rx="3" fill="#fff" />
+        <text x="37" y="548" font-size="10" font-weight="800" fill="#d9485f" stroke="none" font-family="Inter">LUZ</text>
+        <text x="37" y="562" font-size="10.5" font-weight="700" fill="#16161d" stroke="none" font-family="Inter">R$ 187,40</text></g>
+      <!-- planta -->
+      <path d="M454 676 L444 740 H512 L502 676 Z" fill="#d0744a" />
+      <path d="M478 676 Q440 630 432 580 Q470 610 478 676 Q476 610 500 560 Q506 630 478 676 Q510 640 532 612 Q522 660 478 676" fill="#3e9a5d" />
+    </svg>
+    <div class="layer" id="ly-casa"></div>
+  </div>
+
+  <!-- ================= Churrasco ================= -->
+  <div class="scene" id="sc-churras" style="opacity:0">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960" stroke="#2b2233" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+      <defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec9ef" /><stop offset=".6" stop-color="#ffd8a8" /><stop offset="1" stop-color="#ffbe7a" /></linearGradient></defs>
+      <rect width="540" height="960" fill="url(#ceu)" stroke="none" />
+      <circle cx="420" cy="430" r="46" fill="#ffe9a6" stroke="none" />
+      <g id="nuvens" stroke="none"><ellipse cx="110" cy="250" rx="70" ry="20" fill="#fff" opacity=".85" /><ellipse cx="400" cy="300" rx="60" ry="16" fill="#fff" opacity=".75" /></g>
+      <g fill="#4c9a57"><circle cx="20" cy="520" r="60" /><circle cx="520" cy="510" r="64" /></g>
+      <rect y="540" width="540" height="420" fill="#62b35d" />
+      <path d="M0 600 H540 M0 660 H540" stroke="#58a854" stroke-width="26" />
+      <g transform="translate(300 470)"><path d="M0 90 V0 H170 V90" fill="none" stroke="#fff" stroke-width="8" />
+        <path d="M30 0 V90 M60 0 V90 M90 0 V90 M120 0 V90 M150 0 V90 M0 30 H170 M0 60 H170" stroke="#fff" stroke-width="1.5" opacity=".6" /></g>
+      <path d="M-10 170 Q135 250 270 190 Q405 250 550 170" fill="none" stroke-width="3" />
+      <g id="luzes"></g>
+      <rect y="720" width="540" height="240" fill="#b88552" />
+      <path d="M0 720 H540" stroke-width="6" /><path d="M0 790 H540 M0 870 H540" stroke="#9c6d40" stroke-width="3" />
+      <!-- churrasqueira -->
+      <g id="fumaca" stroke="none"></g>
+      <path d="M44 640 L30 730 M150 640 L164 730" stroke-width="8" />
+      <path d="M18 572 H176 Q176 652 97 652 Q18 652 18 572 Z" fill="#3a3a46" />
+      <rect x="12" y="562" width="170" height="14" rx="7" fill="#55556a" />
+      <rect x="32" y="544" width="44" height="20" rx="9" fill="#b5502f" /><rect x="84" y="542" width="40" height="22" rx="9" fill="#a8432c" /><rect x="130" y="546" width="38" height="18" rx="9" fill="#9c3a26" />
+      <ellipse cx="97" cy="568" rx="70" ry="6" fill="#ff7a2f" stroke="none" id="brasa" opacity=".5" />
+      <!-- caixa térmica -->
+      <rect x="418" y="664" width="104" height="62" rx="10" fill="#2f86d6" /><rect x="412" y="652" width="116" height="18" rx="8" fill="#5aa6ea" />
+      <rect x="430" y="626" width="16" height="28" rx="4" fill="#f2b33d" /><rect x="452" y="620" width="16" height="34" rx="4" fill="#e8a22a" /><rect x="474" y="628" width="16" height="26" rx="4" fill="#f2b33d" />
+    </svg>
+    <div class="layer" id="ly-churras"></div>
+  </div>
+
+  <!-- ================= Final ================= -->
+  <div class="scene" id="sc-fim" style="opacity:0">
+    <svg class="bg" viewBox="0 0 540 960" width="540" height="960">
+      <rect x="-120" y="-130" width="300" height="300" rx="4" fill="#ddd6fb" id="fsq1" />
+      <rect x="400" y="560" width="280" height="280" rx="4" fill="none" stroke="rgba(22,22,29,.06)" stroke-width="24" id="fsq2" />
+    </svg>
+    <div class="lockup" id="lockup">
+      <svg viewBox="0 0 94 104" width="86" height="95" style="overflow:visible"><rect id="sqf" x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect id="sqo" x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg>
+      <span class="name">PAR<span class="dot">.</span></span>
+    </div>
+    <div id="fim-tag">Finanças em grupo,<br />sem atrito.</div>
+    <div class="layer" id="ly-fim"></div>
+    <div id="cta">
+      <span class="ic"><svg viewBox="0 0 94 104" width="40" height="44"><rect x="6" y="14" width="46" height="46" fill="#6d54ec" /><rect x="34" y="42" width="46" height="46" fill="none" stroke="#16161d" stroke-width="8" /></svg></span>
+      <div><div class="n">PAR.</div><div class="s">par-projeto.web.app</div></div>
+      <span class="ob">Grátis</span>
+    </div>
+  </div>
+
+  <div id="dim"></div>
+  <!-- ================= Celular ================= -->
+  <div id="phone"><div id="app">
+    <div class="tela" id="t-par"><img src="../telas/par.jpg" alt="" /></div>
+    <div class="tela" id="t-grupo"><div class="ui">
+      <h3>Novo grupo</h3><div class="sub">Quem divide as contas com você?</div>
+      <div class="card"><div class="eyebrow">Nome do grupo</div><div class="big" style="font-size:24px" id="g-nome"></div></div>
+      <div class="card"><div class="eyebrow" style="margin-bottom:10px">Quem faz parte · <span id="g-n">0</span></div><div class="chips" id="g-chips"></div></div>
+      <div class="card" style="display:flex;gap:8px;align-items:center"><span class="pill" style="background:#ece9fc;color:#6d54ec">Dividir</span><span style="font-weight:600">em partes iguais</span></div>
+      <span class="btn" id="g-btn">Criar grupo</span>
+    </div></div>
+    <div class="tela" id="t-fut"><div class="ui">
+      <h3>Fut de quinta</h3><div class="sub">7 pessoas · churrasco depois do jogo</div>
+      <div class="card" id="f-total"><div class="eyebrow">Total do rolê</div><div class="big" id="f-valor">R$ 0,00</div>
+        <div class="t2" style="font-size:12.5px;margin-top:4px" id="f-cada">R$ 0,00 pra cada um</div></div>
+      <div class="card">
+        <div class="row" id="f-l1" style="opacity:0"><span class="ico" style="background:#fdf1d6"><svg viewBox="0 0 24 24"><path d="M6 7h10v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" fill="#f2b33d"/><path d="M16 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2" fill="none" stroke="#c98a12" stroke-width="2"/><path d="M5 7a3 3 0 0 1 3-4 3 3 0 0 1 5 0 3 3 0 0 1 4 4z" fill="#fff" stroke="#e0d6c7"/></svg></span>
+          <div class="grow"><div class="t1">Cerveja</div><div class="t2">Rafa pagou</div></div><div class="val">R$ 180,00</div></div>
+        <div class="row" id="f-l2" style="opacity:0"><span class="ico" style="background:#fbe3dc"><svg viewBox="0 0 24 24"><path d="M4 12c0-5 6-8 11-7s6 6 4 9-6 6-10 5-5-3-5-7z" fill="#b5502f"/><ellipse cx="14" cy="11" rx="3" ry="2.4" fill="#fff" opacity=".85"/></svg></span>
+          <div class="grow"><div class="t1">Carne e carvão</div><div class="t2">Rafa pagou</div></div><div class="val">R$ 240,00</div></div>
+      </div>
+      <div class="card" id="f-deve" style="opacity:0"><div class="eyebrow" style="margin-bottom:8px">Quem deve pra quem</div>
+        <div class="row"><span class="av" style="background:#2fa58f">L</span><div class="grow t1" style="font-weight:600">Léo e mais 5 → Rafa</div><span class="pill" style="background:#e3f5ec;color:#1f9d6a">R$ 60 cada</span></div></div>
+      <div class="card" id="f-cerv" style="opacity:0"><div class="eyebrow">Cerveja este mês</div>
+        <div class="row" style="justify-content:space-between"><div class="big" style="font-size:26px">R$ 400,00</div><span class="pill" style="background:#fbe3e7;color:#d9485f">+60% vs. out.</span></div>
+        <div class="bars"><div style="height:40%"></div><div style="height:60%"></div><div style="height:14%"></div><div style="height:90%"></div></div>
+        <div class="lbl"><span>sem 1</span><span>sem 2</span><span>sem 3</span><span>sem 4</span></div></div>
+      <div class="toast" id="f-toast"><span class="ico" style="background:#6d54ec"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg></span>
+        <div><b>Meta criada</b>Cerveja: até R$ 250 por mês</div></div>
+    </div></div>
+  </div></div>
+
+  <div id="wipe"><div class="t" id="wipe-t"><small>Mais tarde...</small>Fut +<br />churrasco</div>
+    <svg id="bola" viewBox="0 0 70 70"><circle cx="35" cy="35" r="32" fill="#fff" stroke="#16161d" stroke-width="4"/><path d="M35 20 L47 29 L42 43 H28 L23 29 Z" fill="#16161d"/><path d="M35 20 V5 M47 29 L62 24 M42 43 L50 58 M28 43 L20 58 M23 29 L8 24" stroke="#16161d" stroke-width="3"/></svg>
+  </div>
+
+  <div id="placa"></div>
+  <div id="cap"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const ease = (p) => (p = clamp(p), p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const out = (p) => 1 - Math.pow(1 - clamp(p), 3);
+const back = (p) => { p = clamp(p); const c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const vis = (t, a, b, fi = 300, fo = 300) => Math.min(prog(t, a, a + fi), 1 - prog(t, b, b + fo));
+const O = "#2b2233";
+
+// ------------------------------------------------------------------ personagens
+const PERS = {
+  ana:  { pele: "#d9a07a", camisa: "#7b63f0", calca: "#2f4f86", tenis: "#e2483d", cabelo: "#3a2418", tipo: "ana" },
+  leo:  { pele: "#f0c4a0", camisa: "#5b8fd6", calca: "#4a4a55", tenis: "#7a4a2a", cabelo: "#7a4524", tipo: "leo" },
+  leoF: { pele: "#f0c4a0", camisa: "#2f6fd6", calca: "#1d3f80", tenis: "#22222b", cabelo: "#7a4524", tipo: "leo", fut: "7", nr: "#fff" },
+  rafa: { pele: "#8d5a3b", camisa: "#f6c744", calca: "#1f8a55", tenis: "#22222b", cabelo: "#1d140e", tipo: "rafa", fut: "10", nr: "#1f7a4d" },
+};
+// sobrancelhas (esquerda; a direita é espelhada) e boca fechada de cada expressão
+const SOBR = {
+  neutra: "M66 134 Q87 124 108 131", feliz: "M66 128 Q87 114 108 124", preocupada: "M66 136 Q90 134 108 120",
+  brava: "M66 122 Q90 126 110 138", surpresa: "M66 120 Q87 102 108 114",
+};
+const espelha = (d) => d.replace(/(-?\d+\.?\d*) (-?\d+\.?\d*)/g, (_, x, y) => `${240 - +x} ${y}`);
+const BOCA = {
+  neutra: `<path d="M104 219 Q120 228 136 219" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round"/>`,
+  feliz: `<path d="M98 212 Q120 244 142 212 Z" fill="#7a2335" stroke="${O}" stroke-width="5" stroke-linejoin="round"/><path d="M104 214 H136" stroke="#fff" stroke-width="5"/>`,
+  preocupada: `<path d="M100 224 q5 -7 10 0 t10 0 t10 0 t10 0" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round"/>`,
+  brava: `<path d="M104 226 Q120 214 136 226" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round"/>`,
+  surpresa: `<ellipse cx="120" cy="222" rx="10" ry="13" fill="#7a2335" stroke="${O}" stroke-width="5"/>`,
+};
+
+function boneco(p) {
+  const st = `stroke="${O}" stroke-width="6" stroke-linejoin="round"`;
+  const fut = !!p.fut;
+  let costas = "", cabelo = "", barba = "";
+  if (p.tipo === "ana") {
+    const atras = [[34, 150], [26, 196], [34, 242], [50, 282], [206, 150], [214, 196], [206, 242], [190, 282], [44, 104], [196, 104], [70, 66], [170, 66], [120, 50], [94, 54], [146, 54], [64, 300], [176, 300]];
+    costas = atras.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="30" fill="${p.cabelo}" ${st}/>`).join("");
+    cabelo = [[58, 108, 22], [82, 84, 22], [108, 74, 22], [134, 74, 22], [160, 84, 22], [182, 108, 22]]
+      .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${p.cabelo}" stroke="${O}" stroke-width="5"/>`).join("");
+  } else if (p.tipo === "leo") {
+    cabelo = `<path d="M34 150 Q26 58 120 54 Q214 58 206 150 Q198 110 166 102 Q128 92 100 110 Q66 92 44 132 Z" fill="${p.cabelo}" ${st}/>`;
+    barba = `<path d="M34 168 Q38 266 120 270 Q202 266 206 168 Q198 222 162 230 Q142 206 120 208 Q98 206 78 230 Q42 222 34 168 Z" fill="${p.cabelo}" stroke="${O}" stroke-width="5" stroke-linejoin="round"/>`;
+  } else {
+    cabelo = `<path d="M32 142 Q34 50 120 46 Q206 50 208 142 Z" fill="#1f8a55" ${st}/>
+      <path d="M26 142 Q120 116 214 142 Q222 160 198 162 Q120 140 42 162 Q18 160 26 142 Z" fill="#17603c" ${st}/>
+      <circle cx="120" cy="46" r="8" fill="#17603c" stroke="${O}" stroke-width="4"/>`;
+  }
+  const pernas = fut
+    ? `<rect x="84" y="430" width="30" height="66" fill="${p.pele}" ${st}/><rect x="126" y="430" width="30" height="66" fill="${p.pele}" ${st}/>
+       <rect x="82" y="452" width="34" height="42" rx="4" fill="#fff" ${st}/><rect x="124" y="452" width="34" height="42" rx="4" fill="#fff" ${st}/>
+       <rect x="64" y="384" width="112" height="62" rx="16" fill="${p.calca}" ${st}/>`
+    : `<rect x="78" y="384" width="40" height="114" rx="14" fill="${p.calca}" ${st}/><rect x="122" y="384" width="40" height="114" rx="14" fill="${p.calca}" ${st}/>`;
+  let tronco = `<rect x="60" y="262" width="120" height="142" rx="38" fill="${p.camisa}" ${st}/>`;
+  if (p.tipo === "ana" && !fut) tronco += `<path d="M98 266 Q120 292 142 266" fill="none" stroke="${O}" stroke-width="5"/>`;
+  if (p.tipo === "leo" && !fut) tronco += `<path d="M120 286 V400" stroke="${O}" stroke-width="4"/>${[300, 328, 356, 384].map((y) => `<circle cx="128" cy="${y}" r="4" fill="${O}"/>`).join("")}
+     <path d="M96 264 L120 290 L144 264" fill="#fff" stroke="${O}" stroke-width="5" stroke-linejoin="round"/>`;
+  if (fut) tronco += `<path d="M98 266 Q120 288 142 266" fill="none" stroke="${p.nr}" stroke-width="8"/><path d="M98 266 Q120 288 142 266" fill="none" stroke="${O}" stroke-width="3"/>
+     <text x="120" y="372" text-anchor="middle" font-family="Inter" font-weight="900" font-size="58" fill="${p.nr}" stroke="${O}" stroke-width="3" paint-order="stroke">${p.fut}</text>`;
+  const braco = (x) => `<rect x="${x}" y="276" width="34" height="120" rx="17" fill="${p.camisa}" ${st}/><circle cx="${x + 17}" cy="400" r="19" fill="${p.pele}" ${st}/>`;
+  const olho = (cx, k) => `<g class="olho ${k}" style="transform-origin:${cx}px 168px"><ellipse cx="${cx}" cy="168" rx="22" ry="25" fill="#fff" stroke="${O}" stroke-width="5"/>
+      <g class="pup"><circle cx="${cx}" cy="170" r="11" fill="${O}"/><circle cx="${cx - 4}" cy="165" r="4" fill="#fff"/></g></g>`;
+  return `<svg viewBox="0 0 240 520">
+    <ellipse cx="120" cy="508" rx="86" ry="11" fill="rgba(0,0,0,.18)"/>
+    <g class="corpo">
+      ${pernas}
+      <rect x="64" y="486" width="56" height="26" rx="13" fill="${p.tenis}" ${st}/><rect x="120" y="486" width="56" height="26" rx="13" fill="${p.tenis}" ${st}/>
+      ${costas}
+      <g class="bE" style="transform-origin:77px 292px">${braco(52)}</g>
+      <g class="bD" style="transform-origin:163px 292px">${braco(154)}</g>
+      ${tronco}
+      <rect x="102" y="234" width="36" height="38" rx="10" fill="${p.pele}" ${st}/>
+      <g class="cabeca" style="transform-origin:120px 250px">
+        <circle cx="34" cy="176" r="17" fill="${p.pele}" ${st}/><circle cx="206" cy="176" r="17" fill="${p.pele}" ${st}/>
+        <ellipse cx="120" cy="160" rx="88" ry="92" fill="${p.pele}" ${st}/>
+        ${cabelo}${barba}
+        <ellipse cx="70" cy="204" rx="13" ry="8" fill="#ff7a7a" opacity=".35"/><ellipse cx="170" cy="204" rx="13" ry="8" fill="#ff7a7a" opacity=".35"/>
+        ${olho(88, "oE")}${olho(152, "oD")}
+        <path class="sE" d="${SOBR.neutra}" fill="none" stroke="${p.tipo === "rafa" ? O : p.cabelo}" stroke-width="9" stroke-linecap="round"/>
+        <path class="sD" d="${espelha(SOBR.neutra)}" fill="none" stroke="${p.tipo === "rafa" ? O : p.cabelo}" stroke-width="9" stroke-linecap="round"/>
+        <path d="M117 186 q8 8 0 14" fill="none" stroke="${O}" stroke-width="4" stroke-linecap="round"/>
+        <g class="bocaF"></g>
+        <g class="bocaA"><ellipse class="bA" cx="120" cy="222" rx="14" ry="10" fill="#7a2335" stroke="${O}" stroke-width="5"/><ellipse class="lg" cx="120" cy="228" rx="8" ry="3.5" fill="#e87a86"/></g>
+      </g>
+    </g></svg>`;
+}
+
+const CH = {};
+function criar(key, base, layer) {
+  const el = document.createElement("div");
+  el.className = "char";
+  el.innerHTML = boneco(PERS[base]);
+  $(layer).appendChild(el);
+  const q = (s) => el.querySelector(s);
+  CH[key] = { el, corpo: q(".corpo"), cab: q(".cabeca"), bE: q(".bE"), bD: q(".bD"), oE: q(".oE"), oD: q(".oD"),
+    pups: el.querySelectorAll(".pup"), sE: q(".sE"), sD: q(".sD"), bocaF: q(".bocaF"), bocaA: q(".bocaA"), bA: q(".bA"), lg: q(".lg"),
+    fase: (Object.keys(CH).length * 1337) % 3700, cara: null };
+}
+
+// ------------------------------------------------------------------ linha do tempo
+const AGENDA = [], SFX = [], MARCA = {};
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+// junta o texto (com pontuação) aos tempos das palavras da voz
+function palavras(texto, bounds) {
+  const tokens = texto.split(/\s+/).filter(Boolean);
+  const res = []; let j = 0;
+  for (const tk of tokens) {
+    const alvo = norm(tk);
+    const ini = bounds[j] ? bounds[j][1] : (res.at(-1)?.t ?? 0);
+    let acc = "", fim = ini;
+    while (j < bounds.length && acc.length < alvo.length) { acc += norm(bounds[j][0]); fim = bounds[j][1] + bounds[j][2]; j++; }
+    res.push({ w: tk, t: ini, f: fim });
+  }
+  // grupos de até 3 palavras (ou ~16 letras), quebrando na pontuação
+  const grupos = []; let g = [];
+  for (const p of res) {
+    g.push(p);
+    const letras = g.reduce((n, x) => n + x.w.length, 0);
+    if (/[.,!?:;…]$/.test(p.w) || g.length >= 3 || letras >= 14) { grupos.push(g); g = []; }
+  }
+  if (g.length) grupos.push(g);
+  return grupos;
+}
+function agendar() {
+  let t = 600;
+  const corte = (env) => {
+    const a = env.findIndex((v) => v > 0.08);
+    let z = env.length - 1; while (z > 0 && env[z] <= 0.08) z--;
+    return [Math.max(0, a - 2) * (1000 / 30), (z + 3) * (1000 / 30)];
+  };
+  for (const f of FALAS) {
+    if (f.id === "05") { SFX.push({ tipo: "campainha", start: t }); MARCA.campainha = t; t += 1500; }
+    if (f.id === "09") { MARCA.wipe = t + 200; t += 2900; }
+    if (f.id === "12") { MARCA.fim = t + 200; t += 2600; }
+    const b = BOCA_DE(f.id);
+    const [lead, end] = corte(b.env);
+    const start = t - lead;
+    AGENDA.push({ ...f, start, fala: t, fim: start + end, env: b.env, dur: b.dur * 1000, grupos: palavras(f.texto, b.palavras || []) });
+    t = start + end + (f.quem === AGENDA.at(-2)?.quem ? 250 : 360);
+  }
+  window.TOTAL = AGENDA.at(-1).fim + 2800;
+  window.AGENDA = AGENDA.map(({ id, start }) => ({ id, start }));
+  window.SFX = SFX;
+}
+const BOCA_DE = (id) => window.BOCA[id];
+const fala = (id) => AGENDA.find((a) => a.id === id);
+
+function voz(quem, t) {
+  for (const a of AGENDA) {
+    if (a.quem !== quem || t < a.start || t > a.start + a.dur) continue;
+    const i = (t - a.start) / (1000 / 30), i0 = Math.floor(i);
+    return lerp(a.env[i0] ?? 0, a.env[i0 + 1] ?? 0, i - i0);
+  }
+  return 0;
+}
+const falando = (quem, t) => AGENDA.some((a) => a.quem === quem && t >= a.fala - 100 && t <= a.fim);
+const quemFala = (t) => AGENDA.find((a) => t >= a.fala - 150 && t <= a.fim + 200)?.quem;
+// expressão de cada um: a da última fala que começou
+function caraDe(nome, t) {
+  let c = "neutra";
+  for (const a of AGENDA) if (t >= a.fala - 250) c = a.caras?.[nome] ?? "neutra";
+  return c;
+}
+
+// quando o celular aparece, os personagens descem e encolhem pra ele caber em cima
+let MODO_CEL = 0;
+function pose(c, t, { x, y, s = 1, op = 1, quem, olhar = 0, andar = 0, tchau = 0, cara }) {
+  if (MODO_CEL) { const m = ease(MODO_CEL); x = lerp(x, 270 + (x - 270) * 0.78, m); y = lerp(y, 1010, m); s = lerp(s, s * 0.7, m); }
+  c.el.style.opacity = op;
+  if (op <= 0) return;
+  const fal = falando(quem, t), v = voz(quem, t);
+  cara = cara ?? caraDe(quem, t);
+  if (c.cara !== cara) {
+    c.cara = cara;
+    c.bocaF.innerHTML = BOCA[cara];
+    c.sE.setAttribute("d", SOBR[cara]); c.sD.setAttribute("d", espelha(SOBR[cara]));
+  }
+  const resp = Math.sin((t + c.fase) / 620) * 2.5;
+  const pulo = andar ? -Math.abs(Math.sin(t / 110)) * 16 : 0;
+  c.el.style.transform = `translate(${x - 120}px, ${y - 520 + pulo}px) scale(${s})`;
+  c.corpo.style.transform = `translateY(${resp - (fal ? v * 4 : 0)}px)`;
+  const tilt = fal ? Math.sin(t / 430 + c.fase) * 5 + v * 2 : Math.sin((t + c.fase) / 1500) * 2;
+  c.cab.style.transform = `rotate(${tilt}deg)`;
+  let bD = -5 + Math.sin((t + c.fase) / 900) * 2, bE = 5 - Math.sin((t + c.fase) / 900) * 2;
+  if (cara === "preocupada" && !fal) { bD = -150; bE = 150; } // mãos na cabeça
+  if (cara === "brava" && !fal) { bD = -28; bE = 28; }        // mãos na cintura
+  if (fal) { bD = -24 - (Math.sin(t / 360 + c.fase) * 0.5 + 0.5) * 30 - v * 10; bE = 10 + Math.sin(t / 520) * 6; }
+  if (andar) { bD = Math.sin(t / 110) * 20; bE = -bD; }
+  if (tchau) bD = lerp(bD, -150 + Math.sin(t / 140) * 20, tchau);
+  c.bD.style.transform = `rotate(${bD}deg)`;
+  c.bE.style.transform = `rotate(${bE}deg)`;
+  const pisca = ((t + c.fase) % 3600) < 120;
+  const sy = pisca ? 0.1 : cara === "surpresa" ? 1.12 : 1;
+  c.oE.style.transform = c.oD.style.transform = `scaleY(${sy})`;
+  const py = cara === "preocupada" ? 3 : 0;
+  c.pups.forEach((p) => (p.style.transform = `translate(${olhar * 7}px, ${py}px)`));
+  const abre = fal ? v : 0;
+  const aberta = abre > 0.06;
+  c.bocaA.style.opacity = aberta ? 1 : 0;
+  c.bocaF.style.opacity = aberta ? 0 : 1;
+  c.bA.setAttribute("ry", 4 + abre * 15); c.bA.setAttribute("rx", 12 + abre * 6);
+  c.lg.setAttribute("cy", 224 + abre * 10);
+}
+function olharPara(xs, eu, t) {
+  const q = quemFala(t);
+  if (!q || q === eu || xs[q] == null) return 0;
+  return Math.sign(xs[q] - xs[eu]);
+}
+
+let placaTxt = "";
+function placa(t, txt, a) {
+  const el = $("#placa");
+  if (txt !== placaTxt) { placaTxt = txt; el.textContent = txt; }
+  const p = prog(t, a, a + 450);
+  el.style.opacity = txt ? 1 : 0;
+  el.style.transform = `scale(${0.6 + back(p) * 0.4}) rotate(${(1 - out(p)) * -6}deg)`;
+}
+
+// ------------------------------------------------------------------ render(t)
+function render(t) {
+  const M = MARCA;
+  const casa = t < M.wipe + 700, churras = t >= M.wipe + 700 && t < M.fim + 600, fim = t >= M.fim;
+  $("#sc-casa").style.opacity = casa ? 1 : 0;
+  $("#sc-churras").style.opacity = churras ? 1 : 0;
+  $("#sc-fim").style.opacity = fim ? prog(t, M.fim, M.fim + 500) : 0;
+  const a03 = fala("03"), a04 = fala("04"), a08 = fala("08"), a09 = fala("09"), a10 = fala("10"), a11 = fala("11");
+  const tela = (id, o) => ($(id).style.opacity = o);
+  const phOp = t < M.wipe
+    ? Math.max(vis(t, a03.fala + 1300, a04.fim + 100, 450, 350), vis(t, a08.fala + 900, M.wipe - 250, 450, 250))
+    : t < M.fim ? Math.max(vis(t, a09.fala + 600, a10.fim + 200, 450, 350), vis(t, a11.fala + 900, M.fim - 200, 400, 300)) : 0;
+  MODO_CEL = phOp;
+
+  if (casa) {
+    if (t < M.campainha) placa(t, "O caso da\nconta de luz", 200);
+    else placa(t, "Convocação\npro fut", M.campainha + 1600);
+    // enquadramento: dois na tela; quando o Rafa entra, os três (menores)
+    const k = ease(prog(t, M.campainha + 500, M.campainha + 1900));
+    const s = lerp(1.02, 0.74, k);
+    const xs = { ana: lerp(150, 100, k), leo: lerp(390, 270, k), rafa: lerp(640, 440, k) };
+    const y = lerp(928, 900, k);
+    const porta = prog(t, M.campainha + 250, M.campainha + 600) - prog(t, M.campainha + 2000, M.campainha + 2400);
+    $("#porta").setAttribute("transform", `translate(${460 * porta * 0.8} 0) scale(${1 - porta * 0.8} 1)`);
+    const ding = t > M.campainha && t < M.campainha + 1300;
+    pose(CH.ana, t, { x: xs.ana, y, s, quem: "ana", olhar: ding ? 1 : olharPara(xs, "ana", t), cara: ding ? "surpresa" : undefined });
+    pose(CH.leo, t, { x: xs.leo, y, s, quem: "leo", olhar: ding ? 1 : olharPara(xs, "leo", t), cara: ding ? "surpresa" : undefined });
+    pose(CH.rafa, t, { x: xs.rafa, y: y + 4, s, quem: "rafa", op: t > M.campainha + 400 ? 1 : 0,
+      andar: k > 0 && k < 1 ? 1 : 0, olhar: k < 1 ? -1 : olharPara(xs, "rafa", t) });
+    // celular: tela do Par (falas 03-04) e o grupo novo (fala 08)
+    const p1 = vis(t, a03.fala + 1300, a04.fim + 100, 450, 350);
+    const p2 = vis(t, a08.fala + 900, M.wipe - 250, 450, 250);
+    tela("#t-par", p1 > 0 ? 1 : 0); tela("#t-grupo", p2 > 0 ? 1 : 0); tela("#t-fut", 0);
+    const sc = ease(prog(t, a03.fala + 2600, a03.fala + 3600)) * 120 + ease(prog(t, a04.fala + 300, a04.fala + 1300)) * 200;
+    $("#t-par img").style.transform = `translateY(${-sc}px)`;
+    const nome = "Fut de quinta", pn = prog(t, a08.fala + 1400, a08.fala + 2300);
+    $("#g-nome").textContent = nome.slice(0, Math.round(pn * nome.length)) || " ";
+    const gente = [["Léo", "#2fa58f"], ["Rafa", "#e3a21a"], ["Dudu", "#d9485f"], ["Caio", "#2f6fd6"], ["Thiago", "#8a5cd6"], ["Pedro", "#1f9d6a"], ["Bruno", "#c0632f"]];
+    const n = Math.round(prog(t, a08.fala + 2400, a08.fala + 4200) * gente.length);
+    if ($("#g-chips").childElementCount !== n) {
+      $("#g-chips").innerHTML = gente.slice(0, n).map(([g, c]) => `<span class="chip"><span class="av" style="background:${c}">${g[0]}</span>${g}</span>`).join("");
+      $("#g-n").textContent = n;
+    }
+  }
+
+  // transição
+  const wi = prog(t, M.wipe, M.wipe + 600), wo = prog(t, M.wipe + 1900, M.wipe + 2500);
+  $("#wipe").style.transform = `translateY(${(1 - ease(wi) - ease(wo)) * 101}%)`;
+  const wt = vis(t, M.wipe + 400, M.wipe + 1700, 350, 250);
+  $("#wipe-t").style.opacity = wt; $("#wipe-t").style.transform = `scale(${0.7 + back(prog(t, M.wipe + 400, M.wipe + 850)) * 0.3})`;
+  const pb = prog(t, M.wipe + 300, M.wipe + 2100);
+  $("#bola").style.transform = `translate(${-90 + pb * 720}px, ${-Math.abs(Math.sin(pb * Math.PI * 3)) * 160}px) rotate(${pb * 900}deg)`;
+
+  if (churras) {
+    placa(t, "A conta\nda cerveja", M.wipe + 2300);
+    const xs = { leo: 150, rafa: 392 };
+    pose(CH.leoF, t, { x: xs.leo, y: 930, s: 0.98, quem: "leo", olhar: olharPara(xs, "leo", t) || 1 });
+    pose(CH.rafa2, t, { x: xs.rafa, y: 934, s: 0.98, quem: "rafa", olhar: olharPara(xs, "rafa", t) || -1 });
+    let h = "";
+    for (let i = 0; i < 7; i++) {
+      const p = (t / 2600 + i / 7) % 1;
+      h += `<circle cx="${90 + Math.sin(p * 6 + i) * 24 + p * 30}" cy="${540 - p * 260}" r="${12 + p * 30}" fill="#fff" opacity="${0.5 * (1 - p)}"/>`;
+    }
+    $("#fumaca").innerHTML = h;
+    $("#brasa").setAttribute("opacity", 0.4 + Math.sin(t / 130) * 0.12);
+    $("#nuvens").setAttribute("transform", `translate(${(t - M.wipe) / 100} 0)`);
+    if (!$("#luzes").childElementCount) {
+      let l = "";
+      for (let i = 0; i < 9; i++) { const x = 20 + i * 62; const u = x < 270 ? x / 270 : (x - 270) / 270;
+        l += `<circle class="lz" cx="${x}" cy="${172 + Math.sin(u * Math.PI) * 50 + 12}" r="9" fill="#ffe28a" stroke="#2b2233" stroke-width="3"/>`; }
+      $("#luzes").innerHTML = l;
+    }
+    [...$("#luzes").children].forEach((c, i) => c.setAttribute("fill-opacity", 0.7 + Math.sin(t / 300 + i * 1.7) * 0.3));
+    tela("#t-par", 0); tela("#t-grupo", 0); tela("#t-fut", 1);
+    const l1 = prog(t, a09.fala + 1300, a09.fala + 1650), l2 = prog(t, a09.fala + 3500, a09.fala + 3850);
+    $("#f-l1").style.opacity = l1; $("#f-l1").style.transform = `translateX(${(1 - out(l1)) * 30}px)`;
+    $("#f-l2").style.opacity = l2; $("#f-l2").style.transform = `translateX(${(1 - out(l2)) * 30}px)`;
+    const total = 180 * out(prog(t, a09.fala + 1300, a09.fala + 1900)) + 240 * out(prog(t, a09.fala + 3500, a09.fala + 4100));
+    const brl = (v) => "R$ " + v.toFixed(2).replace(".", ",");
+    $("#f-valor").textContent = brl(total);
+    $("#f-cada").textContent = brl(total / 7) + " pra cada um";
+    $("#f-deve").style.opacity = prog(t, a10.fala - 200, a10.fala + 200);
+    $("#f-total").classList.toggle("hl", t > a10.fala - 200 && t < a10.fala + 1500);
+    const cv = prog(t, a10.fala + 2200, a10.fala + 2600);
+    $("#f-cerv").style.opacity = cv; $("#f-cerv").classList.toggle("hl", cv > 0);
+    [...$("#f-cerv .bars").children].forEach((b, i) => (b.style.transform = `scaleY(${out(prog(t, a10.fala + 2400 + i * 180, a10.fala + 2900 + i * 180))})`));
+    $("#t-fut .ui").style.transform = `translateY(${-ease(prog(t, a10.fala + 2100, a10.fala + 2700)) * 170}px)`;
+    const ts = prog(t, a11.fala + 1200, a11.fala + 1550);
+    $("#f-toast").style.opacity = ts; $("#f-toast").style.transform = `translateY(${(1 - back(ts)) * 40}px)`;
+  }
+  if (fim) placa(t, "", 0);
+  if (t > M.wipe && t < M.wipe + 2300) $("#placa").style.opacity = 0;
+
+  // celular em destaque
+  const ph = $("#phone");
+  ph.style.opacity = phOp;
+  ph.style.transform = `translate(${(540 - 310 * 0.74) / 2}px, ${170 + (1 - out(phOp)) * 140}px) scale(0.74)`;
+  $("#dim").style.opacity = phOp * 0.35;
+
+  if (fim) {
+    const f0 = M.fim, lg = prog(t, f0 + 200, f0 + 900);
+    $("#lockup").style.opacity = lg; $("#lockup").style.transform = `scale(${0.7 + back(lg) * 0.3})`;
+    const ab = Math.sin(prog(t, f0 + 700, f0 + 1500) * Math.PI);
+    $("#sqf").setAttribute("transform", `translate(${-ab * 10} ${-ab * 6})`);
+    $("#sqo").setAttribute("transform", `translate(${ab * 10} ${ab * 6})`);
+    const tg = prog(t, f0 + 800, f0 + 1300);
+    $("#fim-tag").style.opacity = tg; $("#fim-tag").style.translate = `0 ${(1 - out(tg)) * 20}px`;
+    const ct = prog(t, f0 + 1500, f0 + 2000);
+    $("#cta").style.opacity = ct; $("#cta").style.transform = `translateY(${(1 - back(ct)) * 60}px)`;
+    $("#fsq1").setAttribute("transform", `rotate(${t * 0.004} 30 20)`);
+    const ch = (k, x, d) => {
+      const p = prog(t, f0 + d, f0 + d + 700);
+      pose(CH[k], t, { x, y: 838 + (1 - back(p)) * 420, s: 0.66, quem: "-", cara: "feliz", tchau: prog(t, f0 + d + 700, f0 + d + 1100) });
+    };
+    ch("ana3", 110, 400); ch("rafa3", 430, 600); ch("leo3", 270, 500);
+  }
+
+  // legenda palavra por palavra
+  const cap = $("#cap");
+  const a = AGENDA.find((a) => t >= a.start && t <= a.fim + 250);
+  let html = "", pop = 1;
+  if (a) {
+    const r = t - a.start;
+    let g = a.grupos.findLast((g) => r >= g[0].t - 60);
+    if (g && r <= g.at(-1).f + 600) {
+      html = g.map((p) => `<span class="${r >= p.t - 40 ? (r <= p.f + 40 || p === g.findLast((q) => r >= q.t - 40) ? "agora" : "ja") : "ja"}">${p.w}</span>`).join("");
+      pop = back(prog(r, g[0].t - 60, g[0].t + 120));
+    }
+  }
+  if (cap.dataset.h !== html) { cap.innerHTML = html; cap.dataset.h = html; }
+  cap.style.top = (phOp > 0.05 ? 846 : fim ? 330 : 690) + "px";
+  cap.style.transform = `scale(${0.75 + pop * 0.25})`;
+}
+
+// ------------------------------------------------------------------ início
+criar("ana", "ana", "#ly-casa"); criar("leo", "leo", "#ly-casa"); criar("rafa", "rafa", "#ly-casa");
+criar("leoF", "leoF", "#ly-churras"); criar("rafa2", "rafa", "#ly-churras");
+criar("ana3", "ana", "#ly-fim"); criar("leo3", "leo", "#ly-fim"); criar("rafa3", "rafa", "#ly-fim");
+agendar();
+window.seek = render;
+window.TAMANHO = { w: 540, h: 960, escala: 2 };
+
+const gravar = location.search.includes("gravar");
+function encaixar() { $("#stage").style.transform = gravar ? "none" : `scale(${Math.min(innerWidth / 540, innerHeight / 960)})`; }
+encaixar(); addEventListener("resize", encaixar);
+
+Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode().catch(() => {}))]).then(() => {
+  render(0);
+  window.pronto = true;
+  if (gravar) return;
+  const b = document.createElement("div");
+  b.id = "play"; b.innerHTML = "<span>▶ Assistir</span>";
+  document.body.appendChild(b);
+  b.onclick = () => {
+    b.remove();
+    const ac = new AudioContext();
+    const audios = AGENDA.map((a) => Object.assign(new Audio(`audio/${a.id}.mp3`), { preload: "auto" }));
+    const t0 = performance.now(), tocados = new Set();
+    const ding = (at) => { for (const [f, d] of [[830, 0], [660, 0.45]]) { const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = f; o.connect(g).connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, at + d); g.gain.exponentialRampToValueAtTime(0.3, at + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + d + 0.9);
+      o.start(at + d); o.stop(at + d + 1); } };
+    (function loop() {
+      const t = performance.now() - t0;
+      AGENDA.forEach((a, i) => { if (t >= a.start && !tocados.has(a.id)) { tocados.add(a.id); audios[i].play(); } });
+      SFX.forEach((s) => { if (t >= s.start && !tocados.has(s.tipo)) { tocados.add(s.tipo); ding(ac.currentTime); } });
+      render(Math.min(t, TOTAL));
+      if (t < TOTAL) requestAnimationFrame(loop);
+    })();
+  };
+});
+</script>
+</body>
+</html>

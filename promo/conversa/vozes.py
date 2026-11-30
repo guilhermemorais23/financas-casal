@@ -1,7 +1,7 @@
 """Gera as falas de falas.json com as vozes neurais da Microsoft (edge-tts).
 
-Para cada fala: audio/<id>.mp3 e, em boca.js, a duração e o "volume" a cada
-1/30 s (usado pra mexer a boca do personagem). Precisa de: pip install edge-tts,
+Para cada fala: audio/<id>.mp3 e, em boca.js, a duração, o "volume" a cada
+1/30 s (mexe a boca) e o tempo de cada palavra (legenda palavra por palavra). Precisa de: pip install edge-tts,
 ffmpeg no PATH e acesso a speech.platform.bing.com.
 Uso: python3 promo/conversa/vozes.py
 """
@@ -38,9 +38,16 @@ async def main():
     boca = {}
     for f in falas:
         mp3 = str(AQUI / "audio" / f"{f['id']}.mp3")
-        await edge_tts.Communicate(f["texto"], proxy=proxy, **VOZES[f["quem"]]).save(mp3)
+        palavras = []
+        com = edge_tts.Communicate(f["texto"], proxy=proxy, boundary="WordBoundary", **VOZES[f["quem"]])
+        with open(mp3, "wb") as arq:
+            async for c in com.stream():
+                if c["type"] == "audio":
+                    arq.write(c["data"])
+                elif c["type"] == "WordBoundary":  # offset/duration em unidades de 100 ns
+                    palavras.append([c["text"], round(c["offset"] / 1e4), round(c["duration"] / 1e4)])
         dur, env = envelope(mp3)
-        boca[f["id"]] = {"dur": round(dur, 3), "env": env}
+        boca[f["id"]] = {"dur": round(dur, 3), "env": env, "palavras": palavras}
         print(f["id"], f["quem"], f"{dur:.2f}s")
     (AQUI / "boca.js").write_text(
         "// Gerado por vozes.py: falas e volume da voz a cada 1/30 s (mexe a boca).\n"
