@@ -192,13 +192,13 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
   );
 }
 
-export function GoalsMiniCard({ goals }: { goals: { id: string; name: string; currentAmount: string; targetAmount: string }[] }) {
+export function GoalsMiniCard({ goals, title = "Metas" }: { goals: { id: string; name: string; currentAmount: string; targetAmount: string }[]; title?: string }) {
   return (
     <section className="card" aria-label="Suas metas">
       <div className="ui-card-head">
         <h2>
           <Icon name="target" />
-          Metas
+          {title}
         </h2>
         <Link to="/goals">Ver todas</Link>
       </div>
