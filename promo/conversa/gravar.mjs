@@ -31,7 +31,7 @@ const [w, h, escala] = html.includes("conversa.html") ? [1280, 720, 1.5] : [540,
 const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: escala });
 await page.goto(pathToFileURL(PAGINA).href + "?gravar");
 await page.waitForFunction(() => window.pronto === true, null, { timeout: 60000 });
-const { total, agenda, sfx, musica } = await page.evaluate(() => ({ total: window.TOTAL, agenda: window.AGENDA, sfx: window.SFX, musica: window.MUSICA }));
+const { total, agenda, sfx, musica, pastaSons } = await page.evaluate(() => ({ total: window.TOTAL, agenda: window.AGENDA, sfx: window.SFX, musica: window.MUSICA, pastaSons: window.PASTA_SONS ?? "sons" }));
 
 // 1) vídeo mudo
 const mudo = join(tmpdir(), `conversa-${process.pid}.mp4`);
@@ -60,7 +60,7 @@ for (const a of agenda) {
   vozes.push(`[e${n}]`); n++;
 }
 for (const s of sfx) {
-  const arq = join(BASE, "sons", `${s.tipo}.wav`);
+  const arq = join(BASE, pastaSons, `${s.tipo}.wav`);
   const partes = existsSync(arq) ? [[arq, 0]] : [[`sine=frequency=830:duration=0.9:sample_rate=48000`, 0], [`sine=frequency=660:duration=0.9:sample_rate=48000`, 450]];
   for (const [fonte, d] of partes) {
     if (fonte.startsWith("sine")) ins.push("-f", "lavfi", "-i", fonte); else ins.push("-i", fonte);

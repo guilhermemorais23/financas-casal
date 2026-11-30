@@ -8,6 +8,7 @@ const PERS = {
   ana:  { pele: "#d9a07a", camisa: "#7b63f0", calca: "#2f4f86", tenis: "#e2483d", cabelo: "#3a2418", tipo: "ana" },
   leo:  { pele: "#f0c4a0", camisa: "#5b8fd6", calca: "#4a4a55", tenis: "#7a4a2a", cabelo: "#7a4524", tipo: "leo" },
   leoF: { pele: "#f0c4a0", camisa: "#2f6fd6", calca: "#1d3f80", tenis: "#22222b", cabelo: "#7a4524", tipo: "leo", fut: "7", nr: "#fff" },
+  bia:  { pele: "#f3c9a8", camisa: "#ff8a5b", calca: "#2f8f86", tenis: "#ffffff", cabelo: "#c2462a", tipo: "bia" },
   rafa: { pele: "#8d5a3b", camisa: "#f6c744", calca: "#1f8a55", tenis: "#22222b", cabelo: "#1d140e", tipo: "rafa", fut: "10", nr: "#1f7a4d" },
 };
 // sobrancelhas (esquerda; a direita é espelhada) e boca fechada de cada expressão
@@ -33,6 +34,10 @@ function boneco(p) {
     costas = atras.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="30" fill="${p.cabelo}" ${st}/>`).join("");
     cabelo = [[58, 108, 22], [82, 84, 22], [108, 74, 22], [134, 74, 22], [160, 84, 22], [182, 108, 22]]
       .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${p.cabelo}" stroke="${O}" stroke-width="5"/>`).join("");
+  } else if (p.tipo === "bia") {
+    // cabelo chanel com franja
+    costas = `<path d="M24 170 Q14 50 120 44 Q226 50 216 170 L222 258 Q186 274 162 256 L78 256 Q54 274 18 258 Z" fill="${p.cabelo}" ${st}/>`;
+    cabelo = `<path d="M34 150 Q30 58 120 54 Q210 58 206 150 Q190 112 150 110 Q140 128 120 118 Q100 128 90 110 Q50 112 34 150 Z" fill="${p.cabelo}" ${st}/>`;
   } else if (p.tipo === "leo") {
     cabelo = `<path d="M34 150 Q26 58 120 54 Q214 58 206 150 Q198 110 166 102 Q128 92 100 110 Q66 92 44 132 Z" fill="${p.cabelo}" ${st}/>`;
     barba = `<path d="M34 168 Q38 266 120 270 Q202 266 206 168 Q198 222 162 230 Q142 206 120 208 Q98 206 78 230 Q42 222 34 168 Z" fill="${p.cabelo}" stroke="${O}" stroke-width="5" stroke-linejoin="round"/>`;
@@ -47,6 +52,7 @@ function boneco(p) {
        <rect x="64" y="384" width="112" height="62" rx="16" fill="${p.calca}" ${st}/>`
     : `<rect x="78" y="384" width="40" height="114" rx="14" fill="${p.calca}" ${st}/><rect x="122" y="384" width="40" height="114" rx="14" fill="${p.calca}" ${st}/>`;
   let tronco = `<rect x="60" y="262" width="120" height="142" rx="38" fill="${p.camisa}" ${st}/>`;
+  if (p.tipo === "bia" && !fut) tronco += `<path d="M60 312 H180" stroke="#fff" stroke-width="10"/><path d="M60 340 H180" stroke="#fff" stroke-width="10"/><rect x="60" y="262" width="120" height="142" rx="38" fill="none" ${st}/>`;
   if (p.tipo === "ana" && !fut) tronco += `<path d="M98 266 Q120 292 142 266" fill="none" stroke="${O}" stroke-width="5"/>`;
   if (p.tipo === "leo" && !fut) tronco += `<path d="M120 286 V400" stroke="${O}" stroke-width="4"/>${[300, 328, 356, 384].map((y) => `<circle cx="128" cy="${y}" r="4" fill="${O}"/>`).join("")}
      <path d="M96 264 L120 290 L144 264" fill="#fff" stroke="${O}" stroke-width="5" stroke-linejoin="round"/>`;

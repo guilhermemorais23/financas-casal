@@ -114,6 +114,16 @@ def musica():
     salvar("musica", m, 0.8)
 
 
+def kaching():
+    # caixa registradora: "trec" + sino agudo
+    n = int(SR * 0.06)
+    trec = lowpass(rng.standard_normal(n), 2500) * env(n, queda=0.015)
+    x = t(0.8)
+    sino = (np.sin(2 * np.pi * 2637 * x) + 0.7 * np.sin(2 * np.pi * 3520 * x) + 0.4 * np.sin(2 * np.pi * 5274 * x)) * env(len(x), queda=0.22)
+    salvar("kaching", np.concatenate([trec, np.zeros(int(SR * 0.04)), trec * 0.8, np.zeros(int(SR * 0.05)), sino]), 0.7)
+
+
 sfx()
+kaching()
 musica()
 print("sons em", PASTA)

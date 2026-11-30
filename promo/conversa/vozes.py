@@ -14,6 +14,7 @@ VOZES = {
     "ana":   dict(voice="pt-BR-FranciscaNeural", rate="+4%"),
     "leo":   dict(voice="pt-BR-AntonioNeural", rate="+2%"),
     "rafa":  dict(voice="pt-BR-AntonioNeural", rate="+12%", pitch="+14Hz"),
+    "bia":   dict(voice="pt-BR-ThalitaMultilingualNeural", rate="+8%", pitch="+4Hz"),
     "narra": dict(voice="pt-BR-ThalitaMultilingualNeural", rate="-2%"),
 }
 FPS = 30
