@@ -1,6 +1,8 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { categoryIsVisibleTo } from "../categories/categories.repository";
-import { findAccountForOwner, findMembersByGroupId } from "../groups/groups.repository";
+import { findAccountForOwner, findMembersByGroupId, findUsableAccount } from "../groups/groups.repository";
+import { buildLedger, isSettled, type MonthLedger, type StatementStatus } from "./cardLedger";
+import { deletePurchaseMirrors, ensureCardModel, syncPurchaseMirrors } from "./cardMirror";
 import { requireGroupId } from "../groups/groups.service";
 import {
   deleteTransactionsBatch,
@@ -12,7 +14,7 @@ import {
   writeNewTransaction,
   type NewTransactionInput,
 } from "../transactions/transactions.repository";
-import { addMonths, dateForDayInMonth, todayInBrazil } from "../../utils/month";
+import { addMonths, addMonthsToDate, dateForDayInMonth, todayInBrazil } from "../../utils/month";
 import {
   deleteCard,
   deletePurchase,
@@ -25,6 +27,8 @@ import {
   findStatementsByCardId,
   cardRef,
   setCardOwner,
+  setCardColor,
+  type CardColor,
   setCardSecuredFromAccount,
   insertCard,
   insertPurchaseSeries,
@@ -35,6 +39,7 @@ import {
   type CardRow,
   type LimitType,
   type PurchaseRow,
+  type StatementPayment,
 } from "./cards.repository";
 import { fromCents, toCents } from "../../utils/money";
 
@@ -48,6 +53,8 @@ export class InvalidLimitError extends Error {}
 export class InvalidInstallmentsError extends Error {}
 export class NotSecuredCardError extends Error {}
 export class InsufficientAvailableLimitError extends Error {}
+export class InvalidPaymentError extends Error {}
+export class PaymentNotFoundError extends Error {}
 
 export type CardScope = "personal" | "joint";
 
@@ -68,14 +75,25 @@ export interface CreateCardInput {
   // transferência); false = já estava guardado fora do app, então o limite é
   // espaço extra e a conta não é tocada. O padrão é true.
   securedFromAccount?: boolean;
+  color?: CardColor | null;
 }
 
 export interface CardStatementSummary {
   month: string;
   dueDate: string;
+  // Compras do mês + resto trazido da fatura anterior.
   total: string;
+  // Paga inteira (ou o resto já foi levado pra próxima).
   isPaid: boolean;
   byPerson: { userId: string; total: string }[];
+  // Pagamentos em partes (cardLedger.ts).
+  status: StatementStatus;
+  purchasesTotal: string;
+  carryIn: string;
+  paid: string;
+  remaining: string;
+  carriedOut: string;
+  payments: { id: string; amount: string; paidAt: string }[];
 }
 
 export interface CardWithSummary extends CardRow {
@@ -98,30 +116,28 @@ export interface LimitRelease {
   availableAfter: string;
 }
 
-// Toda parcela (de qualquer mês de fatura, inclusive meses no futuro) cuja
-// fatura ainda não foi marcada como paga, somada por mês de fatura -- uma
-// compra parcelada prende o valor INTEIRO no limite assim que é feita, igual
-// um cartão de verdade, e só libera cada parcela quando a fatura daquele mês
-// é paga.
-async function computeUnpaidByMonth(cardId: string): Promise<Map<string, number>> {
-  const purchases = await findAllPurchasesByCardId(cardId);
+// A conta de cada fatura do cartão (cardLedger.ts): compras, resto trazido,
+// pagamentos e o que falta.
+async function cardLedger(card: CardRow): Promise<Map<string, MonthLedger>> {
+  const [purchases, statements] = await Promise.all([findAllPurchasesByCardId(card.id), findStatementsByCardId(card.id)]);
+  return buildLedger(purchases, statements, (month) => dueDateFor(month, card.closingDay, card.dueDay), todayInBrazil());
+}
+
+// O que falta pagar em cada fatura (inclusive parcelas de meses futuros):
+// uma parcelada prende o valor INTEIRO no limite assim que é feita, igual um
+// cartão de verdade, e cada parcela solta quando a fatura dela é paga.
+async function computeUnpaidByMonth(card: CardRow): Promise<Map<string, number>> {
   const byMonth = new Map<string, number>();
-  if (purchases.length === 0) return byMonth;
-
-  const statements = await findStatementsByCardId(cardId);
-  const paidMonths = new Set([...statements.entries()].filter(([, statement]) => statement.isPaid).map(([month]) => month));
-
-  for (const purchase of purchases) {
-    if (paidMonths.has(purchase.statementMonth)) continue;
-    const cents = toCents(Number(purchase.amount));
-    byMonth.set(purchase.statementMonth, (byMonth.get(purchase.statementMonth) ?? 0) + cents);
+  for (const [month, entry] of await cardLedger(card)) {
+    if (entry.openCents > 0) byMonth.set(month, entry.openCents);
   }
   return byMonth;
 }
 
 // Quanto do limite as compras em aberto prendem (todas as faturas não pagas).
 export async function limitUsedCents(cardId: string): Promise<number> {
-  return sumCents(await computeUnpaidByMonth(cardId));
+  const card = await findCardById(cardId);
+  return card ? sumCents(await computeUnpaidByMonth(card)) : 0;
 }
 
 function sumCents(byMonth: Map<string, number>): number {
@@ -177,27 +193,29 @@ export function dueDateFor(statementMonth: string, closingDay: number, dueDay: n
   return dateForDayInMonth(targetMonth, dueDay);
 }
 
-function summarizePurchases(
-  card: CardRow,
-  month: string,
-  purchases: PurchaseRow[],
-  isPaid: boolean
-): CardStatementSummary {
-  const totalCents = purchases.reduce((sum, purchase) => sum + toCents(Number(purchase.amount)), 0);
+function summarizePurchases(card: CardRow, month: string, purchases: PurchaseRow[], entry: MonthLedger | undefined): CardStatementSummary {
   const byPersonMap = new Map<string, number>();
   for (const purchase of purchases) {
     const cents = toCents(Number(purchase.amount));
     byPersonMap.set(purchase.buyerId, (byPersonMap.get(purchase.buyerId) ?? 0) + cents);
   }
+  const purchasesCents = purchases.reduce((sum, purchase) => sum + toCents(Number(purchase.amount)), 0);
   return {
     month,
     dueDate: dueDateFor(month, card.closingDay, card.dueDay),
-    total: fromCents(totalCents),
-    isPaid,
+    total: fromCents(entry?.totalCents ?? purchasesCents),
+    isPaid: isSettled(entry),
     byPerson: Array.from(byPersonMap.entries()).map(([userId, cents]) => ({
       userId,
       total: fromCents(cents),
     })),
+    status: entry?.status ?? (purchasesCents > 0 ? "open" : "empty"),
+    purchasesTotal: fromCents(purchasesCents),
+    carryIn: fromCents(entry?.carryInCents ?? 0),
+    paid: fromCents(entry?.paidCents ?? 0),
+    remaining: fromCents(entry ? entry.openCents : purchasesCents),
+    carriedOut: fromCents(entry?.carriedOutCents ?? 0),
+    payments: (entry?.payments ?? []).map((payment) => ({ id: payment.id, amount: fromCents(payment.amountCents), paidAt: payment.paidAt })),
   };
 }
 
@@ -224,6 +242,7 @@ export async function createCard(userId: string, input: CreateCardInput) {
     limit: input.limit,
     limitType: input.limitType,
     securedFromAccount: input.securedFromAccount !== false,
+    color: input.color ?? null,
   });
   if (card.limitType === "secured" && card.securedFromAccount && input.limit !== null) {
     await recordSecuredTransfer(userId, groupId, card, "deposit", input.limit);
@@ -303,22 +322,20 @@ export function owedOnCardsCents(cards: CardWithSummary[]): number {
 
 export async function listCards(userId: string): Promise<CardWithSummary[]> {
   const groupId = await requireGroupId(userId);
+  await ensureCardModel(groupId);
   const cards = await findCardsVisibleTo(groupId, userId);
 
   return Promise.all(
     cards.map(async (card) => {
       const month = currentStatementMonth(card.closingDay);
-      const [purchases, statement, unpaidByMonth] = await Promise.all([
-        findPurchasesByCardAndStatement(card.id, month),
-        findStatement(card.id, month),
-        card.limit !== null ? computeUnpaidByMonth(card.id) : Promise.resolve(null),
-      ]);
+      const [purchases, ledger] = await Promise.all([findPurchasesByCardAndStatement(card.id, month), cardLedger(card)]);
+      const unpaidByMonth = new Map([...ledger].filter(([, entry]) => entry.openCents > 0).map(([m, entry]) => [m, entry.openCents]));
       return {
         ...card,
         scope: card.ownerUserId ? "personal" : ("joint" as CardScope),
-        currentStatement: summarizePurchases(card, month, purchases, statement?.isPaid ?? false),
-        limitUsed: unpaidByMonth !== null ? fromCents(sumCents(unpaidByMonth)) : null,
-        limitReleases: unpaidByMonth !== null ? limitReleasesFor(card, unpaidByMonth) : [],
+        currentStatement: summarizePurchases(card, month, purchases, ledger.get(month)),
+        limitUsed: card.limit !== null ? fromCents(sumCents(unpaidByMonth)) : null,
+        limitReleases: card.limit !== null ? limitReleasesFor(card, unpaidByMonth) : [],
       };
     })
   );
@@ -346,12 +363,19 @@ export interface AddPurchaseInput {
   // qualquer outro número gera essa quantidade de parcelas, uma por mês de
   // fatura seguido, a partir do mês da própria compra.
   installments: number;
+  // Recorrente no crédito (assinatura): o valor INTEIRO repete em N faturas
+  // seguidas, uma compra por mês. Não combina com parcelas.
+  repeatMonths?: number;
 }
 
 export async function addPurchase(userId: string, cardId: string, input: AddPurchaseInput) {
   const { groupId, card } = await requireManageableCard(userId, cardId);
 
   if (!ALLOWED_INSTALLMENT_COUNTS.includes(input.installments)) {
+    throw new InvalidInstallmentsError();
+  }
+  const repeat = input.repeatMonths ?? 1;
+  if (!Number.isInteger(repeat) || repeat < 1 || repeat > 36 || (repeat > 1 && input.installments > 1)) {
     throw new InvalidInstallmentsError();
   }
 
@@ -364,29 +388,51 @@ export async function addPurchase(userId: string, cardId: string, input: AddPurc
   }
 
   const firstStatementMonth = statementMonthFor(input.purchaseDate, card.closingDay);
-  const statementMonths = Array.from({ length: input.installments }, (_, index) =>
+  const statementMonths = Array.from({ length: Math.max(input.installments, repeat) }, (_, index) =>
     addMonths(firstStatementMonth, index)
   );
   // Nenhuma parcela pode cair numa fatura já paga -- numa compra retroativa,
   // não só a primeira (o total da fatura paga deixaria de bater com o
   // pagamento lançado).
-  const statements = await Promise.all(statementMonths.map((month) => findStatement(cardId, month)));
-  if (statements.some((statement) => statement?.isPaid)) {
+  const ledger = await cardLedger(card);
+  if (statementMonths.some((month) => ledger.get(month)?.status === "paid")) {
     throw new StatementAlreadyPaidError();
   }
 
-  const purchases = await insertPurchaseSeries(
-    cardId,
-    {
-      description: input.description,
-      amount: input.amount,
-      categoryId: input.categoryId,
-      buyerId: input.buyerId,
-      purchaseDate: input.purchaseDate,
-      count: input.installments,
-    },
-    statementMonths
-  );
+  const purchases =
+    repeat > 1
+      ? (
+          await Promise.all(
+            statementMonths.map((month, index) =>
+              insertPurchaseSeries(
+                cardId,
+                {
+                  description: input.description,
+                  amount: input.amount,
+                  categoryId: input.categoryId,
+                  buyerId: input.buyerId,
+                  purchaseDate: addMonthsToDate(input.purchaseDate, index),
+                  count: 1,
+                },
+                [month]
+              )
+            )
+          )
+        ).flat()
+      : await insertPurchaseSeries(
+          cardId,
+          {
+            description: input.description,
+            amount: input.amount,
+            categoryId: input.categoryId,
+            buyerId: input.buyerId,
+            purchaseDate: input.purchaseDate,
+            count: input.installments,
+          },
+          statementMonths
+        );
+  // A compra já conta como gasto (sem tirar dinheiro da conta).
+  await syncPurchaseMirrors(groupId, card, purchases);
   // Compra que passou dos 80% do limite: avisa na hora. Falha no aviso não
   // atrapalha a compra.
   if (card.limit !== null && purchaseListener) {
@@ -404,16 +450,17 @@ export function onCardPurchase(listener: PurchaseListener): void {
 }
 
 export async function removePurchase(userId: string, cardId: string, purchaseId: string) {
-  await requireManageableCard(userId, cardId);
+  const { groupId, card } = await requireManageableCard(userId, cardId);
   const purchase = await findPurchaseById(cardId, purchaseId);
   if (!purchase) {
     throw new PurchaseNotFoundError();
   }
-  const statement = await findStatement(cardId, purchase.statementMonth);
-  if (statement?.isPaid) {
+  const entry = (await cardLedger(card)).get(purchase.statementMonth);
+  if (entry && (entry.status === "paid" || entry.status === "carried")) {
     throw new StatementAlreadyPaidError();
   }
   await deletePurchase(cardId, purchaseId);
+  await deletePurchaseMirrors(groupId, [purchaseId]);
 }
 
 export interface UpdatePurchaseInput {
@@ -481,6 +528,10 @@ export async function updatePurchase(userId: string, cardId: string, purchaseId:
       buyerId: input.buyerId,
     })),
   ]);
+  const touched = (await findAllPurchasesByCardId(cardId)).filter(
+    (other) => other.id === purchase.id || siblings.some((sibling) => sibling.id === other.id)
+  );
+  await syncPurchaseMirrors(groupId, card, touched);
   return (await findPurchaseById(cardId, purchaseId))!;
 }
 
@@ -489,33 +540,31 @@ export async function updatePurchase(userId: string, cardId: string, purchaseId:
 // vazia, pra lista nunca ficar sem o mês de agora.
 export async function listStatements(userId: string, cardId: string) {
   const { card } = await requireManageableCard(userId, cardId);
-  const [purchases, statements] = await Promise.all([findAllPurchasesByCardId(cardId), findStatementsByCardId(cardId)]);
-  const centsByMonth = new Map<string, number>([[currentStatementMonth(card.closingDay), 0]]);
-  for (const purchase of purchases) {
-    centsByMonth.set(
-      purchase.statementMonth,
-      (centsByMonth.get(purchase.statementMonth) ?? 0) + toCents(Number(purchase.amount))
-    );
-  }
-  return [...centsByMonth.entries()]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([month, cents]) => ({
-      month,
-      dueDate: dueDateFor(month, card.closingDay, card.dueDay),
-      total: fromCents(cents),
-      isPaid: statements.get(month)?.isPaid ?? false,
-    }));
+  const ledger = await cardLedger(card);
+  const current = currentStatementMonth(card.closingDay);
+  const months = new Set([...ledger.keys(), current]);
+  return [...months]
+    .sort((a, b) => b.localeCompare(a))
+    .map((month) => {
+      const entry = ledger.get(month);
+      return {
+        month,
+        dueDate: dueDateFor(month, card.closingDay, card.dueDay),
+        total: fromCents(entry?.totalCents ?? 0),
+        isPaid: isSettled(entry),
+        status: entry?.status ?? "empty",
+        paid: fromCents(entry?.paidCents ?? 0),
+        remaining: fromCents(entry?.openCents ?? 0),
+      };
+    });
 }
 
 export async function getStatement(userId: string, cardId: string, month?: string) {
   const { card } = await requireManageableCard(userId, cardId);
   const statementMonth = month ?? currentStatementMonth(card.closingDay);
-  const [purchases, statement] = await Promise.all([
-    findPurchasesByCardAndStatement(cardId, statementMonth),
-    findStatement(cardId, statementMonth),
-  ]);
+  const [purchases, ledger] = await Promise.all([findPurchasesByCardAndStatement(cardId, statementMonth), cardLedger(card)]);
   return {
-    ...summarizePurchases(card, statementMonth, purchases, statement?.isPaid ?? false),
+    ...summarizePurchases(card, statementMonth, purchases, ledger.get(statementMonth)),
     purchases,
   };
 }
@@ -524,75 +573,106 @@ export async function getStatement(userId: string, cardId: string, month?: strin
 // verdade na conta do cartão, dividido por pessoa pelo que cada uma comprou
 // de fato (não dividido igual) -- quem marca como paga é quem pagou, e as
 // partes alimentam o "quem deve quem" do resto do grupo.
-export async function setStatementPaidForUser(
-  userId: string,
-  cardId: string,
-  month: string,
-  isPaid: boolean
-) {
+export interface StatementPaymentInput {
+  amount: number;
+  // Padrão: hoje.
+  paidAt?: string;
+  // De qual conta saiu (padrão: a conta do cartão).
+  accountId?: string | null;
+}
+
+// Paga a fatura (inteira ou uma parte). O dinheiro sai da conta na hora --
+// mesmo que a conta fique negativa: pagou, saiu. Não é gasto (cada compra já
+// contou como gasto no dia dela).
+export async function addStatementPayment(userId: string, cardId: string, month: string, input: StatementPaymentInput) {
   const { groupId, card } = await requireManageableCard(userId, cardId);
-  const existing = await findStatement(cardId, month);
+  const entry = (await cardLedger(card)).get(month);
+  const amountCents = toCents(input.amount);
+  const openCents = entry?.openCents ?? 0;
+  if (!(amountCents > 0) || openCents === 0 || amountCents > openCents) {
+    throw new InvalidPaymentError();
+  }
+  const account = input.accountId ? await findUsableAccount(groupId, userId, input.accountId) : await accountForCard(groupId, card);
+  if (!account) throw new InvalidPaymentError();
+  const paidAt = input.paidAt ?? todayInBrazil();
   const ref = statementRef(cardId, month);
 
-  // Lançamento, divisões e a fatura marcada como paga vão juntos numa
-  // transação do Firestore, que relê a fatura: dois cliques em "Pagar" (ou a
-  // rede repetindo o pedido) não lançam a fatura duas vezes.
-  if (isPaid && !existing?.isPaid) {
-    const purchases = await findPurchasesByCardAndStatement(cardId, month);
-    if (purchases.length === 0) {
-      throw new PurchaseNotFoundError();
-    }
-
-    const account = await accountForCard(groupId, card);
-
-    const totalAmount = purchases.reduce((sum, purchase) => sum + Number(purchase.amount), 0);
-    const byBuyerCents = new Map<string, number>();
-    for (const purchase of purchases) {
-      const cents = toCents(Number(purchase.amount));
-      byBuyerCents.set(purchase.buyerId, (byBuyerCents.get(purchase.buyerId) ?? 0) + cents);
-    }
-
-    await runLedgerTransaction(groupId, async (t) => {
-      const current = await t.get(ref);
-      if (current.exists && current.data()!.isPaid) return;
-      const transactionId = writeNewTransaction(
-        t,
-        {
-          groupId,
-          accountId: account.id,
-          accountType: account.type,
-          accountOwnerId: account.ownerUserId,
-          categoryId: null,
-          payerId: userId,
-          createdBy: userId,
-          description: `Fatura ${card.name} — ${month}`,
-          amount: totalAmount,
-          transactionType: "expense",
-          occurredAt: dueDateFor(month, card.closingDay, card.dueDay),
-          isPrivate: false,
-          splitType: "custom",
-          linkKind: "card_statement",
-        },
-        Array.from(byBuyerCents.entries()).map(([buyerId, shareAmountCents]) => ({ userId: buyerId, shareAmountCents }))
-      );
-      t.set(ref, { isPaid: true, paidAt: FieldValue.serverTimestamp(), transactionId }, { merge: true });
+  await runLedgerTransaction(groupId, async (t) => {
+    const current = await t.get(ref);
+    const payments = ((current.data()?.payments ?? []) as StatementPayment[]).slice();
+    // Relido dentro da transação: dois "Pagar" ao mesmo tempo não pagam a
+    // fatura duas vezes (o segundo vê que já não falta nada).
+    const alreadyPaid = payments.reduce((sum, p) => sum + p.amountCents, 0);
+    const stillOpen = Math.min(openCents, (entry?.totalCents ?? 0) - alreadyPaid);
+    if (amountCents > stillOpen) throw new InvalidPaymentError();
+    const transactionId = writeNewTransaction(t, {
+      groupId,
+      accountId: account.id,
+      accountType: account.type,
+      accountOwnerId: account.ownerUserId,
+      categoryId: null,
+      payerId: userId,
+      createdBy: userId,
+      description: `Pagamento da fatura ${card.name}`,
+      amount: amountCents / 100,
+      transactionType: "expense",
+      occurredAt: paidAt,
+      isPrivate: false,
+      splitType: "none",
+      transferKind: "card",
+      linkKind: "card_payment",
+      cardId: card.id,
     });
-    return (await findStatement(cardId, month))!;
-  }
+    payments.push({ id: transactionId, amountCents, paidAt, transactionId });
+    const settled = amountCents >= stillOpen;
+    // transactionId = o último pagamento (quem lia o pagamento antigo, de um
+    // lançamento só, continua achando).
+    t.set(ref, { payments, isPaid: settled, paidAt: settled ? FieldValue.serverTimestamp() : null, transactionId }, { merge: true });
+  });
+  return getStatement(userId, cardId, month);
+}
 
-  if (!isPaid && existing?.isPaid) {
-    await runLedgerTransaction(groupId, async (t) => {
-      const current = await t.get(ref);
-      if (!current.exists || !current.data()!.isPaid) return;
-      const transactionId = current.data()!.transactionId as string | null;
-      const removal = transactionId ? await prepareTransactionDelete(t, transactionId) : null;
-      removal?.apply();
-      t.set(ref, { isPaid: false, paidAt: null, transactionId: null }, { merge: true });
-    });
-    return (await findStatement(cardId, month))!;
-  }
+// Tira um pagamento (o lançamento dele some e o dinheiro volta pra conta).
+export async function removeStatementPayment(userId: string, cardId: string, month: string, paymentId: string) {
+  const { groupId } = await requireManageableCard(userId, cardId);
+  const ref = statementRef(cardId, month);
+  await runLedgerTransaction(groupId, async (t) => {
+    const current = await t.get(ref);
+    const data = current.data() ?? {};
+    const payments = (data.payments ?? []) as StatementPayment[];
+    const payment = payments.find((p) => p.id === paymentId);
+    if (!payment) throw new PaymentNotFoundError();
+    const removal = payment.transactionId ? await prepareTransactionDelete(t, payment.transactionId) : null;
+    removal?.apply();
+    const rest = payments.filter((p) => p.id !== paymentId);
+    t.set(ref, { payments: rest, isPaid: false, paidAt: null, transactionId: rest.at(-1)?.transactionId ?? null }, { merge: true });
+  });
+  return getStatement(userId, cardId, month);
+}
 
-  return existing ?? { isPaid: false, paidAt: null, transactionId: null };
+// O "Pagar" de um toque (Contas, lembretes): paga o que falta. Desmarcar tira
+// todos os pagamentos da fatura.
+export async function setStatementPaidForUser(userId: string, cardId: string, month: string, isPaid: boolean) {
+  const { card } = await requireManageableCard(userId, cardId);
+  const entry = (await cardLedger(card)).get(month);
+  if (isPaid) {
+    if (!entry || entry.openCents === 0) {
+      if (!entry || entry.totalCents === 0) throw new PurchaseNotFoundError();
+    } else {
+      try {
+        await addStatementPayment(userId, cardId, month, { amount: entry.openCents / 100 });
+      } catch (err) {
+        // Outro "Pagar" chegou antes e já quitou: tudo certo.
+        if (!(err instanceof InvalidPaymentError)) throw err;
+      }
+    }
+  } else {
+    for (const payment of entry?.payments ?? []) {
+      await removeStatementPayment(userId, cardId, month, payment.id);
+    }
+  }
+  const statement = await findStatement(cardId, month);
+  return statement ?? { isPaid: false, paidAt: null, transactionId: null, payments: [] };
 }
 
 export async function updateCardForUser(
@@ -652,7 +732,7 @@ export async function adjustSecuredLimit(
   const deltaCents = input.direction === "deposit" ? amountCents : -amountCents;
   // O quanto as compras em aberto prendem do limite (lido fora da transação:
   // compras novas não mudam o que já estava preso).
-  const heldCents = input.direction === "withdraw" ? sumCents(await computeUnpaidByMonth(cardId)) : 0;
+  const heldCents = input.direction === "withdraw" ? sumCents(await computeUnpaidByMonth(card)) : 0;
   const transfer = card.securedFromAccount
     ? await securedTransferInput(userId, groupId, card, input.direction, amountCents / 100)
     : null;
@@ -715,11 +795,20 @@ export async function setCardScopeForUser(userId: string, cardId: string, scope:
       updateTransaction(id, { accountId: account.id, accountType: account.type, accountOwnerId: account.ownerUserId })
     )
   );
-  return setCardOwner(cardId, ownerUserId);
+  const updated = await setCardOwner(cardId, ownerUserId);
+  await syncPurchaseMirrors(groupId, updated, await findAllPurchasesByCardId(cardId));
+  return updated;
+}
+
+// Cor do cartãozinho (prata, rosa, azul, preto, platinado; null = automática).
+export async function setCardColorForUser(userId: string, cardId: string, color: CardColor | null) {
+  await requireManageableCard(userId, cardId);
+  return setCardColor(cardId, color);
 }
 
 export async function removeCard(userId: string, cardId: string) {
-  await requireManageableCard(userId, cardId);
+  const { groupId } = await requireManageableCard(userId, cardId);
+  await deletePurchaseMirrors(groupId, (await findAllPurchasesByCardId(cardId)).map((purchase) => purchase.id));
   // O que ainda estava guardado no cartão volta pra conta: os lançamentos de
   // guardar/resgatar somem junto com o cartão.
   const transferIds = await findSecuredCardTransferIds(cardId);

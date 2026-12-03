@@ -27,6 +27,7 @@ import {
   todayISO,
 } from "../utils/format";
 import { initialOf } from "../utils/initial";
+import { CardPaySheet } from "../components/CardPaySheet";
 import { parseMoney, toMoneyInput } from "../utils/money";
 
 interface CardRow {
@@ -35,6 +36,7 @@ interface CardRow {
   closingDay: number;
   limit: string | null;
   limitUsed: string | null;
+  ownerUserId?: string | null;
   currentStatement: { month: string };
 }
 
@@ -49,19 +51,37 @@ interface PurchaseRow {
   installmentsCount: number;
 }
 
+type StatementStatus = "empty" | "open" | "partial" | "paid" | "carried";
+
 interface StatementDetail {
   month: string;
   dueDate: string;
   total: string;
   isPaid: boolean;
   purchases: PurchaseRow[];
+  // Pagamentos em partes (o resto de uma fatura vencida vai pra próxima).
+  status?: StatementStatus;
+  carryIn?: string;
+  paid?: string;
+  remaining?: string;
+  carriedOut?: string;
+  payments?: { id: string; amount: string; paidAt: string }[];
 }
+
+const STATUS_LABEL: Record<StatementStatus, string> = {
+  empty: "Sem compras",
+  open: "Aberta",
+  partial: "Paga em parte",
+  paid: "Paga",
+  carried: "Resto na próxima",
+};
 
 interface StatementMonthRow {
   month: string;
   dueDate: string;
   total: string;
   isPaid: boolean;
+  status?: StatementStatus;
 }
 
 interface CategoryRow {
@@ -98,6 +118,7 @@ export function CardStatementPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
+  const [isPaying, setIsPaying] = useState(false);
   const [editing, setEditing] = useState<PurchaseRow | null>(null);
   const [statementMonths, setStatementMonths] = useState<StatementMonthRow[]>([]);
 
@@ -199,23 +220,24 @@ export function CardStatementPage() {
     await Promise.all([loadCard(), loadStatementMonths(), month ? loadStatement(month) : Promise.resolve()]);
   }
 
-  async function togglePaid() {
-    if (!statement || !month) return;
-    if (!statement.isPaid) {
-      const confirmed = await confirm({
-        title: `Marcar a fatura de ${monthYearLabel(month)} como paga?`,
-        body: `Isso lança uma despesa de ${formatCurrency(Number(statement.total))} dividida entre quem comprou o quê.`,
-        confirmLabel: "Marcar como paga",
-        tone: "primary",
-      });
-      if (!confirmed) return;
-    }
+  // Tira um pagamento: o lançamento dele some e o dinheiro volta pra conta.
+  async function removePayment(paymentId: string, amount: string) {
+    if (!month) return;
+    const confirmed = await confirm({
+      title: "Tirar esse pagamento?",
+      body: `${formatCurrency(Number(amount))} volta pra conta e a fatura fica com esse valor em aberto de novo.`,
+      confirmLabel: "Tirar pagamento",
+    });
+    if (!confirmed) return;
     try {
-      await apiRequest(`/cards/${encodeURIComponent(cardId)}/statements/${encodeURIComponent(month)}`, { method: "PATCH", token, body: { isPaid: !statement.isPaid } });
-      showToast(statement.isPaid ? "Fatura reaberta" : "Fatura paga", statement.isPaid ? { variant: "info" } : undefined);
+      await apiRequest(`/cards/${encodeURIComponent(cardId)}/statements/${encodeURIComponent(month)}/payments/${encodeURIComponent(paymentId)}`, {
+        method: "DELETE",
+        token,
+      });
+      showToast("Pagamento tirado", { variant: "info" });
       await refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a fatura");
+      setError(err instanceof ApiError ? err.message : "Não foi possível tirar o pagamento");
     }
   }
 
@@ -276,7 +298,15 @@ export function CardStatementPage() {
                   </span>
                   <span className="fatura-month-chip-total">{formatCurrency(Number(s.total))}</span>
                   <span className={`fatura-month-chip-status${s.isPaid ? " paid" : ""}`}>
-                    {s.isPaid ? "Paga" : s.month === card?.currentStatement.month ? "Atual" : s.month > (card?.currentStatement.month ?? "") ? "Futura" : "Aberta"}
+                    {s.status === "partial"
+                      ? "Em parte"
+                      : s.isPaid
+                      ? "Paga"
+                      : s.month === card?.currentStatement.month
+                      ? "Atual"
+                      : s.month > (card?.currentStatement.month ?? "")
+                      ? "Futura"
+                      : "Aberta"}
                   </span>
                 </button>
               ))}
@@ -300,8 +330,38 @@ export function CardStatementPage() {
                   {card ? ` · fecha dia ${card.closingDay}` : ""}
                 </p>
               </div>
-              <span className={`fatura-status${statement.isPaid ? " paid" : ""}`}>{statement.isPaid ? "Paga" : "Aberta"}</span>
+              <span className={`fatura-status${statement.isPaid ? " paid" : ""}`}>
+                {STATUS_LABEL[statement.status ?? (statement.isPaid ? "paid" : "open")]}
+              </span>
             </div>
+            {(Number(statement.carryIn ?? 0) > 0 || Number(statement.paid ?? 0) > 0) && (
+              <div className="fatura-paylines">
+                {Number(statement.carryIn ?? 0) > 0 && (
+                  <p>Inclui {formatCurrency(Number(statement.carryIn))} que faltou pagar da fatura anterior.</p>
+                )}
+                {Number(statement.paid ?? 0) > 0 && (
+                  <p>
+                    Pago {formatCurrency(Number(statement.paid))}
+                    {statement.status === "partial" && <> · falta <strong>{formatCurrency(Number(statement.remaining))}</strong></>}
+                    {statement.status === "carried" && <> · {formatCurrency(Number(statement.carriedOut))} foi pra próxima fatura</>}
+                  </p>
+                )}
+                {(statement.payments ?? []).length > 0 && (
+                  <ul className="fatura-payments">
+                    {(statement.payments ?? []).map((payment) => (
+                      <li key={payment.id}>
+                        <span>
+                          {parseLocalDate(payment.paidAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · {formatCurrency(Number(payment.amount))}
+                        </span>
+                        <button type="button" className="link-button" onClick={() => void removePayment(payment.id, payment.amount)}>
+                          Tirar
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {limit !== null && used !== null && (
               <div className="fatura-limit">
                 <div className="fatura-limit-track" role="img" aria-label={`${Math.round(usedPercent)}% do limite usado`}>
@@ -316,9 +376,9 @@ export function CardStatementPage() {
               </div>
             )}
             <div className="fatura-actions">
-              {statement.purchases.length > 0 && (
-                <button type="button" className="btn btn-pay" onClick={() => void togglePaid()}>
-                  {statement.isPaid ? "Reabrir fatura" : "Marcar como paga"}
+              {Number(statement.remaining ?? (statement.isPaid ? 0 : statement.total)) > 0 && (
+                <button type="button" className="btn btn-pay" onClick={() => setIsPaying(true)}>
+                  {Number(statement.paid ?? 0) > 0 ? `Pagar o resto (${formatCurrency(Number(statement.remaining))})` : "Pagar fatura"}
                 </button>
               )}
               {!statement.isPaid && (
@@ -404,6 +464,17 @@ export function CardStatementPage() {
             setEditing(null);
             await refresh();
           }}
+        />
+      )}
+      {isPaying && statement && month && card && (
+        <CardPaySheet
+          cardId={cardId}
+          cardName={card.name}
+          month={month}
+          remaining={Number(statement.remaining ?? statement.total)}
+          defaultAccountOwner={card.ownerUserId ?? null}
+          onClose={() => setIsPaying(false)}
+          onPaid={() => void refresh()}
         />
       )}
     </AppLayout>

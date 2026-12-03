@@ -1,3 +1,4 @@
+import { ensureCardModel } from "../cards/cardMirror";
 import { getAlertsForUser, type AlertItem } from "../alerts/alerts.service";
 import { getGroupForUser } from "../groups/groups.service";
 import { listDebts } from "../debts/debts.service";
@@ -104,7 +105,7 @@ async function personalDailyBalance(userId: string, month: string): Promise<{ da
   const rows = await findOwnDocsForRange(groupId, userId, `${month}-01`, `${addMonths(month, 1)}-01`);
   const byDay = new Map<string, number>();
   for (const row of rows) {
-    if (row.isAccountsTransfer) continue;
+    if (row.isAccountsTransfer || row.isCardPayment) continue;
     const delta = row.transactionType === "income" ? row.amountCents : -row.amountCents;
     byDay.set(row.date, (byDay.get(row.date) ?? 0) + delta);
   }
@@ -123,6 +124,8 @@ async function personalDailyBalance(userId: string, month: string): Promise<{ da
 export async function getDashboardForUser(userId: string, monthParam?: string) {
   const groupResult = await getGroupForUser(userId);
   if (!groupResult) return null;
+  // Cartões no modelo novo (compra no crédito como gasto) antes de somar o mês.
+  await ensureCardModel(await requireGroupId(userId));
 
   // O parseMonthRange valida o monthParam e dá o padrão (o mês de hoje),
   // igualzinho a toda rota que recebe ?month= -- o periodMonth vem como

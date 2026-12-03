@@ -34,7 +34,7 @@ describe("excluir vários lançamentos", () => {
 
     const result = await deleteTransactionsForUser(userAId, [a.id, b.id, statement.transactionId!]);
     expect(result.deleted).toBe(2);
-    expect(result.skipped).toEqual([{ id: statement.transactionId, reason: "card_statement" }]);
+    expect(result.skipped).toEqual([{ id: statement.transactionId, reason: "card_payment" }]);
     expect((await db.collection("transactions").doc(a.id).get()).exists).toBe(false);
     expect((await db.collection("transactions").doc(statement.transactionId!).get()).exists).toBe(true);
   });

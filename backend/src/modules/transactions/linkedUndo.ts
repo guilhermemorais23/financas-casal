@@ -7,16 +7,19 @@
 // Fica fora do transactions.service porque usa dívidas e cartões, que já
 // dependem dele (evita import circular).
 import { findCardsByGroupId, findStatementsByCardId } from "../cards/cards.repository";
-import { setStatementPaidForUser } from "../cards/cards.service";
+import { removePurchase, removeStatementPayment } from "../cards/cards.service";
+import { findTransactionById } from "./transactions.repository";
 import { findDebtsByGroupId, findInstallmentsByDebtIds } from "../debts/debts.repository";
 import { setInstallmentPaidForUser } from "../debts/debts.service";
 import { requireGroupId } from "../groups/groups.service";
 import { deleteTransactionForUser, deleteTransactionsForUser, LinkedTransactionError } from "./transactions.service";
 
-type UndoableKind = "debt_installment" | "card_statement";
+// Também: compra no crédito -> apaga a compra do cartão; pagamento de fatura
+// -> tira aquele pagamento (o dinheiro volta pra conta).
+type UndoableKind = "debt_installment" | "card_statement" | "card_purchase" | "card_payment";
 
 function isUndoable(kind: string): kind is UndoableKind {
-  return kind === "debt_installment" || kind === "card_statement";
+  return kind === "debt_installment" || kind === "card_statement" || kind === "card_purchase" || kind === "card_payment";
 }
 
 // Devolve true se achou a origem e desfez.
@@ -30,11 +33,18 @@ async function undoAtSource(userId: string, transactionId: string, kind: Undoabl
     await setInstallmentPaidForUser(userId, installment.debtId, installment.id, false);
     return true;
   }
+  if (kind === "card_purchase") {
+    const tx = await findTransactionById(transactionId);
+    if (!tx?.cardId || !transactionId.startsWith("cp_")) return false;
+    await removePurchase(userId, tx.cardId, transactionId.slice(3));
+    return true;
+  }
   for (const card of await findCardsByGroupId(groupId)) {
     const statements = await findStatementsByCardId(card.id);
     for (const [month, statement] of statements) {
-      if (statement.transactionId === transactionId) {
-        await setStatementPaidForUser(userId, card.id, month, false);
+      const payment = statement.payments.find((p) => p.transactionId === transactionId);
+      if (payment) {
+        await removeStatementPayment(userId, card.id, month, payment.id);
         return true;
       }
     }

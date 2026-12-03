@@ -30,6 +30,7 @@ interface TxRow extends EditableTransaction {
   loanId: string | null;
   securedCardId: string | null;
   transferKind: string | null;
+  cardId?: string | null;
   tags?: string[];
 }
 
@@ -245,10 +246,16 @@ export function TransactionsPage() {
                       {tx.transactionType === "income" ? "+ " : "- "}
                       {formatCurrency(Number(tx.amount))}
                     </span>
-                    {!isTransfer(tx) && (
-                      <button type="button" className="ui-tx-edit" aria-label={`Editar ${tx.description}`} onClick={() => setEditing(tx)}>
-                        <Icon name="pencil" />
-                      </button>
+                    {tx.linkKind === "card_purchase" && tx.cardId ? (
+                      <Link to={`/cards/${tx.cardId}/fatura`} className="ui-tx-edit" aria-label={`Ver ${tx.description} na fatura`} title="Ver na fatura">
+                        <Icon name="card" />
+                      </Link>
+                    ) : (
+                      !isTransfer(tx) && (
+                        <button type="button" className="ui-tx-edit" aria-label={`Editar ${tx.description}`} onClick={() => setEditing(tx)}>
+                          <Icon name="pencil" />
+                        </button>
+                      )
                     )}
                   </span>
                 </div>

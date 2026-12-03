@@ -4,6 +4,7 @@ import { findDebtsByGroupId, findInstallmentsByDebtIds } from "../debts/debts.re
 import { findMembersByGroupId, findUsableAccount, type MemberRow } from "../groups/groups.repository";
 import { isShoppingTransaction } from "../shopping/shopping.repository";
 import { requireGroupId } from "../groups/groups.service";
+import { ensureCardModel } from "../cards/cardMirror";
 import { addDays, addMonths, addMonthsToDate, parseMonthRange, todayInBrazil } from "../../utils/month";
 import { fromCents, splitEvenly, toCents } from "../../utils/money";
 import { PartnerPersonalEntryError } from "../../utils/errors";
@@ -176,6 +177,7 @@ export async function listTransactions(
   accountId?: string
 ) {
   const groupId = await requireGroupId(userId);
+  await ensureCardModel(groupId);
   const range = monthParam ? parseMonthRange(monthParam) : undefined;
   return findTransactionsVisibleTo(groupId, userId, limit, range, accountId);
 }
@@ -214,6 +216,7 @@ export async function getBalance(userId: string) {
 
 export async function getMonthlySummaryForUser(userId: string, monthParam?: string, scope?: SummaryScope) {
   const groupId = await requireGroupId(userId);
+  await ensureCardModel(groupId);
   const { periodMonth, monthStart, monthEnd } = parseMonthRange(monthParam);
   const summary = await getMonthlySummary(groupId, userId, monthStart, monthEnd, scope);
   return { periodMonth, ...summary };
@@ -243,6 +246,7 @@ export class InvalidYearError extends Error {}
 
 export async function getYearlySummaryForUser(userId: string, yearParam?: string, scope?: SummaryScope) {
   const groupId = await requireGroupId(userId);
+  await ensureCardModel(groupId);
   const year = yearParam ? Number(yearParam) : Number(todayInBrazil().slice(0, 4));
   if (!Number.isInteger(year) || year < 2000 || year > 2100) {
     throw new InvalidYearError();
@@ -293,7 +297,7 @@ export async function getMonthlyTrendForUser(
   for (const row of rows) {
     const entry = byMonth.get(row.month);
     if (!entry) continue; // fora da janela pedida -- não acontece com a faixa da própria consulta, fica por segurança
-    if (row.isAccountsTransfer) {
+    if (row.isAccountsTransfer || row.isCardPayment) {
       continue;
     } else if (row.isSecuredCardTransfer || row.isGoalTransfer) {
       entry.savedCents += row.transactionType === "income" ? -row.amountCents : row.amountCents;
@@ -564,6 +568,11 @@ export async function updateTransactionForUser(
   }
   if (transaction.securedCardId || transaction.loanId || transaction.transferKind === "goal") {
     throw new SecuredCardTransferError(transaction.loanId ? "loan" : transaction.goalId ? "goal" : "card");
+  }
+  // Compra no crédito é do cartão: mexe pela fatura (o pagamento da fatura
+  // segue a regra dos ligados: só não muda dinheiro por aqui).
+  if (transaction.linkKind === "card_purchase") {
+    throw new LinkedTransactionError(transaction.linkKind);
   }
 
   // Lançamento de outra tela: dá pra mudar nome, categoria e forma de

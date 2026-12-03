@@ -94,9 +94,10 @@ describe("cliques duplos", () => {
       setStatementPaidForUser(userAId, card.id, purchase.statementMonth, true),
       setStatementPaidForUser(userAId, card.id, purchase.statementMonth, true),
     ]);
-    const payments = await transactionsCol.where("groupId", "==", groupId).get();
+    // Um pagamento só (transferência pro cartão) + o gasto da compra no crédito.
+    const payments = await transactionsCol.where("groupId", "==", groupId).where("transferKind", "==", "card").get();
     expect(payments.size).toBe(1);
-    expect(payments.docs[0].data().linkKind).toBe("card_statement");
+    expect(payments.docs[0].data().linkKind).toBe("card_payment");
   });
 
   it("pagar a mesma parcela duas vezes ao mesmo tempo lança uma só", async () => {

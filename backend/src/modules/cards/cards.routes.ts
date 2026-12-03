@@ -28,6 +28,9 @@ import {
   setCardScopeHandler,
   setSecuredSourceHandler,
   setStatementPaidHandler,
+  setCardColorHandler,
+  addStatementPaymentHandler,
+  removeStatementPaymentHandler,
   updateCardHandler,
   updatePurchaseHandler,
 } from "./cards.controller";
@@ -43,9 +46,12 @@ cardsRouter.delete("/:id", asyncHandler(deleteCardHandler));
 cardsRouter.post("/:id/secured-limit", asyncHandler(adjustSecuredLimitHandler));
 cardsRouter.patch("/:id/secured-source", asyncHandler(setSecuredSourceHandler));
 cardsRouter.patch("/:id/scope", asyncHandler(setCardScopeHandler));
+cardsRouter.patch("/:id/color", asyncHandler(setCardColorHandler));
 cardsRouter.get("/:id/statement", asyncHandler(getStatementHandler));
 cardsRouter.get("/:id/statements", asyncHandler(listStatementsHandler));
 cardsRouter.post("/:id/purchases", asyncHandler(addPurchaseHandler));
 cardsRouter.patch("/:id/purchases/:purchaseId", asyncHandler(updatePurchaseHandler));
 cardsRouter.delete("/:id/purchases/:purchaseId", asyncHandler(deletePurchaseHandler));
 cardsRouter.patch("/:id/statements/:month", asyncHandler(setStatementPaidHandler));
+cardsRouter.post("/:id/statements/:month/payments", asyncHandler(addStatementPaymentHandler));
+cardsRouter.delete("/:id/statements/:month/payments/:paymentId", asyncHandler(removeStatementPaymentHandler));
