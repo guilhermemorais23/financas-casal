@@ -24,9 +24,14 @@ export interface CardRow {
   // saldo da conta não muda. Cartões de antes disto sempre lançavam a
   // transferência, então são lidos como true.
   securedFromAccount: boolean;
+  // Cor do cartãozinho na tela (escolhida pela pessoa). null = o app escolhe
+  // pelo nome do banco.
+  color: CardColor | null;
 }
 
 export type LimitType = "normal" | "secured";
+export const CARD_COLORS = ["prata", "rosa", "azul", "preto", "platinado"] as const;
+export type CardColor = (typeof CARD_COLORS)[number];
 
 export interface PurchaseRow {
   id: string;
@@ -80,6 +85,7 @@ function toCardRow(doc: FirebaseFirestore.DocumentSnapshot): CardRow {
     limit: typeof data.limitCents === "number" ? fromCents(data.limitCents) : null,
     limitType: data.limitType === "secured" ? "secured" : "normal",
     securedFromAccount: data.securedFromAccount !== false,
+    color: (CARD_COLORS as readonly string[]).includes(data.color) ? (data.color as CardColor) : null,
   };
 }
 
@@ -129,8 +135,10 @@ export async function insertCard(input: {
   limit: number | null;
   limitType: LimitType;
   securedFromAccount: boolean;
+  color?: CardColor | null;
 }): Promise<CardRow> {
   const ref = await cardsCol.add({
+    color: input.color ?? null,
     groupId: input.groupId,
     ownerUserId: input.ownerUserId,
     createdBy: input.createdBy,
@@ -212,6 +220,12 @@ export async function setCardSecuredFromAccount(cardId: string, securedFromAccou
 }
 
 // Cartão do grupo (null) <-> pessoal (id do dono).
+export async function setCardColor(cardId: string, color: CardColor | null): Promise<CardRow> {
+  const ref = cardsCol.doc(cardId);
+  await ref.update({ color, updatedAt: FieldValue.serverTimestamp() });
+  return toCardRow(await ref.get());
+}
+
 export async function setCardOwner(cardId: string, ownerUserId: string | null): Promise<CardRow> {
   const ref = cardsCol.doc(cardId);
   await ref.update({ ownerUserId, updatedAt: FieldValue.serverTimestamp() });

@@ -28,6 +28,7 @@ import {
   setCardScopeHandler,
   setSecuredSourceHandler,
   setStatementPaidHandler,
+  setCardColorHandler,
   addStatementPaymentHandler,
   removeStatementPaymentHandler,
   updateCardHandler,
@@ -45,6 +46,7 @@ cardsRouter.delete("/:id", asyncHandler(deleteCardHandler));
 cardsRouter.post("/:id/secured-limit", asyncHandler(adjustSecuredLimitHandler));
 cardsRouter.patch("/:id/secured-source", asyncHandler(setSecuredSourceHandler));
 cardsRouter.patch("/:id/scope", asyncHandler(setCardScopeHandler));
+cardsRouter.patch("/:id/color", asyncHandler(setCardColorHandler));
 cardsRouter.get("/:id/statement", asyncHandler(getStatementHandler));
 cardsRouter.get("/:id/statements", asyncHandler(listStatementsHandler));
 cardsRouter.post("/:id/purchases", asyncHandler(addPurchaseHandler));

@@ -50,6 +50,7 @@ import { minimumMonthlySaving } from "../utils/goals";
 import { EmptyState } from "../components/EmptyState";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { FirstStepsCard, type Checklist } from "../components/FirstStepsCard";
+import { CardTiles } from "../components/CardTiles";
 import { CashflowCard, CategoryDonutCard, CoupleBand, Delta, GoalsMiniCard, InsightsCard, Kpi, type Insight } from "../components/DashboardV2";
 import { useModules } from "../hooks/useModules";
 import type { ModuleKey } from "../utils/preferences";
@@ -969,6 +970,9 @@ export function DashboardPage() {
               <FirstStepsCard checklist={checklist} onDismiss={handleDismissChecklist} />
             </div>
           )}
+
+          {/* Os cartões, do jeito de cartãozinho, logo no começo (com a cor escolhida). */}
+          {moduleOn("cards") && month === currentMonthParam() && <CardTiles />}
 
           {/* 2. Entradas e saídas dos últimos meses | categorias do mês */}
           <div className="ui-grid cols-12-8">

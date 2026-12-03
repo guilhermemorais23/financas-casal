@@ -27,6 +27,8 @@ import {
   findStatementsByCardId,
   cardRef,
   setCardOwner,
+  setCardColor,
+  type CardColor,
   setCardSecuredFromAccount,
   insertCard,
   insertPurchaseSeries,
@@ -73,6 +75,7 @@ export interface CreateCardInput {
   // transferência); false = já estava guardado fora do app, então o limite é
   // espaço extra e a conta não é tocada. O padrão é true.
   securedFromAccount?: boolean;
+  color?: CardColor | null;
 }
 
 export interface CardStatementSummary {
@@ -239,6 +242,7 @@ export async function createCard(userId: string, input: CreateCardInput) {
     limit: input.limit,
     limitType: input.limitType,
     securedFromAccount: input.securedFromAccount !== false,
+    color: input.color ?? null,
   });
   if (card.limitType === "secured" && card.securedFromAccount && input.limit !== null) {
     await recordSecuredTransfer(userId, groupId, card, "deposit", input.limit);
@@ -794,6 +798,12 @@ export async function setCardScopeForUser(userId: string, cardId: string, scope:
   const updated = await setCardOwner(cardId, ownerUserId);
   await syncPurchaseMirrors(groupId, updated, await findAllPurchasesByCardId(cardId));
   return updated;
+}
+
+// Cor do cartãozinho (prata, rosa, azul, preto, platinado; null = automática).
+export async function setCardColorForUser(userId: string, cardId: string, color: CardColor | null) {
+  await requireManageableCard(userId, cardId);
+  return setCardColor(cardId, color);
 }
 
 export async function removeCard(userId: string, cardId: string) {
