@@ -24,7 +24,7 @@ describe("excluir pelo extrato", () => {
 
   it("no Par, o começo fala da conta conjunta", () => {
     expect(deleteConfirmBody({ amount: "10.00", linkKind: "card_statement" }, "da conta conjunta").replace(/\s/g, " ")).toBe(
-      "R$ 10,00 sai da conta conjunta. É o pagamento de uma fatura: a fatura volta a ficar aberta em Cartões. Você ainda vai poder desfazer por alguns segundos."
+      "R$ 10,00 sai da conta conjunta. É um pagamento de fatura: o dinheiro volta pra conta e esse valor fica em aberto na fatura. Você ainda vai poder desfazer por alguns segundos."
     );
   });
 });

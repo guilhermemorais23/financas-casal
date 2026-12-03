@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { findVisibleCategories, insertCategory, DuplicateCategoryError, type CategoryRow } from "../categories/categories.repository";
 import { findUsableAccount } from "../groups/groups.repository";
 import { requireGroupId } from "../groups/groups.service";
+import { ensureCardModel } from "../cards/cardMirror";
 import {
   deleteTransactionsBatch,
   findSheetDocs,
@@ -61,6 +62,7 @@ export interface Sheet {
 
 export async function getSheet(userId: string, year: number): Promise<Sheet> {
   const groupId = await requireGroupId(userId);
+  await ensureCardModel(groupId);
   const [docs, categories] = await Promise.all([
     findSheetDocs(groupId, userId, `${year}-01-01`, `${year + 1}-01-01`),
     findVisibleCategories(groupId),

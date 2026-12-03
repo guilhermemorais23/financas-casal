@@ -47,10 +47,22 @@ export interface PurchaseRow {
   purchaseGroupId: string;
 }
 
+// Um pagamento da fatura (dá pra pagar em partes). Cada um é uma
+// transferência conta -> cartão (transferKind "card") com o próprio
+// lançamento, desfeito sozinho.
+export interface StatementPayment {
+  id: string;
+  amountCents: number;
+  paidAt: string; // YYYY-MM-DD
+  transactionId: string | null;
+}
+
 export interface StatementRow {
   isPaid: boolean;
   paidAt: string | null;
+  // Pagamento antigo (antes dos pagamentos em partes): um lançamento só.
   transactionId: string | null;
+  payments: StatementPayment[];
 }
 
 const cardsCol = db.collection("cards");
@@ -96,6 +108,14 @@ function toStatementRow(doc: FirebaseFirestore.DocumentSnapshot): StatementRow {
     isPaid: data?.isPaid ?? false,
     paidAt: data?.paidAt ? data.paidAt.toDate().toISOString() : null,
     transactionId: data?.transactionId ?? null,
+    payments: Array.isArray(data?.payments)
+      ? (data!.payments as Record<string, unknown>[]).map((payment) => ({
+          id: String(payment.id),
+          amountCents: Number(payment.amountCents) || 0,
+          paidAt: String(payment.paidAt ?? ""),
+          transactionId: (payment.transactionId as string | null) ?? null,
+        }))
+      : [],
   };
 }
 
@@ -213,7 +233,10 @@ export async function deleteCard(cardId: string): Promise<string[]> {
   const purchasesSnap = await cardsCol.doc(cardId).collection("purchases").get();
   const statementsSnap = await cardsCol.doc(cardId).collection("statements").get();
   const linkedTransactionIds = statementsSnap.docs
-    .map((doc) => doc.data().transactionId as string | null)
+    .flatMap((doc) => [
+      doc.data().transactionId as string | null,
+      ...((doc.data().payments ?? []) as { transactionId?: string | null }[]).map((payment) => payment.transactionId ?? null),
+    ])
     .filter((id): id is string => Boolean(id));
 
   // Cartão com anos de parcelas passa fácil das 500 gravações de um lote; o

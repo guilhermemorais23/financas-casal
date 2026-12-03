@@ -152,14 +152,14 @@ export function NewTransactionPage() {
   const [cards, setCards] = useState<CardOption[]>([]);
   // null = ainda não respondeu; "none" = não lançar em cartão; senão, o id.
   const [cardChoice, setCardChoice] = useState<string | null>(null);
-  const [isPickingCard, setIsPickingCard] = useState(false);
   const [installments, setInstallments] = useState("1");
   const [isSaving, setIsSaving] = useState(false);
   const [recurringMonths, setRecurringMonths] = useState("12");
 
   const isIncome = transactionType === "income";
-  const asksForCard = !isIncome && paymentMethod === "credit" && cards.length > 0;
-  const selectedCard = asksForCard ? cards.find((card) => card.id === cardChoice) ?? null : null;
+  const isCredit = !isIncome && paymentMethod === "credit";
+  // No crédito a compra vai pro cartão: entra na fatura e já conta como gasto.
+  const selectedCard = isCredit && cards.length > 0 ? cards.find((card) => card.id === cardChoice) ?? cards[0] : null;
   const moreOptionsSummary = [
     occurredAt === todayISO()
       ? "Hoje"
@@ -310,7 +310,6 @@ export function NewTransactionPage() {
 
   function chooseCard(value: string) {
     setCardChoice(value);
-    setIsPickingCard(false);
     saveCreditCardPreference(user?.id ?? "", value);
   }
 
@@ -326,11 +325,16 @@ export function NewTransactionPage() {
           categoryId: categoryId || null,
           buyerId: payerId,
           purchaseDate: occurredAt,
-          installments: Number(installments),
+          installments: isRecurring ? 1 : Number(installments),
+          ...(isRecurring ? { repeatMonths: Number(recurringMonths) } : {}),
         },
       });
       showToast(`Compra lançada no cartão ${card.name}`, {
-        description: Number(installments) > 1 ? `Em ${installments}x, uma parcela por fatura` : "Entra na fatura do cartão",
+        description: isRecurring
+          ? `Todo mês por ${recurringMonths} meses, em cada fatura`
+          : Number(installments) > 1
+            ? `Em ${installments}x, uma parcela por fatura. Já conta como gasto.`
+            : "Entrou na fatura e já conta como gasto.",
       });
       navigate("/dashboard");
     } catch (err) {
@@ -361,10 +365,6 @@ export function NewTransactionPage() {
       return;
     }
 
-    if (asksForCard && cardChoice === null) {
-      setError("Escolha se a compra vai pra algum cartão.");
-      return;
-    }
     if (selectedCard) {
       rememberEntry(user?.id ?? "", {
         description,
@@ -643,6 +643,69 @@ export function NewTransactionPage() {
           )}
 
           <div className="field">
+            <span className="field-label" id="payment-label">
+              {isIncome ? "Como recebeu?" : "Como pagou?"}
+            </span>
+            <div className="ui-pay-chips" role="group" aria-labelledby="payment-label">
+              {PAYMENT_METHOD_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={paymentMethod === option.value ? "active" : undefined}
+                  aria-pressed={paymentMethod === option.value}
+                  // Só marca (tocar de novo não desmarca): a tela abre com a última
+                  // forma usada, e desmarcar sem querer tirava a compra do cartão.
+                  onClick={() => setPaymentMethod(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {isCredit && cards.length === 0 && (
+              <p className="field-hint">
+                Cadastre o cartão em <a href="/cards">Cartões</a> pra compra entrar na fatura. Sem cartão, ela conta como gasto hoje.
+              </p>
+            )}
+          </div>
+
+          {selectedCard && (
+            <div className="ui-card-pick">
+              <div className="field">
+                <span className="field-label" id="card-label">Cartão</span>
+                <div className="ui-pay-chips" role="group" aria-labelledby="card-label">
+                  {cards.map((card) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      className={selectedCard.id === card.id ? "active" : undefined}
+                      aria-pressed={selectedCard.id === card.id}
+                      onClick={() => chooseCard(card.id)}
+                    >
+                      {card.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {!isRecurring && (
+                <div className="field">
+                  <label htmlFor="installments">Parcelas</label>
+                  <select id="installments" value={installments} onChange={(e) => setInstallments(e.target.value)}>
+                    {INSTALLMENT_OPTIONS.map((count) => (
+                      <option key={count} value={count}>
+                        {count === 1 ? "À vista" : `${count}x`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <p className="field-hint ui-card-pick-hint">
+                Entra na fatura do {selectedCard.name} e já conta como gasto
+                {!isRecurring && Number(installments) > 1 ? " (uma parcela por mês)" : ""}. O dinheiro sai da conta quando você pagar a fatura.
+              </p>
+            </div>
+          )}
+
+          <div className="field">
             <span className="field-label" id="quick-tags-label">
               Marcação <small className="ui-optional">(opcional)</small>
             </span>
@@ -659,8 +722,16 @@ export function NewTransactionPage() {
                   {tag.label}
                 </button>
               ))}
-              {!selectedCard && (
-                <button type="button" className={isRecurring ? "active" : undefined} aria-pressed={isRecurring} onClick={() => setIsRecurring((current) => !current)}>
+              {(
+                <button
+                  type="button"
+                  className={isRecurring ? "active" : undefined}
+                  aria-pressed={isRecurring}
+                  onClick={() => {
+                    setIsRecurring((current) => !current);
+                    setInstallments("1");
+                  }}
+                >
                   <Icon name="repeat" />
                   Recorrente
                 </button>
@@ -675,6 +746,7 @@ export function NewTransactionPage() {
                       setInstallments("1");
                     } else {
                       setPaymentMethod("credit");
+                      setIsRecurring(false);
                       if (Number(installments) < 2) setInstallments("2");
                     }
                   }}
@@ -703,7 +775,7 @@ export function NewTransactionPage() {
             )}
           </div>
 
-          {isRecurring && !selectedCard && (
+          {isRecurring && (
             <div className="field">
               <label htmlFor="recurringMonths">Repetir por quantos meses</label>
               <input
@@ -796,99 +868,12 @@ export function NewTransactionPage() {
 
           {showMore && (
             <div className="more-options">
-              <div className="field">
-                <span className="field-label" id="payment-label">
-                  {isIncome ? "Como recebeu" : "Como pagou"}
-                </span>
-                <div className="chip-row payment-chips" role="group" aria-labelledby="payment-label">
-                  {PAYMENT_METHOD_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      className={`filter-chip${paymentMethod === option.value ? " active" : ""}`}
-                      aria-pressed={paymentMethod === option.value}
-                      // Só marca: a tela já abre com a última forma usada marcada, e
-                      // tocar nela de novo desmarcava -- o Crédito sumia e a compra
-                      // era salva sem ir pro cartão. Pra trocar, toca em outra.
-                      onClick={() => setPaymentMethod(option.value)}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
             {!isIncome && !selectedCard && (
               <label className="checkbox-field">
                 <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
                 Privada (só você vê o nome)
               </label>
             )}
-            </div>
-          )}
-
-          {asksForCard && (
-            <div className="credit-card-link">
-              {cardChoice === null ? (
-                <>
-                  <p className="credit-card-link-question">Quer lançar essa compra num cartão?</p>
-                  <div className="chip-row">
-                    {cards.map((card) => (
-                      <button key={card.id} type="button" className="filter-chip" onClick={() => chooseCard(card.id)}>
-                        {cards.length === 1 ? `Sim, no ${card.name}` : card.name}
-                      </button>
-                    ))}
-                    <button type="button" className="filter-chip" onClick={() => chooseCard("none")}>
-                      Não, só registrar
-                    </button>
-                  </div>
-                  <p className="field-hint">A gente lembra da resposta.</p>
-                </>
-              ) : (
-                <>
-                  <div className="credit-card-link-row">
-                    <span>
-                      {selectedCard ? (
-                        <>
-                          Vai pro cartão <strong>{selectedCard.name}</strong>
-                        </>
-                      ) : (
-                        "Não vai pra nenhum cartão"
-                      )}
-                    </span>
-                    <button type="button" className="link-button" onClick={() => setIsPickingCard((current) => !current)}>
-                      {isPickingCard ? "Fechar" : "Trocar"}
-                    </button>
-                  </div>
-                  {isPickingCard && (
-                    <div className="field">
-                      <label htmlFor="credit-card">Cartão das compras no crédito</label>
-                      <select id="credit-card" value={cardChoice} onChange={(e) => chooseCard(e.target.value)}>
-                        {cards.map((card) => (
-                          <option key={card.id} value={card.id}>
-                            {card.name}
-                          </option>
-                        ))}
-                        <option value="none">Não lançar em cartão</option>
-                      </select>
-                      <p className="field-hint">Vira o padrão das próximas compras no crédito.</p>
-                    </div>
-                  )}
-                  {selectedCard && (
-                    <div className="field">
-                      <label htmlFor="installments">Parcelas</label>
-                      <select id="installments" value={installments} onChange={(e) => setInstallments(e.target.value)}>
-                        {INSTALLMENT_OPTIONS.map((count) => (
-                          <option key={count} value={count}>
-                            {count === 1 ? "À vista" : `${count}x`}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="field-hint">Entra na fatura. Sai da conta quando você pagar a fatura.</p>
-                    </div>
-                  )}
-                </>
-              )}
             </div>
           )}
 

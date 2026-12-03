@@ -25,6 +25,10 @@ import {
   setCardScopeForUser,
   setSecuredSourceForUser,
   setStatementPaidForUser,
+  addStatementPayment,
+  removeStatementPayment,
+  InvalidPaymentError,
+  PaymentNotFoundError,
   updateCardForUser,
   type CardScope,
 } from "./cards.service";
@@ -257,7 +261,7 @@ export async function getStatementHandler(req: Request, res: Response) {
 }
 
 export async function addPurchaseHandler(req: Request, res: Response) {
-  const { description, amount, categoryId, buyerId, purchaseDate, installments } = req.body ?? {};
+  const { description, amount, categoryId, buyerId, purchaseDate, installments, repeatMonths } = req.body ?? {};
 
   if (
     !isNonEmptyString(description) ||
@@ -265,7 +269,8 @@ export async function addPurchaseHandler(req: Request, res: Response) {
     !isValidAmount(amount) ||
     !isNonEmptyString(buyerId) ||
     !isIsoDate(purchaseDate) ||
-    (installments !== undefined && !ALLOWED_INSTALLMENT_COUNTS.includes(installments))
+    (installments !== undefined && !ALLOWED_INSTALLMENT_COUNTS.includes(installments)) ||
+    (repeatMonths !== undefined && repeatMonths !== null && (!Number.isInteger(repeatMonths) || repeatMonths < 1 || repeatMonths > 36))
   ) {
     res.status(400).json({
       error: `description, amount, buyerId and purchaseDate (YYYY-MM-DD) are required; installments (if set) must be one of ${ALLOWED_INSTALLMENT_COUNTS.join(", ")}`,
@@ -281,6 +286,7 @@ export async function addPurchaseHandler(req: Request, res: Response) {
       buyerId,
       purchaseDate,
       installments: installments ?? 1,
+      repeatMonths: typeof repeatMonths === "number" ? repeatMonths : undefined,
     });
     res.status(201).json(purchases);
   } catch (err) {
@@ -410,6 +416,57 @@ export async function setStatementPaidHandler(req: Request, res: Response) {
     }
     if (err instanceof PurchaseNotFoundError) {
       res.status(400).json({ error: "no purchases in this statement yet" });
+      return;
+    }
+    throw err;
+  }
+}
+
+// Pagar a fatura (inteira ou uma parte): { amount, paidAt?, accountId? }.
+export async function addStatementPaymentHandler(req: Request, res: Response) {
+  const { amount, paidAt, accountId } = req.body ?? {};
+  if (!isValidMonthParam(req.params.month) || !isValidAmount(amount) || (paidAt !== undefined && !isIsoDate(paidAt))) {
+    res.status(400).json({ error: "Informe o valor do pagamento." });
+    return;
+  }
+  try {
+    const statement = await addStatementPayment(req.user!.id, req.params.id, req.params.month, {
+      amount,
+      paidAt,
+      accountId: isNonEmptyString(accountId) ? accountId : null,
+    });
+    res.status(201).json(statement);
+  } catch (err) {
+    if (err instanceof NoGroupError || err instanceof CardNotFoundError) {
+      res.status(404).json({ error: "card not found" });
+      return;
+    }
+    if (err instanceof ForbiddenError) {
+      res.status(403).json({ error: "not allowed to manage this card" });
+      return;
+    }
+    if (err instanceof InvalidPaymentError) {
+      res.status(400).json({ error: "Valor maior que o que falta pagar nessa fatura (ou ela já está paga)." });
+      return;
+    }
+    throw err;
+  }
+}
+
+export async function removeStatementPaymentHandler(req: Request, res: Response) {
+  if (!isValidMonthParam(req.params.month)) {
+    res.status(400).json({ error: "invalid month" });
+    return;
+  }
+  try {
+    res.status(200).json(await removeStatementPayment(req.user!.id, req.params.id, req.params.month, req.params.paymentId));
+  } catch (err) {
+    if (err instanceof NoGroupError || err instanceof CardNotFoundError || err instanceof PaymentNotFoundError) {
+      res.status(404).json({ error: "payment not found" });
+      return;
+    }
+    if (err instanceof ForbiddenError) {
+      res.status(403).json({ error: "not allowed to manage this card" });
       return;
     }
     throw err;

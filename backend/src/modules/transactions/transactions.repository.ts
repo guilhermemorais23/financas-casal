@@ -79,11 +79,18 @@ export interface TransactionRow {
   sheetImportId: string | null;
   // Tem foto ou PDF do comprovante (o arquivo fica em receipts/<id>).
   hasReceipt: boolean;
+  // Compra no crédito ou pagamento de fatura: de qual cartão.
+  cardId: string | null;
 }
 
-export type TransferKind = "goal" | "accounts";
+// "card" = pagamento de fatura: o dinheiro sai da conta pro cartão. Não é
+// gasto (o gasto já contou em cada compra no crédito, ver card_purchase).
+export type TransferKind = "goal" | "accounts" | "card";
 
-export const LINK_KINDS = ["card_statement", "debt_installment", "settlement", "shopping"] as const;
+// card_purchase = a compra no crédito como gasto (espelho da compra do
+// cartão; conta no mês e na categoria, mas não tira dinheiro da conta).
+// card_payment = um pagamento da fatura (transferência conta -> cartão).
+export const LINK_KINDS = ["card_statement", "debt_installment", "settlement", "shopping", "card_purchase", "card_payment"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
 // Transferências movem dinheiro entre a conta e outro lugar (um cartão
@@ -130,6 +137,7 @@ function toTransactionRow(doc: FirebaseFirestore.DocumentSnapshot): TransactionR
     tags: Array.isArray(data.tags) ? data.tags : [],
     sheetImportId: data.sheetImportId ?? null,
     hasReceipt: data.hasReceipt === true,
+    cardId: data.cardId ?? null,
   };
 }
 
@@ -176,6 +184,7 @@ export interface NewTransactionInput {
   linkKind?: LinkKind | null;
   tags?: string[];
   sheetImportId?: string | null;
+  cardId?: string | null;
 }
 
 export interface SplitInput {
@@ -221,6 +230,7 @@ function transactionData(
     linkKind: base.linkKind ?? null,
     tags: base.tags ?? [],
     sheetImportId: base.sheetImportId ?? null,
+    cardId: base.cardId ?? null,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   };
@@ -290,6 +300,12 @@ export async function insertTransactionSeries(
 
 // Vários lançamentos soltos (não é uma série) de uma vez, em lotes -- a
 // importação de extrato chega a 500 de uma vez.
+// Grava (ou regrava) um lançamento com id escolhido -- usado pelo espelho
+// das compras no crédito (id fixo por compra, então regravar não duplica).
+export function setTransactionDoc(writer: { set(ref: FirebaseFirestore.DocumentReference, data: FirebaseFirestore.DocumentData): unknown }, id: string, input: NewTransactionInput): void {
+  writer.set(transactionsCol.doc(id), transactionData(input, input.occurredAt, null));
+}
+
 export async function insertTransactionsBatch(inputs: NewTransactionInput[]): Promise<number> {
   if (inputs.length === 0) return 0;
   await commitInChunks(inputs.map((input) => (writer: Writer) => writer.set(transactionsCol.doc(), transactionData(input, input.occurredAt, null))));
@@ -539,10 +555,13 @@ export function getAccountBalances(groupId: string): Promise<AccountBalanceRow[]
 }
 
 async function loadAccountBalances(groupId: string): Promise<AccountBalanceRow[]> {
-  const snapshot = await transactionsCol.where("groupId", "==", groupId).select("accountId", "amountCents", "transactionType").get();
+  const snapshot = await transactionsCol.where("groupId", "==", groupId).select("accountId", "amountCents", "transactionType", "linkKind").get();
   const balances = new Map<string, number>();
   for (const doc of snapshot.docs) {
     const data = doc.data();
+    // Compra no crédito é gasto, mas o dinheiro só sai da conta quando a
+    // fatura é paga (card_payment).
+    if (data.linkKind === "card_purchase") continue;
     const delta = data.transactionType === "income" ? data.amountCents : -data.amountCents;
     balances.set(data.accountId, (balances.get(data.accountId) ?? 0) + delta);
   }
@@ -748,6 +767,10 @@ export interface OwnRangeDoc {
   isGoalTransfer: boolean;
   // Entre as suas contas: não é receita nem gasto.
   isAccountsTransfer: boolean;
+  // Pagamento de fatura: sai da conta, mas não é gasto (já contou na compra).
+  isCardPayment: boolean;
+  // Compra no crédito: é gasto, mas ainda não saiu da conta.
+  isCardPurchase: boolean;
 }
 
 // Uma consulta só pra faixa inteira, só a conta pessoal (accountOwnerId, e
@@ -780,7 +803,7 @@ async function loadOwnDocsForRange(
     .where("accountOwnerId", "==", userId)
     .where("occurredAt", ">=", rangeStart)
     .where("occurredAt", "<", rangeEnd)
-    .select("occurredAt", "amountCents", "transactionType", "securedCardId", "loanId", "transferKind")
+    .select("occurredAt", "amountCents", "transactionType", "securedCardId", "loanId", "transferKind", "linkKind")
     .get();
   return snapshot.docs.map((doc) => {
     const data = doc.data();
@@ -793,6 +816,8 @@ async function loadOwnDocsForRange(
       isLoanTransfer: Boolean(data.loanId),
       isGoalTransfer: data.transferKind === "goal",
       isAccountsTransfer: data.transferKind === "accounts",
+      isCardPayment: data.transferKind === "card",
+      isCardPurchase: data.linkKind === "card_purchase",
     };
   });
 }

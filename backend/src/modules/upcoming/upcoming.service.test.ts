@@ -6,10 +6,10 @@ type Input = Parameters<typeof paymentsUntil>[0];
 describe("paymentsUntil", () => {
   const cards = [
     // Com limite: cada mês em aberto é um pagamento.
-    { limitReleases: [{ dueDate: "2026-10-05", amount: "300.00" }, { dueDate: "2026-11-05", amount: "150.00" }], currentStatement: { isPaid: false, total: "300.00", dueDate: "2026-10-05" } },
+    { limitReleases: [{ dueDate: "2026-10-05", amount: "300.00" }, { dueDate: "2026-11-05", amount: "150.00" }], currentStatement: { isPaid: false, total: "300.00", remaining: "300.00", dueDate: "2026-10-05" } },
     // Sem limite: só a fatura atual, e só se não foi paga.
-    { limitReleases: [], currentStatement: { isPaid: false, total: "80.00", dueDate: "2026-10-10" } },
-    { limitReleases: [], currentStatement: { isPaid: true, total: "999.00", dueDate: "2026-10-10" } },
+    { limitReleases: [], currentStatement: { isPaid: false, total: "80.00", remaining: "80.00", dueDate: "2026-10-10" } },
+    { limitReleases: [], currentStatement: { isPaid: true, total: "999.00", remaining: "0.00", dueDate: "2026-10-10" } },
   ] as unknown as Input["cards"];
   const debts = [
     { installments: [{ isPaid: true, dueDate: "2026-09-15", amount: "100.00" }, { isPaid: false, dueDate: "2026-10-15", amount: "100.00" }, { isPaid: false, dueDate: null, amount: "100.00" }] },

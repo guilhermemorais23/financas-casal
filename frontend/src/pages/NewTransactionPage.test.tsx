@@ -84,13 +84,12 @@ describe("lançar", () => {
     expect(callsTo("POST", "/transactions")[0].body).toMatchObject({ amount: 12.5, splitType: "none" });
   });
 
-  it("data e conta já aparecem; a forma de pagamento fica em Mais opções", async () => {
+  it("data, conta e como pagou já aparecem, sem abrir Mais opções", async () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await expect.element(screen.getByLabelText("Data")).toBeVisible();
     await expect.element(screen.getByLabelText("Conta")).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Pix" })).not.toBeInTheDocument();
-    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await expect.element(screen.getByRole("button", { name: "Pix" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Crédito" })).toBeVisible();
   });
 });

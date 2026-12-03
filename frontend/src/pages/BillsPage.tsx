@@ -14,6 +14,7 @@ import { useModules } from "../hooks/useModules";
 import { EmptyState } from "../components/EmptyState";
 import type { ModuleKey } from "../utils/preferences";
 import { Kpi } from "../components/DashboardV2";
+import { CardPaySheet } from "../components/CardPaySheet";
 import { CardTiles } from "../components/CardTiles";
 
 type BillKind = "card" | "debt" | "recurring";
@@ -35,7 +36,7 @@ interface BillItem {
   amountMode?: "fixed" | "estimate" | "unknown";
   lastPaidAmount?: number | null;
   link: string;
-  card?: { closingDay: number; limitFree: number | null };
+  card?: { closingDay: number; limitFree: number | null; ownerUserId?: string | null; name?: string };
   debt?: { installmentNumber: number; installmentsCount: number; paidCount: number; remainingAmount: number };
 }
 
@@ -124,6 +125,8 @@ export function BillsPage() {
   const [showPaid, setShowPaid] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [payingBill, setPayingBill] = useState<BillReminder | null>(null);
+  // Fatura de cartão: abre o pagar (tudo ou uma parte).
+  const [payingCard, setPayingCard] = useState<BillItem | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -144,6 +147,11 @@ export function BillsPage() {
 
   async function togglePaid(item: BillItem) {
     if (!item.pay) return;
+    // Fatura em aberto: escolhe pagar tudo ou uma parte.
+    if (item.pay.type === "card" && !item.isPaid) {
+      setPayingCard(item);
+      return;
+    }
     // Sem valor certo: pergunta quanto foi (e não dá pra "despagar" por aqui).
     if (item.pay.type === "recurring") {
       if (item.isPaid || item.dueDate === null || item.daysUntil === null) return;
@@ -417,6 +425,17 @@ export function BillsPage() {
         )}
       </div>
       {payingBill && <PayBillSheet reminder={payingBill} onClose={() => setPayingBill(null)} onDone={() => void load()} />}
+      {payingCard && payingCard.pay?.type === "card" && (
+        <CardPaySheet
+          cardId={payingCard.pay.cardId}
+          cardName={payingCard.card?.name ?? payingCard.title.replace(/^Fatura /, "")}
+          month={payingCard.pay.month}
+          remaining={payingCard.amount}
+          defaultAccountOwner={payingCard.card?.ownerUserId ?? null}
+          onClose={() => setPayingCard(null)}
+          onPaid={() => void load()}
+        />
+      )}
     </AppLayout>
   );
 }

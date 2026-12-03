@@ -28,6 +28,8 @@ import {
   setCardScopeHandler,
   setSecuredSourceHandler,
   setStatementPaidHandler,
+  addStatementPaymentHandler,
+  removeStatementPaymentHandler,
   updateCardHandler,
   updatePurchaseHandler,
 } from "./cards.controller";
@@ -49,3 +51,5 @@ cardsRouter.post("/:id/purchases", asyncHandler(addPurchaseHandler));
 cardsRouter.patch("/:id/purchases/:purchaseId", asyncHandler(updatePurchaseHandler));
 cardsRouter.delete("/:id/purchases/:purchaseId", asyncHandler(deletePurchaseHandler));
 cardsRouter.patch("/:id/statements/:month", asyncHandler(setStatementPaidHandler));
+cardsRouter.post("/:id/statements/:month/payments", asyncHandler(addStatementPaymentHandler));
+cardsRouter.delete("/:id/statements/:month/payments/:paymentId", asyncHandler(removeStatementPaymentHandler));

@@ -144,13 +144,13 @@ export async function getAlertsForUser(userId: string, options: { includeDue?: b
 
 
   for (const card of includeDue ? cards : []) {
-    if (card.currentStatement.isPaid || Number(card.currentStatement.total) <= 0) continue;
+    if (card.currentStatement.isPaid || Number(card.currentStatement.remaining) <= 0) continue;
     const daysUntil = daysBetween(todayISO, card.currentStatement.dueDate);
     if (daysUntil > DUE_WINDOW_DAYS) continue;
     alerts.push({
       id: `card-due-${card.id}`,
       severity: daysUntil < 0 ? "critical" : "warning",
-      message: `Fatura do cartão "${card.name}" ${dueLabel(daysUntil)} (${formatBRL(Number(card.currentStatement.total))}).`,
+      message: `Fatura do cartão "${card.name}" ${dueLabel(daysUntil)} (${formatBRL(Number(card.currentStatement.remaining))}).`,
     });
   }
 

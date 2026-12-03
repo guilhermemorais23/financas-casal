@@ -738,3 +738,22 @@ a.btn { text-decoration: none; }
   .ui-tx-form .more-options-toggle small { display: none; }
   .ui-tx-form-footer .btn { min-height: 38px; }
 }
+
+/* Fatura: o que já foi pago, o resto e o que veio da anterior. */
+.fatura-paylines { display: grid; gap: 0.3rem; margin-top: 0.6rem; font-size: 0.88rem; opacity: 0.95; }
+.fatura-paylines p { margin: 0; }
+.fatura-payments { list-style: none; margin: 0.2rem 0 0; padding: 0; display: grid; gap: 0.25rem; }
+.fatura-payments li { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; padding: 0.35rem 0.6rem; border-radius: 10px; background: rgba(255, 255, 255, 0.1); }
+.fatura-payments .link-button { color: inherit; text-decoration: underline; }
+
+/* Lançar: "Como pagou?" visível e, no crédito, o cartão logo abaixo. */
+.ui-pay-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 0.4rem; }
+.ui-pay-chips button { padding: 0.42rem 0.5rem; border-radius: 10px; border: 1px solid var(--f-line, var(--color-border)); background: var(--f-field, var(--color-card)); color: var(--f-ink, var(--color-text)); font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; min-height: 34px; }
+.ui-pay-chips button.active { border-color: #3b82f6; background: rgba(37, 99, 235, 0.25); box-shadow: 0 0 14px -8px rgba(59, 130, 246, 0.9); }
+.ui-card-pick { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0.6rem; padding: 0.65rem; border-radius: 12px; background: rgba(37, 99, 235, 0.1); border: 1px solid rgba(59, 130, 246, 0.35); }
+.ui-card-pick-hint { grid-column: 1 / -1; margin: 0 !important; }
+@media (max-width: 560px) {
+  .ui-pay-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ui-pay-chips button { font-size: 0.76rem; padding: 0.35rem 0.2rem; }
+  .ui-card-pick { padding: 0.5rem; gap: 0.45rem; }
+}

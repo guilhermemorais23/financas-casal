@@ -6,7 +6,7 @@
 import { formatCurrency } from "./format";
 import { isPendingTransaction } from "./optimisticTransactions";
 
-export type LinkKind = "card_statement" | "debt_installment" | "settlement" | "shopping";
+export type LinkKind = "card_statement" | "debt_installment" | "settlement" | "shopping" | "card_purchase" | "card_payment";
 
 export function isLinkedTransaction(tx: { linkKind?: LinkKind | null; splitType?: string }): boolean {
   return Boolean(tx.linkKind) || tx.splitType === "custom";
@@ -20,7 +20,10 @@ export function isReadOnlyRow(tx: {
   securedCardId?: string | null;
   loanId?: string | null;
   goalId?: string | null;
+  linkKind?: LinkKind | null;
 }): boolean {
+  // Compra no crédito e pagamento de fatura: mexe pela fatura do cartão.
+  if (tx.linkKind === "card_purchase" || tx.linkKind === "card_payment") return true;
   return Boolean(tx.securedCardId || tx.loanId || tx.goalId) || isPendingTransaction(tx);
 }
 
@@ -28,7 +31,10 @@ export function linkedHint(tx: { linkKind?: LinkKind | null; splitType?: string 
   const kind = tx.linkKind ?? (tx.splitType === "custom" ? "card_statement" : null);
   switch (kind) {
     case "card_statement":
-      return "Pagamento de fatura: valor e data mudam desmarcando a fatura na página Cartões.";
+    case "card_payment":
+      return "Pagamento de fatura: pra desfazer, tire o pagamento na fatura do cartão.";
+    case "card_purchase":
+      return "Compra no cartão de crédito: edite pela fatura do cartão.";
     case "debt_installment":
       return "Parcela de dívida: valor e data mudam pela página Dívidas.";
     case "settlement":
@@ -44,14 +50,15 @@ export function linkedHint(tx: { linkKind?: LinkKind | null; splitType?: string 
 // parcela ou reabre a fatura). Reembolso e lista de compras: só lá.
 export function canDeleteFromStatement(tx: { linkKind?: LinkKind | null; splitType?: string }): boolean {
   const kind = tx.linkKind ?? (tx.splitType === "custom" ? "card_statement" : null);
-  return kind === null || kind === "debt_installment" || kind === "card_statement";
+  return kind === null || kind === "debt_installment" || kind === "card_statement" || kind === "card_purchase" || kind === "card_payment";
 }
 
 // O que acontece ao excluir pelo extrato (texto da confirmação).
 export function deleteLinkedNote(tx: { linkKind?: LinkKind | null; splitType?: string }): string | null {
   const kind = tx.linkKind ?? (tx.splitType === "custom" ? "card_statement" : null);
   if (kind === "debt_installment") return "É uma parcela de dívida: ela volta a ficar em aberto em Dívidas.";
-  if (kind === "card_statement") return "É o pagamento de uma fatura: a fatura volta a ficar aberta em Cartões.";
+  if (kind === "card_statement" || kind === "card_payment") return "É um pagamento de fatura: o dinheiro volta pra conta e esse valor fica em aberto na fatura.";
+  if (kind === "card_purchase") return "É uma compra no cartão: ela sai da fatura também.";
   return null;
 }
 

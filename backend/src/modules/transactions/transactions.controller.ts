@@ -289,6 +289,8 @@ const LINKED_MESSAGES: Record<LinkedTransactionError["kind"], string> = {
   debt_installment: "Esse lançamento é uma parcela de dívida. Pra desfazer, desmarque a parcela na página Dívidas.",
   settlement: "Esse lançamento é um reembolso. Pra desfazer, marque a despesa dividida original como em aberto de novo.",
   shopping: "Esse lançamento veio da lista de compras. Pra desfazer, desmarque o item na lista.",
+  card_purchase: "Essa é uma compra no cartão de crédito. Edite ou apague pela fatura do cartão.",
+  card_payment: "Esse é um pagamento de fatura. Pra desfazer, tire o pagamento na fatura do cartão.",
 };
 
 export async function deleteTransactionHandler(req: Request, res: Response) {
