@@ -15,6 +15,7 @@
 // e transforma cada "Fatura X" antiga num pagamento (transferência), sem
 // mexer nas divisões dele -- o "quem deve quem" continua igual.
 // ============================================================================
+import { FieldValue } from "firebase-admin/firestore";
 import { db } from "../../db/firestore";
 import { findAccountForOwner } from "../groups/groups.repository";
 import { setTransactionDoc, type NewTransactionInput } from "../transactions/transactions.repository";
@@ -98,7 +99,7 @@ export async function ensureCardModel(groupId: string): Promise<void> {
       const batch = db.batch();
       // A "Fatura X" antiga vira o pagamento: sai da conta, mas não é mais
       // gasto (as compras já contam). As divisões ficam como estavam.
-      batch.update(txRef, { transferKind: "card", linkKind: "card_payment", cardId: card.id, categoryId: null });
+      batch.update(txRef, { transferKind: "card", linkKind: "card_payment", cardId: card.id, categoryId: null, updatedAt: FieldValue.serverTimestamp() });
       batch.set(
         statementRef(card.id, month),
         {

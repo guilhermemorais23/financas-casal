@@ -176,7 +176,9 @@ async function setCategoryIn(docs: FirebaseFirestore.QueryDocumentSnapshot[], ca
   for (let start = 0; start < docs.length; start += 400) {
     const batch = db.batch();
     for (const doc of docs.slice(start, start + 400)) {
-      batch.update(doc.ref, { categoryId });
+      // updatedAt: os resumos guardados de meses passados (utils/pastSnapshot)
+      // percebem a troca por ele.
+      batch.update(doc.ref, { categoryId, updatedAt: FieldValue.serverTimestamp() });
     }
     await batch.commit();
   }

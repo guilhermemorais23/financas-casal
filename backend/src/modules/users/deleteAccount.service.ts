@@ -20,6 +20,8 @@ const GROUP_COLLECTIONS = [
   "shoppingItems",
   "invites",
   "categories",
+  // Resumos guardados de meses passados (utils/pastSnapshot).
+  "readSnapshots",
   "loans",
   "importRules",
 ] as const;
@@ -51,6 +53,8 @@ async function deletePersonalData(groupId: string, userId: string): Promise<void
     deleteDocs(db.collection("cards").where("groupId", "==", groupId).where("ownerUserId", "==", userId)),
     deleteDocs(db.collection("debts").where("groupId", "==", groupId).where("ownerUserId", "==", userId)),
     deleteDocs(db.collection("loans").where("groupId", "==", groupId).where("ownerUserId", "==", userId)),
+    // Os resumos guardados somam dados de quem saiu: recalculam sozinhos.
+    deleteDocs(db.collection("readSnapshots").where("groupId", "==", groupId)),
   ]);
 }
 

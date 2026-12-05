@@ -8,6 +8,7 @@ import { firebaseAuth } from "../firebase";
 import { compressToSquareDataUrl } from "../utils/imageCompression";
 import { useToast } from "./ToastProvider";
 import { Sheet } from "./Sheet";
+import { PasswordInput } from "./PasswordInput";
 
 const AVATAR_SIZE = 160;
 
@@ -162,9 +163,8 @@ export function ProfileSettingsModal({ onClose }: { onClose: () => void }) {
         {needsCurrentPassword && (
           <div className="field">
             <label htmlFor="profile-current-password">Senha atual</label>
-            <input
+            <PasswordInput
               id="profile-current-password"
-              type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required

@@ -5,12 +5,14 @@ import { findMembersByGroupId, findUsableAccount, type MemberRow } from "../grou
 import { isShoppingTransaction } from "../shopping/shopping.repository";
 import { requireGroupId } from "../groups/groups.service";
 import { ensureCardModel } from "../cards/cardMirror";
+import { pastSnapshot } from "../../utils/pastSnapshot";
 import { addDays, addMonths, addMonthsToDate, parseMonthRange, todayInBrazil } from "../../utils/month";
 import { fromCents, splitEvenly, toCents } from "../../utils/money";
 import { PartnerPersonalEntryError } from "../../utils/errors";
 import {
   deleteTransaction,
   deleteTransactionsBatch,
+  currentMonthStart,
   findOwnDocsForRange,
   findRecurringSeries,
   findTransactionById,
@@ -266,6 +268,11 @@ export interface MonthlyTrendPoint {
   // Mesma ideia pros Empréstimos: quanto saiu emprestado no mês (emprestado
   // menos recebido de volta).
   lentOut: number;
+  // Compras no crédito do mês: contam no "Saiu no mês" (é gasto), mas o
+  // dinheiro só sai da conta quando a fatura é paga -- o saldo do mês soma
+  // de volta o onCard e desconta o cardPaid (o que foi pago de fatura).
+  onCard: number;
+  cardPaid: number;
   net: number;
 }
 
@@ -288,16 +295,63 @@ export async function getMonthlyTrendForUser(
   const rangeStart = `${startMonth}-01`;
   const rangeEnd = `${addMonths(endMonth, 1)}-01`;
 
-  const rows = await findOwnDocsForRange(groupId, userId, rangeStart, rangeEnd);
-
-  const byMonth = new Map<string, { incomeCents: number; expenseCents: number; savedCents: number; lentCents: number }>();
+  type MonthCents = { incomeCents: number; expenseCents: number; savedCents: number; lentCents: number; onCardCents: number; cardPaidCents: number };
+  const byMonth = new Map<string, MonthCents>();
   for (let i = 0; i < monthsBack; i++) {
-    byMonth.set(addMonths(startMonth, i), { incomeCents: 0, expenseCents: 0, savedCents: 0, lentCents: 0 });
+    byMonth.set(addMonths(startMonth, i), { incomeCents: 0, expenseCents: 0, savedCents: 0, lentCents: 0, onCardCents: 0, cardPaidCents: 0 });
   }
+
+  // Meses que já acabaram: o total guardado (utils/pastSnapshot), só
+  // conferido. O mês de agora é lido na hora (e é a mesma leitura do gráfico
+  // do Painel, então sai do cache da requisição).
+  const pastEnd = rangeEnd < currentMonthStart() ? rangeEnd : currentMonthStart();
+  if (rangeStart < pastEnd) {
+    const past = await pastSnapshot(groupId, `trend:${userId}:${rangeStart}`, { from: rangeStart, to: pastEnd }, async () => {
+      const totals: Record<string, MonthCents> = {};
+      for (const [month, entry] of tallyMonths(await findOwnDocsForRange(groupId, userId, rangeStart, pastEnd))) totals[month] = entry;
+      return totals;
+    });
+    for (const [month, entry] of Object.entries(past)) if (byMonth.has(month)) byMonth.set(month, entry);
+  }
+  if (pastEnd < rangeEnd) {
+    for (const [month, entry] of tallyMonths(await findOwnDocsForRange(groupId, userId, pastEnd > rangeStart ? pastEnd : rangeStart, rangeEnd))) {
+      if (byMonth.has(month)) byMonth.set(month, entry);
+    }
+  }
+
+  return Array.from(byMonth.entries()).map(([month, { incomeCents, expenseCents, savedCents, lentCents, onCardCents, cardPaidCents }]) => ({
+    month,
+    income: Number(fromCents(incomeCents)),
+    expense: Number(fromCents(expenseCents)),
+    savedInCards: Number(fromCents(savedCents)),
+    lentOut: Number(fromCents(lentCents)),
+    onCard: Number(fromCents(onCardCents)),
+    cardPaid: Number(fromCents(cardPaidCents)),
+    net: Number(fromCents(incomeCents - expenseCents + onCardCents - cardPaidCents - savedCents - lentCents)),
+  }));
+}
+
+// Soma os lançamentos próprios por mês, do jeito que o número principal do
+// Painel conta (ver MonthlyTrendPoint).
+function tallyMonths(rows: Awaited<ReturnType<typeof findOwnDocsForRange>>) {
+  const byMonth = new Map<
+    string,
+    { incomeCents: number; expenseCents: number; savedCents: number; lentCents: number; onCardCents: number; cardPaidCents: number }
+  >();
   for (const row of rows) {
-    const entry = byMonth.get(row.month);
-    if (!entry) continue; // fora da janela pedida -- não acontece com a faixa da própria consulta, fica por segurança
-    if (row.isAccountsTransfer || row.isCardPayment) {
+    let entry = byMonth.get(row.month);
+    if (!entry) {
+      entry = { incomeCents: 0, expenseCents: 0, savedCents: 0, lentCents: 0, onCardCents: 0, cardPaidCents: 0 };
+      byMonth.set(row.month, entry);
+    }
+    if (row.isCardPayment) {
+      entry.cardPaidCents += row.transactionType === "income" ? -row.amountCents : row.amountCents;
+      continue;
+    }
+    if (row.isCardPurchase) {
+      entry.onCardCents += row.transactionType === "income" ? -row.amountCents : row.amountCents;
+    }
+    if (row.isAccountsTransfer) {
       continue;
     } else if (row.isSecuredCardTransfer || row.isGoalTransfer) {
       entry.savedCents += row.transactionType === "income" ? -row.amountCents : row.amountCents;
@@ -309,15 +363,7 @@ export async function getMonthlyTrendForUser(
       entry.expenseCents += row.amountCents;
     }
   }
-
-  return Array.from(byMonth.entries()).map(([month, { incomeCents, expenseCents, savedCents, lentCents }]) => ({
-    month,
-    income: Number(fromCents(incomeCents)),
-    expense: Number(fromCents(expenseCents)),
-    savedInCards: Number(fromCents(savedCents)),
-    lentOut: Number(fromCents(lentCents)),
-    net: Number(fromCents(incomeCents - expenseCents - savedCents - lentCents)),
-  }));
+  return byMonth;
 }
 
 // Lançamentos da conta conjunta podem ser mexidos por qualquer membro do
