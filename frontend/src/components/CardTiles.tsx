@@ -1,14 +1,14 @@
 // "Meus cartões": cada cartão como um cartãozinho de verdade, com a fatura do
 // mês, o limite usado em barra e a cor que a pessoa escolher (prata, rosa,
-// azul, preto ou platinado -- as bolinhas embaixo trocam na hora). Sem cor
-// escolhida, o app chuta pela marca do banco. Aparece no Painel e em Contas.
+// azul, preto ou platinado -- troca em Cartões > Editar cartão, pra não
+// encher o Painel de bolinhas). Sem cor escolhida, o app chuta pela marca do
+// banco. Aparece no Painel e em Contas.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { formatCurrency } from "../utils/format";
 import { Icon } from "./Icon";
-import { useToast } from "./ToastProvider";
 
 export type CardColor = "prata" | "rosa" | "azul" | "preto" | "platinado";
 
@@ -60,7 +60,7 @@ export const CARD_COLOR_STYLES: Record<CardColor, { label: string; background: s
 export const CARD_COLOR_KEYS = Object.keys(CARD_COLOR_STYLES) as CardColor[];
 
 // Sem cor escolhida: pela marca do banco (senão, azul).
-function guessColor(name: string): CardColor {
+export function guessColor(name: string): CardColor {
   if (/nu ?bank|\bnu\b|roxinho|rosa|pink/i.test(name)) return "rosa";
   if (/black|infinite|preto|c6/i.test(name)) return "preto";
   if (/platin/i.test(name)) return "platinado";
@@ -68,9 +68,29 @@ function guessColor(name: string): CardColor {
   return "azul";
 }
 
+// As bolinhas de cor (usadas em Cartões > Editar cartão).
+export function CardColorPicker({ name, value, onChange }: { name: string; value: CardColor; onChange: (color: CardColor) => void }) {
+  return (
+    <div className="ui-card-colors" role="radiogroup" aria-label={`Cor do cartão ${name}`}>
+      {CARD_COLOR_KEYS.map((key) => (
+        <button
+          key={key}
+          type="button"
+          role="radio"
+          aria-checked={value === key}
+          aria-label={CARD_COLOR_STYLES[key].label}
+          title={CARD_COLOR_STYLES[key].label}
+          className={value === key ? "active" : undefined}
+          style={{ background: CARD_COLOR_STYLES[key].background }}
+          onClick={() => onChange(key)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function CardTiles({ title = "Meus cartões" }: { title?: string }) {
   const { token } = useAuth();
-  const { showToast } = useToast();
   const [cards, setCards] = useState<CardRow[] | null>(null);
 
   useEffect(() => {
@@ -78,17 +98,6 @@ export function CardTiles({ title = "Meus cartões" }: { title?: string }) {
       .then(setCards)
       .catch(() => setCards([]));
   }, [token]);
-
-  async function chooseColor(card: CardRow, color: CardColor) {
-    const previous = card.color ?? null;
-    setCards((current) => current?.map((c) => (c.id === card.id ? { ...c, color } : c)) ?? current);
-    try {
-      await apiRequest(`/cards/${card.id}/color`, { method: "PATCH", token, body: { color } });
-    } catch {
-      setCards((current) => current?.map((c) => (c.id === card.id ? { ...c, color: previous } : c)) ?? current);
-      showToast("Não deu pra trocar a cor", { variant: "error" });
-    }
-  }
 
   if (!cards || cards.length === 0) return null;
   return (
@@ -138,21 +147,6 @@ export function CardTiles({ title = "Meus cartões" }: { title?: string }) {
                   <span className="ui-card-tile-line">Sem limite cadastrado</span>
                 )}
               </Link>
-              <div className="ui-card-colors" role="radiogroup" aria-label={`Cor do cartão ${card.name}`}>
-                {CARD_COLOR_KEYS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="radio"
-                    aria-checked={color === key}
-                    aria-label={CARD_COLOR_STYLES[key].label}
-                    title={CARD_COLOR_STYLES[key].label}
-                    className={color === key ? "active" : undefined}
-                    style={{ background: CARD_COLOR_STYLES[key].background }}
-                    onClick={() => void chooseColor(card, key)}
-                  />
-                ))}
-              </div>
             </div>
           );
         })}

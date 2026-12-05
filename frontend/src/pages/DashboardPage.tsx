@@ -192,6 +192,10 @@ interface MonthTotals {
   savedInCards?: number;
   // Quanto saiu emprestado pelos Empréstimos no mês -- mesmo tratamento.
   lentOut?: number;
+  // Compras no crédito do mês (só saem do saldo quando a fatura é paga) e
+  // o que foi pago de fatura no mês.
+  onCard?: number;
+  cardPaid?: number;
 }
 
 interface DashboardResponse {
@@ -763,6 +767,8 @@ export function DashboardPage() {
   const expense = personalMonthTotals.expense;
   const savedInCards = personalMonthTotals.savedInCards ?? 0;
   const lentOut = personalMonthTotals.lentOut ?? 0;
+  const onCard = personalMonthTotals.onCard ?? 0;
+  const cardPaid = personalMonthTotals.cardPaid ?? 0;
   const prevIncome = personalPrevMonthTotals.income;
   const prevExpense = personalPrevMonthTotals.expense;
   const incomeDelta = percentChange(income, prevIncome);
@@ -811,7 +817,9 @@ export function DashboardPage() {
 
   // "Dá pra gastar por dia": só pro mês que está sendo vivido -- olhando um mês
   // passado, "até o fim do mês" não quer dizer nada.
-  const monthLeft = income - expense - savedInCards - lentOut;
+  // Compra no crédito vai pra fatura: não tira do saldo agora. Pagar a
+  // fatura é que tira.
+  const monthLeft = income - expense + onCard - cardPaid - savedInCards - lentOut;
   const dailyAllowance = useMemo(() => {
     if (month !== currentMonthParam()) return null;
     const today = new Date();
@@ -931,6 +939,11 @@ export function DashboardPage() {
                     </strong>
                     {dailyAllowance > 0 && <small>por dia, até o dia {lastDayOfMonth}</small>}
                   </span>
+                )}
+                {onCard > 0 && (
+                  <small className="ui-hero-note">
+                    <strong>{formatCurrency(onCard)}</strong> no cartão este mês. Sai do saldo quando você pagar a fatura.
+                  </small>
                 )}
                 {dailyAllowance !== null && dailyAllowance <= 0 && income > 0 && (
                   <small className="ui-hero-note">Você já gastou mais do que entrou este mês.</small>

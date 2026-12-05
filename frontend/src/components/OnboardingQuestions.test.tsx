@@ -18,7 +18,7 @@ describe("pergunta inicial", () => {
   it("aparece pra quem nunca respondeu, e Pular salva tudo em branco", async () => {
     onApi("PUT", "/me/preferences", (call) => answer(call.body));
     const screen = await renderPage(<OnboardingQuestions />, { route: "/dashboard" });
-    await expect.element(screen.getByRole("heading", { name: "Você vai usar com quem?" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Bem-vindo ao Par!" })).toBeVisible();
 
     await screen.getByRole("button", { name: "Pular" }).click();
     await expect.poll(() => callsTo("PUT", "/me/preferences").map((c) => c.body)).toEqual([{ usage: null, goals: [] }]);
@@ -26,9 +26,26 @@ describe("pergunta inicial", () => {
     expect(fakeAuth.user.preferences?.usage).toBeNull();
   });
 
+  it("primeiro acesso: pergunta como quer ser chamado e salva o nome", async () => {
+    onApi("PATCH", "/me", () => ({}));
+    const screen = await renderPage(<OnboardingQuestions />, { route: "/dashboard" });
+    await expect.element(screen.getByText("1 de 3")).toBeVisible();
+    const nome = screen.getByLabelText("Seu nome");
+    await expect.element(nome).toHaveValue("Eu");
+    await nome.fill("Gui");
+    await screen.getByRole("button", { name: "Continuar" }).click();
+    await expect.poll(() => callsTo("PATCH", "/me").map((c) => c.body)).toEqual([{ displayName: "Gui" }]);
+    await expect.element(screen.getByRole("heading", { name: "Você vai usar com quem?" })).toBeVisible();
+    await expect.element(screen.getByText("2 de 3")).toBeVisible();
+  });
+
   it("com meu par + juntar dinheiro: manda as duas respostas", async () => {
     onApi("PUT", "/me/preferences", (call) => answer(call.body));
     const screen = await renderPage(<OnboardingQuestions />, { route: "/dashboard" });
+    // Nome sem mudar: segue sem salvar nada.
+    await screen.getByRole("button", { name: "Continuar" }).click();
+    await expect.element(screen.getByRole("heading", { name: "Você vai usar com quem?" })).toBeVisible();
+    expect(callsTo("PATCH", "/me")).toEqual([]);
 
     const continuar = screen.getByRole("button", { name: "Continuar" });
     await expect.element(continuar).toBeDisabled();

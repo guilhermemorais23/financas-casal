@@ -105,7 +105,8 @@ async function personalDailyBalance(userId: string, month: string): Promise<{ da
   const rows = await findOwnDocsForRange(groupId, userId, `${month}-01`, `${addMonths(month, 1)}-01`);
   const byDay = new Map<string, number>();
   for (const row of rows) {
-    if (row.isAccountsTransfer || row.isCardPayment) continue;
+    // Compra no crédito não tira do saldo; pagar a fatura tira.
+    if (row.isAccountsTransfer || row.isCardPurchase) continue;
     const delta = row.transactionType === "income" ? row.amountCents : -row.amountCents;
     byDay.set(row.date, (byDay.get(row.date) ?? 0) + delta);
   }

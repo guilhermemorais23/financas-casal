@@ -13,6 +13,7 @@ import { SplitSummary } from "../components/SplitSummary";
 import { personColor } from "../utils/categoryColor";
 import { readCreditCardPreference, saveCreditCardPreference } from "../utils/creditCardPreference";
 import { parseMoney } from "../utils/money";
+import { CardColorPicker, guessColor, type CardColor } from "../components/CardTiles";
 
 interface MemberRow {
   id: string;
@@ -44,6 +45,7 @@ interface CardRow {
   limitType: "normal" | "secured";
   securedFromAccount: boolean;
   limitReleases: LimitRelease[];
+  color?: CardColor | null;
 }
 
 interface LimitRelease {
@@ -347,6 +349,18 @@ export function CardsPage() {
     }
   }
 
+  // Cor do cartãozinho do Painel: salva na hora, sem precisar do "Salvar".
+  async function chooseColor(card: CardRow, color: CardColor) {
+    const previous = card.color ?? null;
+    setCards((current) => current?.map((c) => (c.id === card.id ? { ...c, color } : c)) ?? current);
+    try {
+      await apiRequest(`/cards/${card.id}/color`, { method: "PATCH", token, body: { color } });
+    } catch {
+      setCards((current) => current?.map((c) => (c.id === card.id ? { ...c, color: previous } : c)) ?? current);
+      showToast("Não deu pra trocar a cor", { variant: "error" });
+    }
+  }
+
   function renderDetailsForm(card: CardRow) {
     if (!detailsEdit) return null;
     return (
@@ -359,6 +373,10 @@ export function CardsPage() {
             onChange={(e) => setDetailsEdit({ ...detailsEdit, name: e.target.value })}
             required
           />
+        </div>
+        <div className="field">
+          <span className="field-label">Cor do cartão</span>
+          <CardColorPicker name={card.name} value={card.color ?? guessColor(card.name)} onChange={(color) => void chooseColor(card, color)} />
         </div>
         <div className="field-row">
           <div className="field">

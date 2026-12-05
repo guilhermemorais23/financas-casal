@@ -30,13 +30,17 @@ const GOALS: { value: Goal; label: string; icon: IconName }[] = [
 // Mesmas rotas em que a apresentação não aparece, mais a de criar grupo.
 const HIDDEN_ON = ["/login", "/register", "/privacidade", "/termos", "/r/", "/invite/", "/group-setup"];
 
-// Pergunta inicial, em 2 passos curtos, que monta o app do jeito da pessoa:
+// Conta de demonstração (seed local): não pergunta o nome.
+const isDemoEmail = (email: string | undefined) => !!email && /@par\.local$/i.test(email);
+
+// Pergunta inicial, em passos curtos (no primeiro acesso começa por "como
+// gostaria de ser chamado?"), que monta o app do jeito da pessoa:
 // com quem ela usa e o que quer resolver. O servidor transforma a resposta
 // nas funções ligadas (Preferences.modules). Aparece pra quem nunca
 // respondeu, só depois da apresentação de boas-vindas (nunca as duas
 // juntas), e de novo pelo "Refazer as perguntas" da tela Conta e grupo.
 export function OnboardingQuestions() {
-  const { user, token, setPreferences } = useAuth();
+  const { user, token, setPreferences, refreshUser } = useAuth();
   const { showToast } = useToast();
   const location = useLocation();
   const tourOpen = useSyncExternalStore(subscribeWelcomeTour, () => !!user && isWelcomeTourOpen(user.id));
@@ -45,7 +49,12 @@ export function OnboardingQuestions() {
   // não chega com a resposta. Guarda o "Refazer" que fechou, pra abrir de
   // novo no próximo.
   const [closedAt, setClosedAt] = useState<number | null>(null);
-  const [step, setStep] = useState<1 | 2>(1);
+  // Passo 0 = o nome. Só no primeiro acesso (não no "Refazer") e fora da
+  // conta de demonstração.
+  const askName = reopened === 0 && !isDemoEmail(user?.email);
+  const [step, setStep] = useState<0 | 1 | 2>(askName ? 0 : 1);
+  const [name, setName] = useState(user?.displayName ?? "");
+  const nameRef = useRef<HTMLInputElement>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -67,7 +76,9 @@ export function OnboardingQuestions() {
   }, [reopened]);
 
   useEffect(() => {
-    if (open) firstChoiceRef.current?.focus();
+    if (!open) return;
+    if (step === 0) nameRef.current?.focus();
+    else firstChoiceRef.current?.focus();
   }, [open, step]);
 
   useEffect(() => {
@@ -96,14 +107,65 @@ export function OnboardingQuestions() {
 
   const skip = () => void save({ usage: null, goals: [] });
 
+  async function saveName() {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (trimmed === user?.displayName) {
+      setStep(1);
+      return;
+    }
+    setIsSaving(true);
+    try {
+      await apiRequest("/me", { method: "PATCH", token, body: { displayName: trimmed } });
+      await refreshUser();
+      setStep(1);
+    } catch {
+      showToast("Não deu pra salvar o nome. Tente de novo.", { variant: "error" });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const totalSteps = askName ? 3 : 2;
+  const stepNumber = askName ? step + 1 : step;
+
   return (
     <div className="modal-backdrop welcome-tour-backdrop">
       <div className="modal-panel welcome-tour onboarding" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
         <button type="button" className="welcome-tour-skip link-button" onClick={skip} disabled={isSaving}>
           Pular
         </button>
-        <p className="welcome-tour-step">{step} de 2</p>
-        {step === 1 ? (
+        <p className="welcome-tour-step">
+          {stepNumber} de {totalSteps}
+        </p>
+        {step === 0 ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void saveName();
+            }}
+          >
+            <h2 id="onboarding-title">Bem-vindo ao Par!</h2>
+            <p className="welcome-tour-text">Como você gostaria de ser chamado?</p>
+            <div className="field">
+              <label htmlFor="onboarding-name">Seu nome</label>
+              <input
+                id="onboarding-name"
+                ref={nameRef}
+                value={name}
+                maxLength={60}
+                autoComplete="given-name"
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Ex.: Gui"
+              />
+            </div>
+            <div className="modal-actions">
+              <button type="submit" className="btn btn-primary" disabled={isSaving || !name.trim()}>
+                {isSaving ? "Salvando..." : "Continuar"}
+              </button>
+            </div>
+          </form>
+        ) : step === 1 ? (
           <>
             <h2 id="onboarding-title">Você vai usar com quem?</h2>
             <div className="onboarding-choices" role="group" aria-labelledby="onboarding-title">
