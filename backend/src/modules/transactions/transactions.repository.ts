@@ -1,8 +1,10 @@
-import { FieldValue } from "firebase-admin/firestore";
+import { AggregateField, FieldValue } from "firebase-admin/firestore";
 import { db } from "../../db/firestore";
 import { findVisibleCategories, replacementCategoryId } from "../categories/categories.repository";
 import { fromCents, toCents } from "../../utils/money";
 import { invalidateTransactionReads, memoizeReads } from "../../utils/readCache";
+import { pastSnapshot } from "../../utils/pastSnapshot";
+import { todayInBrazil } from "../../utils/month";
 
 export type SplitType = "none" | "equal" | "proportional" | "by_category" | "custom";
 export type TransactionType = "expense" | "income";
@@ -146,6 +148,90 @@ async function loadCategoriesMap(
 ): Promise<Map<string, { name: string; emoji: string | null; parentId: string | null }>> {
   const categories = await findVisibleCategories(groupId);
   return new Map(categories.map((c) => [c.id, { name: c.name, emoji: c.emoji, parentId: c.parentId }]));
+}
+
+// Impressão digital das categorias (nome, emoji, categoria de cima): entra
+// na conferência dos resumos guardados de meses passados -- renomear ou mudar
+// de grupo uma categoria faz o resumo ser recalculado.
+export async function categoriesFingerprint(groupId: string): Promise<string> {
+  const map = await loadCategoriesMap(groupId);
+  let hash = 0;
+  const text = [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, c]) => `${id}|${c.name}|${c.emoji ?? ""}|${c.parentId ?? ""}`)
+    .join(";");
+  for (let i = 0; i < text.length; i++) hash = (Math.imul(hash, 31) + text.charCodeAt(i)) | 0;
+  return `${map.size}.${(hash >>> 0).toString(36)}`;
+}
+
+// Primeiro dia do mês de hoje ("YYYY-MM-01"): tudo antes disso é "passado"
+// e pode ser guardado pronto (utils/pastSnapshot).
+export function currentMonthStart(): string {
+  return `${todayInBrazil().slice(0, 7)}-01`;
+}
+
+// O MÊS DE AGORA do grupo inteiro, lido uma vez só e repartido em memória.
+// O Painel pedia o mesmo mês 5 vezes, cada uma com um recorte (só gastos, só
+// conta conjunta, só a pessoal...), e cada recorte era uma leitura nova dos
+// mesmos documentos. Só pro mês atual (é ele que o Painel mostra e que muda
+// toda hora); pra outras faixas, as consultas de sempre. null = use a
+// consulta de sempre (faixa diferente ou índice groupId + occurredAt ainda não
+// publicado).
+function sharedMonthDocs(
+  groupId: string,
+  from: string,
+  to: string
+): Promise<FirebaseFirestore.QueryDocumentSnapshot[] | null> | null {
+  const monthStart = currentMonthStart();
+  const next = nextMonthStart(monthStart);
+  // Qualquer pedaço de dentro do mês de agora (o mês inteiro, os "últimos 7
+  // dias" deste mês...) sai da mesma leitura.
+  if (from < monthStart || to > next || from >= to) return null;
+  const whole = memoizeReads(
+    `groupMonth:${groupId}:${monthStart}`,
+    async () => {
+      try {
+        const snap = await transactionsCol
+          .where("groupId", "==", groupId)
+          .where("occurredAt", ">=", monthStart)
+          .where("occurredAt", "<", next)
+          .get();
+        return snap.docs;
+      } catch (err) {
+        console.warn("[mês do grupo] consulta falhou, usando as de sempre:", (err as Error).message);
+        return null;
+      }
+    },
+    groupId
+  );
+  if (from === monthStart && to === next) return whole;
+  return whole.then((docs) => docs?.filter((doc) => {
+    const date = doc.get("occurredAt") as string;
+    return date >= from && date < to;
+  }) ?? null);
+}
+
+function nextMonthStart(monthStart: string): string {
+  const [year, month] = monthStart.split("-").map(Number);
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+}
+
+// Faixa que começa antes do mês de agora e termina dentro dele (os "últimos
+// 7 dias" no começo do mês): divide em [antes, mês) e [mês, fim), pra a parte
+// deste mês sair da leitura compartilhada. null = não precisa dividir.
+function splitAtCurrentMonth(from: string, to: string): [string, string, string] | null {
+  const monthStart = currentMonthStart();
+  return from < monthStart && to > monthStart && to <= nextMonthStart(monthStart) ? [from, monthStart, to] : null;
+}
+
+const isJointDoc = (doc: FirebaseFirestore.QueryDocumentSnapshot) => doc.get("accountType") === "joint";
+const isOwnDoc = (userId: string) => (doc: FirebaseFirestore.QueryDocumentSnapshot) => doc.get("accountOwnerId") === userId;
+// Mesmo recorte das consultas "conjunta" / "própria" / as duas.
+function inScope(docs: FirebaseFirestore.QueryDocumentSnapshot[], userId: string, scope: SummaryScope) {
+  const own = isOwnDoc(userId);
+  if (scope === "joint") return docs.filter(isJointDoc);
+  if (scope === "own") return docs.filter(own);
+  return docs.filter((doc) => isJointDoc(doc) || own(doc));
 }
 
 // Lançamento que aponta pra uma categoria que o grupo não tem mais (apagada
@@ -448,13 +534,19 @@ export async function findTransactionsVisibleTo(
     ownQuery = ownQuery.where("occurredAt", ">=", range.monthStart).where("occurredAt", "<", range.monthEnd);
   }
 
-  const [jointSnap, ownSnap] = await Promise.all([jointQuery.get(), ownQuery.get()]);
-  const seen = new Set<string>();
-  const merged = [...jointSnap.docs, ...ownSnap.docs].filter((doc) => {
-    if (seen.has(doc.id)) return false;
-    seen.add(doc.id);
-    return true;
-  });
+  const shared = range && !accountId ? await sharedMonthDocs(groupId, range.monthStart, range.monthEnd) : null;
+  let merged: FirebaseFirestore.QueryDocumentSnapshot[];
+  if (shared) {
+    merged = inScope(shared, requestingUserId, "visible");
+  } else {
+    const [jointSnap, ownSnap] = await Promise.all([jointQuery.get(), ownQuery.get()]);
+    const seen = new Set<string>();
+    merged = [...jointSnap.docs, ...ownSnap.docs].filter((doc) => {
+      if (seen.has(doc.id)) return false;
+      seen.add(doc.id);
+      return true;
+    });
+  }
 
   const categoriesById = await loadCategoriesMap(groupId);
 
@@ -548,13 +640,45 @@ export interface AccountBalanceRow {
   balanceCents: number;
 }
 
-// Entrada menos saída por conta, calculado do zero a partir dos lançamentos
-// toda vez (não existe saldo guardado -- ver as notas do esquema).
+// Entrada menos saída por conta (não existe saldo guardado -- ver as notas
+// do esquema). Somado pelo próprio Firestore (sum): ~3 leituras por conta,
+// em vez de uma por lançamento desde sempre -- isso era o que mais pesava na
+// cota, e crescia todo mês. Sem o índice (firestore.indexes.json não
+// publicado ainda), volta pro jeito antigo em vez de quebrar.
 export function getAccountBalances(groupId: string): Promise<AccountBalanceRow[]> {
-  return memoizeReads(`balances:${groupId}`, () => loadAccountBalances(groupId), groupId);
+  return memoizeReads(
+    `balances:${groupId}`,
+    () =>
+      sumAccountBalances(groupId).catch((err) => {
+        console.warn("[saldos] soma no Firestore falhou, lendo tudo:", (err as Error).message);
+        return loadAccountBalances(groupId);
+      }),
+    groupId
+  );
 }
 
-async function loadAccountBalances(groupId: string): Promise<AccountBalanceRow[]> {
+async function sumAccountBalances(groupId: string): Promise<AccountBalanceRow[]> {
+  const accounts = await db.collection("accounts").where("groupId", "==", groupId).select().get();
+  const sumOf = async (query: FirebaseFirestore.Query) =>
+    Number((await query.aggregate({ cents: AggregateField.sum("amountCents") }).get()).data().cents ?? 0);
+  return Promise.all(
+    accounts.docs.map(async (account) => {
+      const base = transactionsCol.where("groupId", "==", groupId).where("accountId", "==", account.id);
+      const [income, expense, onCard] = await Promise.all([
+        sumOf(base.where("transactionType", "==", "income")),
+        sumOf(base.where("transactionType", "==", "expense")),
+        // Compra no crédito é gasto, mas o dinheiro só sai da conta quando a
+        // fatura é paga (card_payment) -- o espelho é sempre "expense".
+        sumOf(base.where("linkKind", "==", "card_purchase")),
+      ]);
+      return { accountId: account.id, balanceCents: income - expense + onCard };
+    })
+  );
+}
+
+// O jeito antigo (lê todo lançamento do grupo). Fica como reserva e como
+// conferência nos testes.
+export async function loadAccountBalances(groupId: string): Promise<AccountBalanceRow[]> {
   const snapshot = await transactionsCol.where("groupId", "==", groupId).select("accountId", "amountCents", "transactionType", "linkKind").get();
   const balances = new Map<string, number>();
   for (const doc of snapshot.docs) {
@@ -610,6 +734,17 @@ async function loadExpenseDocsForSummary(
   monthEnd: string,
   scope: SummaryScope
 ): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+  const split = splitAtCurrentMonth(monthStart, monthEnd);
+  if (split) {
+    const [before, now] = await Promise.all([
+      loadExpenseDocsForSummary(groupId, requestingUserId, split[0], split[1], scope),
+      loadExpenseDocsForSummary(groupId, requestingUserId, split[1], split[2], scope),
+    ]);
+    return [...before, ...now];
+  }
+  const shared = await sharedMonthDocs(groupId, monthStart, monthEnd);
+  if (shared) return inScope(shared, requestingUserId, scope).filter((doc) => doc.get("transactionType") === "expense");
+
   let jointQuery: FirebaseFirestore.Query = transactionsCol
     .where("groupId", "==", groupId)
     .where("accountType", "==", "joint")
@@ -641,13 +776,36 @@ async function loadExpenseDocsForSummary(
   });
 }
 
+type MonthlySummary = { byCategory: CategorySummaryRow[]; byPayer: PayerSummaryRow[]; total: string };
+
+// Mês que já acabou: resultado guardado e só conferido (utils/pastSnapshot).
+// O mês de agora é sempre calculado na hora.
 export async function getMonthlySummary(
   groupId: string,
   requestingUserId: string,
   monthStart: string,
   monthEnd: string,
   scope: SummaryScope = "joint"
-): Promise<{ byCategory: CategorySummaryRow[]; byPayer: PayerSummaryRow[]; total: string }> {
+): Promise<MonthlySummary> {
+  if (monthEnd > currentMonthStart()) {
+    return computeMonthlySummary(groupId, requestingUserId, monthStart, monthEnd, scope);
+  }
+  return pastSnapshot(
+    groupId,
+    `summary:${requestingUserId}:${scope}:${monthStart}`,
+    { from: monthStart, to: monthEnd },
+    () => computeMonthlySummary(groupId, requestingUserId, monthStart, monthEnd, scope),
+    await categoriesFingerprint(groupId)
+  );
+}
+
+async function computeMonthlySummary(
+  groupId: string,
+  requestingUserId: string,
+  monthStart: string,
+  monthEnd: string,
+  scope: SummaryScope
+): Promise<MonthlySummary> {
   const docs = await fetchExpenseDocsForSummary(groupId, requestingUserId, monthStart, monthEnd, scope);
 
   const categoriesById = await loadCategoriesMap(groupId);
@@ -731,6 +889,9 @@ async function loadDocsForDateRange(
   monthEnd: string,
   scope: SummaryScope
 ): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+  const shared = await sharedMonthDocs(groupId, monthStart, monthEnd);
+  if (shared) return inScope(shared, requestingUserId, scope);
+
   let jointQuery: FirebaseFirestore.Query = transactionsCol
     .where("groupId", "==", groupId)
     .where("accountType", "==", "joint")
@@ -798,14 +959,19 @@ async function loadOwnDocsForRange(
   rangeStart: string,
   rangeEnd: string
 ): Promise<OwnRangeDoc[]> {
-  const snapshot = await transactionsCol
-    .where("groupId", "==", groupId)
-    .where("accountOwnerId", "==", userId)
-    .where("occurredAt", ">=", rangeStart)
-    .where("occurredAt", "<", rangeEnd)
-    .select("occurredAt", "amountCents", "transactionType", "securedCardId", "loanId", "transferKind", "linkKind")
-    .get();
-  return snapshot.docs.map((doc) => {
+  const shared = await sharedMonthDocs(groupId, rangeStart, rangeEnd);
+  const docs = shared
+    ? shared.filter(isOwnDoc(userId))
+    : (
+        await transactionsCol
+          .where("groupId", "==", groupId)
+          .where("accountOwnerId", "==", userId)
+          .where("occurredAt", ">=", rangeStart)
+          .where("occurredAt", "<", rangeEnd)
+          .select("occurredAt", "amountCents", "transactionType", "securedCardId", "loanId", "transferKind", "linkKind")
+          .get()
+      ).docs;
+  return docs.map((doc) => {
     const data = doc.data();
     return {
       month: (data.occurredAt as string).slice(0, 7),
@@ -951,29 +1117,88 @@ export interface BalanceRow {
 // limitado ao documento pai) -- N leituras em vez de 1, mas N aqui é "gastos
 // divididos ainda não acertados no grupo", longe de uma escala em que isso
 // importe pra um app de casal ou grupo pequeno.
+// "Quem deve quem" de todos os gastos divididos desde sempre. Antes deste
+// mês: o total guardado (utils/pastSnapshot), só conferido; este mês: lido na
+// hora. Antes lia todo gasto do grupo e as divisões de cada um, toda vez.
 export function getBalanceRows(groupId: string): Promise<BalanceRow[]> {
   return memoizeReads(`balanceRows:${groupId}`, () => loadBalanceRows(groupId), groupId);
 }
 
 async function loadBalanceRows(groupId: string): Promise<BalanceRow[]> {
-  const txSnapshot = await transactionsCol
-    .where("groupId", "==", groupId)
-    .where("transactionType", "==", "expense")
-    .select("payerId", "splitType", "isSettled")
-    .get();
+  // Três pedaços: antes deste mês e depois dele (recorrentes já lançados
+  // pros próximos meses) ficam guardados; este mês é lido na hora.
+  const monthStart = currentMonthStart();
+  const [year, month] = monthStart.split("-").map(Number);
+  const nextStart = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  const [past, current, future] = await Promise.all([
+    pastSnapshot(groupId, "balanceRows", { from: null, to: monthStart }, async () =>
+      Object.fromEntries(await pairTotalsFor(groupId, null, monthStart))
+    ),
+    pairTotalsFor(groupId, monthStart, nextStart),
+    pastSnapshot(groupId, "balanceRowsFuture", { from: nextStart, to: "9999-12-31" }, async () =>
+      Object.fromEntries(await pairTotalsFor(groupId, nextStart, null))
+    ),
+  ]);
+  const pairTotals = new Map<string, number>(Object.entries(past));
+  for (const [key, cents] of [...current, ...Object.entries(future)]) pairTotals.set(key, (pairTotals.get(key) ?? 0) + cents);
+
+  return Array.from(pairTotals.entries())
+    .map(([key, cents]) => {
+      const [paidBy, owedBy] = key.split("__");
+      return { paidBy, owedBy, totalOwed: fromCents(cents) };
+    });
+}
+
+// Gastos do grupo numa faixa de datas (from incluído, to excluído; null =
+// sem limite). Usa o índice groupId + occurredAt; se ele ainda não foi
+// publicado, cai na consulta antiga e filtra a data aqui.
+async function expenseDocsInRange(
+  groupId: string,
+  from: string | null,
+  to: string | null,
+  fields: string[]
+): Promise<FirebaseFirestore.QueryDocumentSnapshot[]> {
+  if (from !== null && to !== null) {
+    const shared = await sharedMonthDocs(groupId, from, to);
+    if (shared) return shared.filter((doc) => doc.get("transactionType") === "expense");
+  }
+  if (from === null && to === null) {
+    return (await transactionsCol.where("groupId", "==", groupId).where("transactionType", "==", "expense").select(...fields).get()).docs;
+  }
+  let query: FirebaseFirestore.Query = transactionsCol.where("groupId", "==", groupId);
+  if (from !== null) query = query.where("occurredAt", ">=", from);
+  if (to !== null) query = query.where("occurredAt", "<", to);
+  try {
+    const snap = await query.select("transactionType", ...fields).get();
+    return snap.docs.filter((doc) => doc.get("transactionType") === "expense");
+  } catch (err) {
+    console.warn("[quem deve quem] consulta por data falhou, lendo tudo:", (err as Error).message);
+    const all = await transactionsCol
+      .where("groupId", "==", groupId)
+      .where("transactionType", "==", "expense")
+      .select("occurredAt", ...fields)
+      .get();
+    return all.docs.filter((doc) => {
+      const date = doc.get("occurredAt") as string;
+      return (from === null || date >= from) && (to === null || date < to);
+    });
+  }
+}
+
+async function pairTotalsFor(groupId: string, from: string | null, to: string | null): Promise<Map<string, number>> {
+  const docs = await expenseDocsInRange(groupId, from, to, ["payerId", "splitType", "isSettled"]);
 
   // Um lançamento que alguém já marcou como "pago" (acertado fora do app -- um
   // Pix, dinheiro...), ou que nunca foi dividido, não tem mais nada a somar
   // aqui.
-  const relevantDocs = txSnapshot.docs.filter((doc) => {
+  const relevantDocs = docs.filter((doc) => {
     const data = doc.data();
     return data.splitType && data.splitType !== "none" && !data.isSettled;
   });
-  if (relevantDocs.length === 0) return [];
+  const pairTotals = new Map<string, number>();
+  if (relevantDocs.length === 0) return pairTotals;
 
   const splitsSnapshots = await Promise.all(relevantDocs.map((doc) => doc.ref.collection("splits").get()));
-
-  const pairTotals = new Map<string, number>();
   relevantDocs.forEach((doc, index) => {
     const paidBy = doc.data().payerId as string;
     for (const splitDoc of splitsSnapshots[index].docs) {
@@ -983,11 +1208,7 @@ async function loadBalanceRows(groupId: string): Promise<BalanceRow[]> {
       pairTotals.set(key, (pairTotals.get(key) ?? 0) + data.shareAmountCents);
     }
   });
-
-  return Array.from(pairTotals.entries()).map(([key, cents]) => {
-    const [paidBy, owedBy] = key.split("__");
-    return { paidBy, owedBy, totalOwed: fromCents(cents) };
-  });
+  return pairTotals;
 }
 
 // ---- Planilha do ano (função Planilha) ------------------------------------
