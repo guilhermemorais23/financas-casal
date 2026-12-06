@@ -1,7 +1,7 @@
 // Moldura do app: a versão no ar aparece ao lado da logo, no celular e no
 // PC, sem empurrar nem cobrir o resto do topo.
-import { describe, expect, it, vi } from "vitest";
-import { onApi } from "../test/fakeApi";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { callsTo, onApi } from "../test/fakeApi";
 import { members } from "../test/fakeAuth";
 import { overlaps, renderPage } from "../test/render";
 
@@ -11,11 +11,14 @@ vi.unmock("../layouts/AppLayout");
 vi.mock("../firebase", () => ({ firebaseAuth: {} }));
 
 const { AppLayout } = await import("./AppLayout");
+const { resetNotificationBell } = await import("../components/NotificationBell");
+beforeEach(() => resetNotificationBell());
 
 function prepare() {
   onApi("GET", "/groups/me", { members, accounts: [] });
   onApi("GET", "/groups", { groups: [{ id: "group-1", name: "Nós", memberCount: 2 }] });
   onApi("GET", "/feedback/unread", { unread: 0 });
+  onApi("GET", "/notifications", { unread: 0, items: [] });
   onApi("GET", "/feedback", { messages: [] });
   onApi("GET", "/assistant/greeting", { text: "Oi" });
 }
@@ -59,5 +62,63 @@ describe("link do e-mail de resposta (?feedback=1)", () => {
     );
     await expect.element(screen.getByTestId("where")).toHaveTextContent("[/dashboard?month=2026-11]");
     expect(screen.getByTestId("where").element().textContent).not.toContain("feedback");
+  });
+});
+
+describe("sininho de avisos", () => {
+  const now = Date.now();
+  const items = [
+    { id: "n1", title: "3 lançamentos novos no Nubank", body: "Toque pra revisar e importar pro PAR.", url: "/transacoes", createdAt: now - 5 * 60000, read: false },
+    { id: "n2", title: "Conta de luz vence amanhã", body: "R$ 120,00", url: "/contas", createdAt: now - 26 * 3600000, read: true },
+  ];
+
+  for (const [width, header] of [[390, ".app-mobile-topbar"], [1280, ".app-topnav"]] as const) {
+    it(`aparece no topo com quantos avisos não vistos (${width}px)`, async () => {
+      prepare();
+      onApi("GET", "/notifications", { unread: 1, items });
+      const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width });
+      await expect.element(screen.getByText("conteúdo")).toBeVisible();
+      const bell = document.querySelector(`${header} .notif-bell`) as HTMLElement;
+      expect(bell).toBeTruthy();
+      await expect.poll(() => bell.querySelector(".notif-count")?.textContent).toBe("1");
+      // Cabe na barra, sem cobrir os vizinhos.
+      const bar = document.querySelector(header)!;
+      expect(bell.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      for (const other of bar.querySelectorAll(":scope > *")) {
+        if (!other.contains(bell) && other.getBoundingClientRect().width > 0) expect(overlaps(bell, other)).toBe(false);
+      }
+
+      bell.click();
+      await expect.poll(() => document.querySelector(`${header} .notif-panel`)).toBeTruthy();
+      const panelRect = document.querySelector(`${header} .notif-panel`)!.getBoundingClientRect();
+      expect(panelRect.left).toBeGreaterThanOrEqual(0);
+      expect(panelRect.right).toBeLessThanOrEqual(width);
+    });
+  }
+
+  it("clicar no aviso abre a tela dele e marca como visto", async () => {
+    prepare();
+    onApi("GET", "/notifications", { unread: 1, items });
+    onApi("POST", "/notifications/read", null);
+    const { useLocation } = await import("react-router-dom");
+    function Where() {
+      return <p data-testid="where">{useLocation().pathname}</p>;
+    }
+    const screen = await renderPage(<AppLayout><Where /></AppLayout>, { width: 1280 });
+    const bell = () => document.querySelector(".app-topnav .notif-bell") as HTMLElement;
+    await expect.poll(() => bell()?.querySelector(".notif-count")?.textContent).toBe("1");
+    bell().click();
+    await screen.getByRole("button", { name: /3 lançamentos novos no Nubank/ }).click();
+    await expect.element(screen.getByTestId("where")).toHaveTextContent("/transacoes");
+    expect(callsTo("POST", "/notifications/read").at(-1)?.body).toEqual({ id: "n1" });
+    expect(bell().querySelector(".notif-count")).toBeNull();
+  });
+
+  it("sem avisos: explica o que vai aparecer ali", async () => {
+    prepare();
+    const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 1280 });
+    await expect.element(screen.getByText("conteúdo")).toBeVisible();
+    (document.querySelector(".app-topnav .notif-bell") as HTMLElement).click();
+    await expect.element(screen.getByText(/Nenhum aviso por enquanto/)).toBeVisible();
   });
 });

@@ -9,7 +9,8 @@ import { findRecurringBillsByGroupId } from "../recurringBills/recurringBills.re
 import { daysBetween, dateForDayInMonth, parseMonthRange } from "../../utils/month";
 import { generateDueRecurringBills } from "../recurringBills/recurringBills.service";
 import { logError } from "../../utils/errorLog";
-import { htmlToText, sendPushToUser, type PushMessage } from "../push/push.service";
+import { htmlToText, type PushMessage } from "../push/push.service";
+import { notifyUser } from "../notifications/notifications.service";
 import { expectedAmount, isSnoozed, pendingMonthFor } from "../recurringBills/recurringBills.service";
 import { invalidateAllReads } from "../../utils/readCache";
 import { getMonthCloseForUser, previousMonthInBrazil } from "../monthClose/monthClose.service";
@@ -47,9 +48,10 @@ async function sendToMembers(
   const text = htmlToText(bodyHtml.replace(/<h1[^>]*>.*?<\/h1>/i, ""));
   const [emails, pushes] = await Promise.all([
     Promise.all(withEmail.map((member) => sendReminderEmail(member.email!, subject, bodyHtml))),
-    Promise.all(members.map((member) => sendPushToUser(member.id, { title: subject, body: text, url, ...push }))),
+    Promise.all(members.map((member) => notifyUser(member.id, { title: subject, body: text, url, ...push }))),
   ]);
-  return emails.filter((result) => result.ok).length + pushes.filter((count) => count > 0).length;
+  // O sininho também conta: o aviso fica guardado lá mesmo sem email/push.
+  return emails.filter((result) => result.ok).length + pushes.filter((sent) => sent.push > 0 || sent.inbox).length;
 }
 
 function dueLabelFor(daysUntilDue: number): string {

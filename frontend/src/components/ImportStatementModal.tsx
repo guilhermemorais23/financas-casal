@@ -667,6 +667,21 @@ export function ImportStatementModal({ onClose, onImported }: { onClose: () => v
     }
   }
 
+  // Pede pro banco atualizar agora. Quando o Pluggy terminar, os lançamentos
+  // novos aparecem aqui e no sininho.
+  async function refreshBank(itemId: string) {
+    setError(null);
+    setBankBusy(`refresh:${itemId}`);
+    try {
+      await apiRequest(`/open-finance/items/${encodeURIComponent(itemId)}/refresh`, { method: "POST", token });
+      showToast("Pedimos pro banco atualizar", { description: "Em alguns minutos os lançamentos novos aparecem aqui e no sininho." });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível pedir a atualização.");
+    } finally {
+      setBankBusy(null);
+    }
+  }
+
   async function disconnectBank(itemId: string) {
     setBankBusy(itemId);
     try {
@@ -904,6 +919,9 @@ export function ImportStatementModal({ onClose, onImported }: { onClose: () => v
                   <div className="import-bank-item-head">
                     <strong>{item.connectorName}</strong>
                     {item.status !== "UPDATED" && <small className="import-bank-status">{item.status === "UNAVAILABLE" ? "sem resposta do banco" : item.status.toLowerCase()}</small>}
+                    <button type="button" className="link-button" disabled={bankBusy !== null} onClick={() => void refreshBank(item.itemId)}>
+                      {bankBusy === `refresh:${item.itemId}` ? "Pedindo..." : "Atualizar agora"}
+                    </button>
                     <button type="button" className="link-button" disabled={bankBusy !== null} onClick={() => void disconnectBank(item.itemId)}>
                       Desconectar
                     </button>

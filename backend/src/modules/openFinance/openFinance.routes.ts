@@ -21,6 +21,7 @@ import {
   connectTokenHandler,
   pendingHandler,
   previewHandler,
+  refreshHandler,
   registerItemHandler,
   removeHandler,
   statusHandler,
@@ -37,5 +38,6 @@ openFinanceRouter.use(requirePremium);
 openFinanceRouter.post("/connect-token", asyncHandler(connectTokenHandler));
 openFinanceRouter.post("/items", asyncHandler(registerItemHandler));
 openFinanceRouter.post("/items/:itemId/preview", asyncHandler(previewHandler));
+openFinanceRouter.post("/items/:itemId/refresh", asyncHandler(refreshHandler));
 openFinanceRouter.post("/items/:itemId/synced", asyncHandler(syncedHandler));
 openFinanceRouter.delete("/items/:itemId", asyncHandler(removeHandler));

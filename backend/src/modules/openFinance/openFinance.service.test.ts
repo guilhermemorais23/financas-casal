@@ -7,6 +7,7 @@ import { setPluggyFetch, type PluggyTransaction } from "../../utils/pluggy";
 import {
   OpenFinanceItemNotFoundError,
   OpenFinanceNotYoursError,
+  OpenFinanceRefreshError,
   OpenFinanceUnavailableError,
   canUseOpenFinance,
   createConnectToken,
@@ -14,11 +15,13 @@ import {
   pluggyWebhookUrl,
   previewFromBank,
   processPluggyEvent,
+  refreshBankConnection,
   registerItem,
   removeBankConnection,
   toStatementRows,
 } from "./openFinance.service";
 import { findItem } from "./openFinance.repository";
+import { getInbox } from "../notifications/notifications.service";
 
 const ENV = ["PLUGGY_CLIENT_ID", "PLUGGY_CLIENT_SECRET", "PLUGGY_ALLOWED_EMAILS", "ADMIN_EMAILS", "PLUGGY_WEBHOOK_SECRET", "API_PUBLIC_URL", "RENDER_EXTERNAL_URL"];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
@@ -37,6 +40,8 @@ const fake = {
   items: new Map<string, { clientUserId: string }>(),
   transactions: [] as PluggyTransaction[],
   deleted: [] as string[],
+  refreshed: [] as string[],
+  refuseUpdate: false,
 };
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -50,6 +55,10 @@ function installFakePluggy() {
     if (item && init?.method === "DELETE") {
       fake.deleted.push(item[1]);
       return new Response(null, { status: 204 });
+    }
+    if (item && init?.method === "PATCH" && !JSON.parse(String(init.body ?? "{}")).webhookUrl) {
+      if (fake.refuseUpdate) return json({ message: "Item can't be updated" }, 400);
+      fake.refreshed.push(item[1]);
     }
     if (item) {
       const found = fake.items.get(item[1]);
@@ -76,6 +85,8 @@ describe("Conectar conta (Pluggy)", () => {
     fake.items.clear();
     fake.transactions = [];
     fake.deleted = [];
+    fake.refreshed = [];
+    fake.refuseUpdate = false;
     installFakePluggy();
   });
   afterEach(() => {
@@ -183,6 +194,10 @@ describe("Conectar conta (Pluggy)", () => {
     expect(sent).toHaveBeenCalledTimes(1);
     expect(sent.mock.calls[0][0]).toBe(userAId);
     expect(sent.mock.calls[0][1].url).toBe("/dashboard?importar=banco");
+    // Também fica no sininho (pra quem não ligou as notificações).
+    const inbox = await getInbox(userAId);
+    expect(inbox.unread).toBe(1);
+    expect(inbox.items[0]).toMatchObject({ title: sent.mock.calls[0][1].title, url: "/dashboard?importar=banco", read: false });
 
     // O mesmo aviso de novo, sem nada novo: não notifica outra vez.
     await processPluggyEvent({ event: "item/updated", itemId: ITEM_W });
@@ -198,6 +213,23 @@ describe("Conectar conta (Pluggy)", () => {
     await markBankSynced(userAId, "dono@test.com", ITEM_W, "acc-1", "2026-09-13");
     expect((await findItem(ITEM_W))?.pending?.accounts["acc-1"]).toBe(0);
     sent.mockRestore();
+  });
+
+  it("atualizar agora: pede pro Pluggy buscar no banco; só a própria conexão; recusa vira erro amigável", async () => {
+    const { userAId, userBId } = await createTestGroup();
+    const ITEM_R = `item-r-${RUN}`;
+    fake.items.set(ITEM_R, { clientUserId: userAId });
+    await registerItem(userAId, "dono@test.com", ITEM_R);
+
+    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM_R)).resolves.toEqual({ ok: true });
+    expect(fake.refreshed).toEqual([ITEM_R]);
+
+    process.env.ADMIN_EMAILS = "dono@test.com,outro@test.com";
+    await expect(refreshBankConnection(userBId, "outro@test.com", ITEM_R)).rejects.toBeInstanceOf(OpenFinanceItemNotFoundError);
+
+    fake.refuseUpdate = true;
+    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM_R)).rejects.toBeInstanceOf(OpenFinanceRefreshError);
+    expect(fake.refreshed).toEqual([ITEM_R]);
   });
 
   it("endereço do aviso só com https e segredo; a rota recusa sem o segredo certo", async () => {

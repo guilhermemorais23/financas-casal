@@ -17,6 +17,7 @@ import { GlobalAssistant } from "../components/GlobalAssistant";
 import { GroupSwitcher } from "../components/GroupSwitcher";
 import { Icon, type IconName } from "../components/Icon";
 import { LaunchMenu } from "../components/LaunchMenu";
+import { NotificationBell } from "../components/NotificationBell";
 import { ProfileSettingsModal } from "../components/ProfileSettingsModal";
 import { BILLS_TABS } from "../components/BillsTabs";
 import { FeedbackChat, useFeedbackUnread } from "../components/FeedbackChat";
@@ -214,6 +215,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
         <Brand animated />
         <AppVersion />
         <GroupSwitcher className="group-switcher-topbar" />
+        <NotificationBell className="topbar-bell" />
         <button
           type="button"
           className="topbar-avatar"
@@ -262,6 +264,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
           </Link>
         )}
         <div className="app-topnav-right">
+          <NotificationBell className="topnav-bell" />
           {/* O mesmo menu de hoje (Despesa, Receita, Importar extrato,
               Guardar na meta); no PC ele abre embaixo deste botão. */}
           <button

@@ -49,6 +49,7 @@ import { publicSharesRouter, sharesRouter } from "./modules/shares/shares.routes
 import { openFinanceRouter } from "./modules/openFinance/openFinance.routes";
 import { webhookHandler as pluggyWebhookHandler } from "./modules/openFinance/openFinance.controller";
 import { pushRouter } from "./modules/push/push.routes";
+import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { statementsRouter } from "./modules/statements/statements.routes";
 import { shoppingRouter } from "./modules/shopping/shopping.routes";
 import { sheetRouter } from "./modules/sheet/sheet.routes";
@@ -212,6 +213,7 @@ export function createApp() {
   app.post("/api/open-finance/webhook", asyncHandler(pluggyWebhookHandler));
   app.use("/api/open-finance", openFinanceRouter);
   app.use("/api/push", pushRouter);
+  app.use("/api/notifications", notificationsRouter);
   app.use("/api/feedback", feedbackRouter);
   app.use("/api/announcements", announcementsRouter);
   app.use("/api/billing", billingRouter);

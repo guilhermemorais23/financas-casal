@@ -4,7 +4,7 @@ import { previewBankRows } from "../statements/statements.service";
 import type { ParsedStatementRow } from "../../utils/statementParser";
 import { pluggy, pluggyConfigured, type PluggyAccount, type PluggyTransaction } from "../../utils/pluggy";
 import { deleteItem, findItem, findItemsByUser, markSynced, saveItem, savePending, type OpenFinanceItem } from "./openFinance.repository";
-import { sendPushToUser } from "../push/push.service";
+import { notifyUser } from "../notifications/notifications.service";
 import { logError } from "../../utils/errorLog";
 import { todayInBrazil } from "../../utils/month";
 import { detectPaymentMethod } from "../../utils/paymentDetect";
@@ -168,6 +168,21 @@ export async function markBankSynced(userId: string, email: string, itemId: stri
   }
 }
 
+export class OpenFinanceRefreshError extends Error {}
+
+// "Atualizar agora": pede pro Pluggy buscar no banco já. Quando terminar, o
+// Pluggy manda o aviso (webhook) e o sininho conta os lançamentos novos.
+export async function refreshBankConnection(userId: string, email: string, itemId: string) {
+  requireAccess(email);
+  await requireOwnItem(userId, itemId);
+  try {
+    await pluggy.updateItem(itemId);
+  } catch (err) {
+    throw new OpenFinanceRefreshError(err instanceof Error ? err.message : String(err));
+  }
+  return { ok: true };
+}
+
 export async function removeBankConnection(userId: string, email: string, itemId: string) {
   requireAccess(email);
   await requireOwnItem(userId, itemId);
@@ -230,7 +245,7 @@ export async function processPluggyEvent(body: unknown): Promise<void> {
   await savePending(item.itemId, { accounts, total, notified: Math.max(notified, total), updatedAt: Date.now() });
   if (total > notified) {
     const fresh = total - notified;
-    await sendPushToUser(item.userId, {
+    await notifyUser(item.userId, {
       title: `${fresh} ${fresh === 1 ? "lançamento novo" : "lançamentos novos"} no ${item.connectorName}`,
       body: "Toque pra revisar e importar pro PAR.",
       url: "/dashboard?importar=banco",

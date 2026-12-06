@@ -769,3 +769,12 @@ a.btn { text-decoration: none; }
 .ui-card-colors button.active { box-shadow: 0 0 0 2px #2563eb; }
 .ui-card-colors button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 @media (max-width: 560px) { .ui-card-tile { min-height: 150px; } }
+
+/* Sininho no menu lateral azul (PC largo): ícone claro, e a lista abre ao
+   lado do menu (fixa, senão a rolagem do menu cortava). */
+@media (min-width: 1024px) {
+  .app-topnav .notif-bell { color: #e2e8f0; }
+  .app-topnav .notif-bell:hover, .app-topnav .notif-bell[aria-expanded="true"] { background: rgba(255, 255, 255, 0.1); }
+  .app-topnav .notif-count { border-color: #0b1733; }
+  .app-topnav .notif-panel { position: fixed; top: auto; right: auto; left: 268px; bottom: 1rem; transform-origin: bottom left; color: var(--color-text); }
+}
