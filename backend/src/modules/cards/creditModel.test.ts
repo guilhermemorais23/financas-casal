@@ -14,6 +14,7 @@ import { addMonths, addMonthsToDate, todayInBrazil } from "../../utils/month";
 import { getAccountBalances } from "../transactions/transactions.repository";
 import { getMonthlySummaryForUser, getMonthlyTrendForUser } from "../transactions/transactions.service";
 import { deleteTransactionUndoingLinked } from "../transactions/linkedUndo";
+import { getDashboardForUser } from "../dashboard/dashboard.service";
 import { ensureCardModel, forgetMigratedGroups, mirrorId } from "./cardMirror";
 import { insertPurchaseSeries, statementRef } from "./cards.repository";
 import {
@@ -102,6 +103,35 @@ describe("compra no crédito", () => {
     await deleteTransactionUndoingLinked(userAId, mirrorId(purchase.id));
     expect((await getStatement(userAId, card.id, purchase.statementMonth)).purchases).toHaveLength(0);
     expect((await db.collection("transactions").doc(mirrorId(purchase.id)).get()).exists).toBe(false);
+  });
+});
+
+describe("saldo do mês no Painel", () => {
+  // A mesma conta do número grande da DashboardPage (monthLeft), feita com o
+  // que o Painel recebe de verdade.
+  const saldoDoMes = async (userId: string) => {
+    const dashboard = await getDashboardForUser(userId);
+    const t = dashboard!.personalMonthTotals as Record<string, number | undefined>;
+    return (t.income ?? 0) - (t.expense ?? 0) + (t.onCard ?? 0) - (t.cardPaid ?? 0) - (t.savedInCards ?? 0) - (t.lentOut ?? 0);
+  };
+
+  it("compra no crédito não tira do saldo; pagar a fatura tira", async () => {
+    const { userAId, card } = await setup();
+    const before = await saldoDoMes(userAId);
+    const [purchase] = await addPurchase(userAId, card.id, {
+      description: "Lanche",
+      amount: 20,
+      categoryId: null,
+      buyerId: userAId,
+      purchaseDate: todayInBrazil(),
+      installments: 1,
+    });
+    const dashboard = await getDashboardForUser(userAId);
+    expect(dashboard!.personalMonthTotals).toMatchObject({ onCard: 20, expense: 20 });
+    expect(await saldoDoMes(userAId)).toBe(before);
+
+    await addStatementPayment(userAId, card.id, purchase.statementMonth, { amount: 20 });
+    expect(await saldoDoMes(userAId)).toBe(before - 20);
   });
 });
 

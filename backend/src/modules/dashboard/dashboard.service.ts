@@ -209,10 +209,15 @@ export async function getDashboardForUser(userId: string, monthParam?: string) {
     budget,
     categoryBudgets,
     dailyTrend,
+    // Tudo que o número principal usa (ver monthLeft na DashboardPage):
+    // sem onCard/cardPaid, a compra no crédito saía do saldo na hora.
     personalMonthTotals: {
       income: currentMonthTotals.income,
       expense: currentMonthTotals.expense,
       savedInCards: currentMonthTotals.savedInCards,
+      lentOut: currentMonthTotals.lentOut,
+      onCard: currentMonthTotals.onCard,
+      cardPaid: currentMonthTotals.cardPaid,
     },
     personalPrevMonthTotals: { income: prevMonthTotals.income, expense: prevMonthTotals.expense },
     goalHighlight: pickGoalHighlight(goals),
