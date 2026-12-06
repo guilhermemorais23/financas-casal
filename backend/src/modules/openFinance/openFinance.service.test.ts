@@ -198,6 +198,10 @@ describe("Conectar conta (Pluggy)", () => {
     const inbox = await getInbox(userAId);
     expect(inbox.unread).toBe(1);
     expect(inbox.items[0]).toMatchObject({ title: sent.mock.calls[0][1].title, url: "/dashboard?importar=banco", read: false });
+    // Cada lançamento já vem no aviso: entrou/saiu, valor e o nome, o mais novo primeiro.
+    expect(inbox.items[0].lines?.[0]).toMatchObject({ in: true, amountCents: 8000, date: "2026-09-13" });
+    expect(inbox.items[0].lines?.some((line) => !line.in && line.amountCents === 5000 && line.name === "Mercado")).toBe(true);
+    expect(sent.mock.calls[0][1].body).toContain("+R$");
 
     // O mesmo aviso de novo, sem nada novo: não notifica outra vez.
     await processPluggyEvent({ event: "item/updated", itemId: ITEM_W });

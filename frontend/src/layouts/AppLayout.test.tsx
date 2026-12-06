@@ -110,8 +110,42 @@ describe("sininho de avisos", () => {
     bell().click();
     await screen.getByRole("button", { name: /3 lançamentos novos no Nubank/ }).click();
     await expect.element(screen.getByTestId("where")).toHaveTextContent("/transacoes");
-    expect(callsTo("POST", "/notifications/read").at(-1)?.body).toEqual({ id: "n1" });
+    await expect.poll(() => callsTo("POST", "/notifications/read").at(-1)?.body).toEqual({ id: "n1" });
     expect(bell().querySelector(".notif-count")).toBeNull();
+  });
+
+  it("aviso do banco mostra os lançamentos ali mesmo (entrou/saiu, valor, nome) sem sair da tela", async () => {
+    prepare();
+    onApi("GET", "/notifications", {
+      unread: 1,
+      items: [{
+        id: "b1", title: "2 lançamentos novos no Nubank", body: "", url: "/dashboard?importar=banco", createdAt: Date.now(), read: false, more: 1,
+        lines: [
+          { in: true, amountCents: 5000, name: "Maria Silva", kind: "Pix recebido", date: "2026-12-06" },
+          { in: false, amountCents: 3290, name: "Mercado Bom Preço", date: "2026-12-05" },
+        ],
+      }],
+    });
+    onApi("POST", "/notifications/read", null);
+    const { useLocation } = await import("react-router-dom");
+    function Where() {
+      return <p data-testid="where">{useLocation().pathname}</p>;
+    }
+    const screen = await renderPage(<AppLayout><Where /></AppLayout>, { width: 390, route: "/contas" });
+    const bell = () => document.querySelector(".app-mobile-topbar .notif-bell") as HTMLElement;
+    await expect.poll(() => bell()?.querySelector(".notif-count")?.textContent).toBe("1");
+    bell().click();
+    await expect.element(screen.getByText("Maria Silva")).toBeVisible();
+    await expect.element(screen.getByText(/\+R\$\s?50,00/)).toBeVisible();
+    await expect.element(screen.getByText(/−R\$\s?32,90/)).toBeVisible();
+    await expect.element(screen.getByText("e mais 1 esperando")).toBeVisible();
+    // Tocar no aviso marca como visto e continua na mesma tela.
+    await screen.getByText("Mercado Bom Preço").click();
+    await expect.poll(() => callsTo("POST", "/notifications/read").at(-1)?.body).toEqual({ id: "b1" });
+    expect(screen.getByTestId("where").element().textContent).toBe("/contas");
+    // Lançar é só pelo botão.
+    await screen.getByRole("button", { name: "Lançar no PAR." }).click();
+    await expect.element(screen.getByTestId("where")).toHaveTextContent("/dashboard");
   });
 
   it("sem avisos: explica o que vai aparecer ali", async () => {

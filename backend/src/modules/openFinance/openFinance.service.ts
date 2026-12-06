@@ -4,7 +4,8 @@ import { previewBankRows } from "../statements/statements.service";
 import type { ParsedStatementRow } from "../../utils/statementParser";
 import { pluggy, pluggyConfigured, type PluggyAccount, type PluggyTransaction } from "../../utils/pluggy";
 import { deleteItem, findItem, findItemsByUser, markSynced, saveItem, savePending, type OpenFinanceItem } from "./openFinance.repository";
-import { notifyUser } from "../notifications/notifications.service";
+import { INBOX_LINES, notifyUser, type InboxLine } from "../notifications/notifications.service";
+import { formatBRL } from "../../utils/money";
 import { logError } from "../../utils/errorLog";
 import { todayInBrazil } from "../../utils/month";
 import { detectPaymentMethod } from "../../utils/paymentDetect";
@@ -222,16 +223,34 @@ export function pluggyWebhookUrl(): string | null {
 
 const WEBHOOK_EVENTS = new Set(["item/updated", "transactions/created", "transactions/updated"]);
 
-export async function countPendingForItem(item: OpenFinanceItem): Promise<Record<string, number>> {
+// O que está esperando pra entrar no PAR., por conta, e as linhas em si.
+async function pendingForItem(item: OpenFinanceItem): Promise<{ counts: Record<string, number>; rows: ParsedStatementRow[] }> {
   const accounts = await pluggy.listAccounts(item.itemId);
   const counts: Record<string, number> = {};
+  const rows: ParsedStatementRow[] = [];
   for (const account of accounts) {
     const synced = item.syncedUntil?.[account.id];
     const transactions = await pluggy.listTransactions(account.id, synced ?? daysAgo(DEFAULT_DAYS));
-    counts[account.id] = toStatementRows(transactions, account).filter((row) => !synced || row.date > synced).length;
+    const waiting = toStatementRows(transactions, account).filter((row) => !synced || row.date > synced);
+    counts[account.id] = waiting.length;
+    rows.push(...waiting);
   }
-  return counts;
+  return { counts, rows };
 }
+
+export async function countPendingForItem(item: OpenFinanceItem): Promise<Record<string, number>> {
+  return (await pendingForItem(item)).counts;
+}
+
+const toLine = (row: ParsedStatementRow): InboxLine => ({
+  in: row.amountCents > 0,
+  amountCents: Math.abs(row.amountCents),
+  name: row.description,
+  date: row.date,
+  ...(row.kind ? { kind: row.kind } : {}),
+});
+const money = (cents: number) => formatBRL(cents / 100);
+const signed = (line: InboxLine) => `${line.in ? "+" : "−"}${money(line.amountCents)} ${line.name}`;
 
 export async function processPluggyEvent(body: unknown): Promise<void> {
   const event = (body ?? {}) as { event?: unknown; itemId?: unknown };
@@ -239,18 +258,30 @@ export async function processPluggyEvent(body: unknown): Promise<void> {
   if (typeof event.itemId !== "string") return;
   const item = await findItem(event.itemId);
   if (!item) return;
-  const accounts = await countPendingForItem(item);
+  const { counts: accounts, rows } = await pendingForItem(item);
   const total = Object.values(accounts).reduce((sum, n) => sum + n, 0);
   const notified = item.pending?.notified ?? 0;
   await savePending(item.itemId, { accounts, total, notified: Math.max(notified, total), updatedAt: Date.now() });
   if (total > notified) {
     const fresh = total - notified;
-    await notifyUser(item.userId, {
-      title: `${fresh} ${fresh === 1 ? "lançamento novo" : "lançamentos novos"} no ${item.connectorName}`,
-      body: "Toque pra revisar e importar pro PAR.",
-      url: "/dashboard?importar=banco",
-      tag: `pluggy-${item.itemId}`,
-    });
+    // Os mais novos primeiro: entrou/saiu, valor e de quem/pra quem, já no
+    // aviso -- dá pra ver sem abrir o importar.
+    const lines = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, INBOX_LINES).map(toLine);
+    const only = fresh === 1 && lines.length === 1 ? lines[0] : null;
+    await notifyUser(
+      item.userId,
+      {
+        title: only
+          ? `${only.in ? "Entrou" : "Saiu"} ${money(only.amountCents)} no ${item.connectorName}`
+          : `${fresh} ${fresh === 1 ? "lançamento novo" : "lançamentos novos"} no ${item.connectorName}`,
+        body: only
+          ? `${only.in ? "De" : "Para"} ${only.name}${only.kind ? ` · ${only.kind}` : ""}`
+          : lines.slice(0, 3).map(signed).join(" · ") + (total > 3 ? ` e mais ${total - 3}` : ""),
+        url: "/dashboard?importar=banco",
+        tag: `pluggy-${item.itemId}`,
+      },
+      { lines, more: Math.max(0, total - lines.length) }
+    );
   }
 }
 

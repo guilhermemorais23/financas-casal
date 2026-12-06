@@ -10,8 +10,20 @@ import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Icon } from "./Icon";
+import { formatCurrency } from "../utils/format";
+
+// Lançamento do banco dentro do aviso: entrou/saiu, valor, de quem/pra quem.
+export interface InboxLine {
+  in: boolean;
+  amountCents: number;
+  name: string;
+  kind?: string;
+  date: string;
+}
 
 export interface InboxItem {
+  lines?: InboxLine[];
+  more?: number;
   id: string;
   title: string;
   body: string;
@@ -175,13 +187,46 @@ export function NotificationBell({ className = "" }: { className?: string }) {
             <ul className="notif-list">
               {items.map((item) => (
                 <li key={item.id}>
-                  <button type="button" className={`notif-item${item.read ? "" : " is-unread"}`} onClick={() => open(item)}>
-                    <span className="notif-item-text">
-                      <strong>{item.title}</strong>
-                      {item.body && <span>{item.body}</span>}
-                    </span>
-                    <small>{timeAgo(item.createdAt)}</small>
-                  </button>
+                  {item.lines?.length ? (
+                    // Lançamentos do banco: aparecem aqui mesmo. Lançar no
+                    // PAR. é só se quiser, pelo botão.
+                    <div className={`notif-item notif-item-bank${item.read ? "" : " is-unread"}`} onClick={() => !item.read && markRead(item.id)}>
+                      <span className="notif-item-text">
+                        <strong>{item.title}</strong>
+                        <ul className="notif-lines">
+                          {item.lines.map((line, index) => (
+                            <li key={index} className={line.in ? "is-in" : "is-out"}>
+                              <span className="notif-line-arrow" aria-hidden="true">{line.in ? "↓" : "↑"}</span>
+                              <span className="notif-line-name">
+                                <span>{line.name}</span>
+                                <small>
+                                  {line.in ? "Entrada" : "Saída"}
+                                  {line.kind ? ` · ${line.kind}` : ""} · {line.date.slice(8, 10)}/{line.date.slice(5, 7)}
+                                </small>
+                              </span>
+                              <span className="notif-line-amount">
+                                {line.in ? "+" : "−"}
+                                {formatCurrency(line.amountCents / 100)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        {!!item.more && <span>e mais {item.more} esperando</span>}
+                        <button type="button" className="link-button notif-line-cta" onClick={() => open(item)}>
+                          Lançar no PAR.
+                        </button>
+                      </span>
+                      <small>{timeAgo(item.createdAt)}</small>
+                    </div>
+                  ) : (
+                    <button type="button" className={`notif-item${item.read ? "" : " is-unread"}`} onClick={() => open(item)}>
+                      <span className="notif-item-text">
+                        <strong>{item.title}</strong>
+                        {item.body && <span>{item.body}</span>}
+                      </span>
+                      <small>{timeAgo(item.createdAt)}</small>
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

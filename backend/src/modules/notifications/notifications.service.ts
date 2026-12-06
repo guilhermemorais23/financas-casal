@@ -9,8 +9,25 @@ import { sendPushToUser, type PushMessage } from "../push/push.service";
 // avisos: abrir o app custa 1 leitura, e não precisa de índice.
 const col = db.collection("notificationInbox");
 export const INBOX_MAX = 30;
+export const INBOX_LINES = 5;
 
-export interface InboxItem {
+// Uma linha de lançamento do banco dentro do aviso: entrou ou saiu, quanto,
+// de quem / pra quem. Aparece direto no sininho, sem abrir o importar.
+export interface InboxLine {
+  in: boolean;
+  amountCents: number;
+  name: string;
+  kind?: string;
+  date: string;
+}
+
+export interface InboxExtra {
+  lines?: InboxLine[];
+  // Quantos lançamentos a mais esperando, além das linhas mostradas.
+  more?: number;
+}
+
+export interface InboxItem extends InboxExtra {
   id: string;
   title: string;
   body: string;
@@ -24,7 +41,7 @@ const safeUrl = (url?: string) => (url && url.startsWith("/") && !url.startsWith
 
 // Guarda o aviso. Mesma tag = substitui o anterior (sobe pro topo e volta a
 // ficar "não visto"), como a notificação do celular. Nunca lança.
-export async function addToInbox(userId: string, message: PushMessage): Promise<boolean> {
+export async function addToInbox(userId: string, message: PushMessage, extra: InboxExtra = {}): Promise<boolean> {
   try {
     const item: InboxItem = {
       id: randomUUID(),
@@ -34,6 +51,18 @@ export async function addToInbox(userId: string, message: PushMessage): Promise<
       createdAt: Date.now(),
       read: false,
       ...(message.tag ? { tag: message.tag } : {}),
+      ...(extra.lines?.length
+        ? {
+            lines: extra.lines.slice(0, INBOX_LINES).map((line) => ({
+              in: line.in,
+              amountCents: Math.abs(Math.round(line.amountCents)),
+              name: line.name.slice(0, 80),
+              date: line.date,
+              ...(line.kind ? { kind: line.kind.slice(0, 60) } : {}),
+            })),
+          }
+        : {}),
+      ...(extra.more ? { more: extra.more } : {}),
     };
     const ref = col.doc(userId);
     await db.runTransaction(async (tx) => {
@@ -49,8 +78,8 @@ export async function addToInbox(userId: string, message: PushMessage): Promise<
 }
 
 // Avisa a pessoa: guarda no sininho e manda pro celular (se ligado).
-export async function notifyUser(userId: string, message: PushMessage): Promise<{ push: number; inbox: boolean }> {
-  const [inbox, push] = await Promise.all([addToInbox(userId, message), sendPushToUser(userId, message)]);
+export async function notifyUser(userId: string, message: PushMessage, extra: InboxExtra = {}): Promise<{ push: number; inbox: boolean }> {
+  const [inbox, push] = await Promise.all([addToInbox(userId, message, extra), sendPushToUser(userId, message)]);
   return { push, inbox };
 }
 
