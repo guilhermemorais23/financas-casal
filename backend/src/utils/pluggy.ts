@@ -110,6 +110,8 @@ export const pluggy = {
   },
   // Conexão feita antes do aviso existir: passa a avisar também.
   setItemWebhook: (id: string, webhookUrl: string) => call<unknown>("PATCH", `items/${encodeURIComponent(id)}`, { webhookUrl }),
+  // Pede pra buscar no banco agora (o mesmo que "atualizar" no Meu Pluggy).
+  updateItem: (id: string) => call<unknown>("PATCH", `items/${encodeURIComponent(id)}`, {}),
   getItem: (id: string) => call<PluggyItem>("GET", `items/${encodeURIComponent(id)}`),
   deleteItem: (id: string) => call<void>("DELETE", `items/${encodeURIComponent(id)}`),
   async listAccounts(itemId: string): Promise<PluggyAccount[]> {

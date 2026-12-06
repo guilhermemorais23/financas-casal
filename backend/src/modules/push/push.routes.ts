@@ -20,8 +20,8 @@ import {
   pushPublicKey,
   removeSubscription,
   saveSubscription,
-  sendPushToUser,
 } from "./push.service";
+import { notifyUser } from "../notifications/notifications.service";
 
 export const pushRouter = Router();
 
@@ -68,7 +68,7 @@ pushRouter.post(
 pushRouter.post(
   "/test",
   asyncHandler(async (req: Request, res: Response) => {
-    const delivered = await sendPushToUser(req.user!.id, {
+    const { push: delivered } = await notifyUser(req.user!.id, {
       title: "Avisos do PAR. ligados",
       body: "É assim que chegam os lembretes de vencimento e os lançamentos novos do banco.",
       url: "/contas",

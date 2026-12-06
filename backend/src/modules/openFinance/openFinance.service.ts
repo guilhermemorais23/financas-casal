@@ -4,7 +4,9 @@ import { previewBankRows } from "../statements/statements.service";
 import type { ParsedStatementRow } from "../../utils/statementParser";
 import { pluggy, pluggyConfigured, type PluggyAccount, type PluggyTransaction } from "../../utils/pluggy";
 import { deleteItem, findItem, findItemsByUser, markSynced, saveItem, savePending, type OpenFinanceItem } from "./openFinance.repository";
-import { sendPushToUser } from "../push/push.service";
+import { INBOX_LINES, notifyUser, type InboxLine } from "../notifications/notifications.service";
+import { formatBRL } from "../../utils/money";
+import { AutoLineNotFoundError, autoImportRows, ensureAuto, notifyAutoAsks, setAutoAccount } from "./autoImport";
 import { logError } from "../../utils/errorLog";
 import { todayInBrazil } from "../../utils/month";
 import { detectPaymentMethod } from "../../utils/paymentDetect";
@@ -51,6 +53,9 @@ export async function getOpenFinanceStatus(userId: string, email: string) {
           itemId: item.itemId,
           connectorName: live.connector?.name ?? item.connectorName,
           status: live.status,
+          // Conta corrente: lança sozinho nesta conta do PAR. (null = desligado).
+          autoAccountId: item.auto?.accountId ?? null,
+          autoSince: item.auto?.since ?? null,
           accounts: accounts.map((a) => ({
             id: a.id,
             label: accountLabel(a),
@@ -95,11 +100,17 @@ export async function registerItem(userId: string, email: string, itemId: string
     connectorName: live.connector?.name ?? "Banco",
     createdAt: existing?.createdAt ?? Date.now(),
     syncedUntil: existing?.syncedUntil ?? {},
+    ...(existing?.pending ? { pending: existing.pending } : {}),
+    ...(existing?.auto ? { auto: existing.auto } : {}),
   });
+  const saved = await findItem(itemId);
+  if (saved) await ensureAuto(saved).catch((err) => logError("open-finance-auto", err, { userId }));
   return { itemId, connectorName: live.connector?.name ?? "Banco" };
 }
 
 const DEFAULT_DAYS = 60;
+// Automático: olha só os últimos dias (o banco às vezes lança com atraso).
+const AUTO_LOOKBACK_DAYS = 7;
 const OVERLAP_DAYS = 3; // o banco às vezes lança com atraso; os repetidos o app já marca
 
 function daysAgo(n: number, from = new Date()): string {
@@ -168,6 +179,34 @@ export async function markBankSynced(userId: string, email: string, itemId: stri
   }
 }
 
+export class OpenFinanceRefreshError extends Error {}
+
+// "Atualizar agora": pede pro Pluggy buscar no banco já. Quando terminar, o
+// Pluggy manda o aviso (webhook) e o sininho conta os lançamentos novos.
+export async function refreshBankConnection(userId: string, email: string, itemId: string) {
+  requireAccess(email);
+  await requireOwnItem(userId, itemId);
+  try {
+    await pluggy.updateItem(itemId);
+  } catch (err) {
+    throw new OpenFinanceRefreshError(err instanceof Error ? err.message : String(err));
+  }
+  return { ok: true };
+}
+
+export async function setBankAutoAccount(userId: string, email: string, itemId: string, accountId: unknown) {
+  requireAccess(email);
+  const item = await requireOwnItem(userId, itemId);
+  if (typeof accountId !== "string" || !accountId) throw new OpenFinanceItemNotFoundError();
+  try {
+    const auto = await setAutoAccount(item, userId, accountId);
+    return { autoAccountId: auto.accountId };
+  } catch (err) {
+    if (err instanceof AutoLineNotFoundError) throw new OpenFinanceItemNotFoundError();
+    throw err;
+  }
+}
+
 export async function removeBankConnection(userId: string, email: string, itemId: string) {
   requireAccess(email);
   await requireOwnItem(userId, itemId);
@@ -207,16 +246,37 @@ export function pluggyWebhookUrl(): string | null {
 
 const WEBHOOK_EVENTS = new Set(["item/updated", "transactions/created", "transactions/updated"]);
 
-export async function countPendingForItem(item: OpenFinanceItem): Promise<Record<string, number>> {
-  const accounts = await pluggy.listAccounts(item.itemId);
+// O que está esperando pra entrar no PAR., por conta, e as linhas em si.
+async function pendingForItem(
+  item: OpenFinanceItem,
+  accounts?: PluggyAccount[]
+): Promise<{ counts: Record<string, number>; rows: ParsedStatementRow[] }> {
+  accounts ??= await pluggy.listAccounts(item.itemId);
   const counts: Record<string, number> = {};
+  const rows: ParsedStatementRow[] = [];
   for (const account of accounts) {
     const synced = item.syncedUntil?.[account.id];
     const transactions = await pluggy.listTransactions(account.id, synced ?? daysAgo(DEFAULT_DAYS));
-    counts[account.id] = toStatementRows(transactions, account).filter((row) => !synced || row.date > synced).length;
+    const waiting = toStatementRows(transactions, account).filter((row) => !synced || row.date > synced);
+    counts[account.id] = waiting.length;
+    rows.push(...waiting);
   }
-  return counts;
+  return { counts, rows };
 }
+
+export async function countPendingForItem(item: OpenFinanceItem): Promise<Record<string, number>> {
+  return (await pendingForItem(item)).counts;
+}
+
+const toLine = (row: ParsedStatementRow): InboxLine => ({
+  in: row.amountCents > 0,
+  amountCents: Math.abs(row.amountCents),
+  name: row.description,
+  date: row.date,
+  ...(row.kind ? { kind: row.kind } : {}),
+});
+const money = (cents: number) => formatBRL(cents / 100);
+const signed = (line: InboxLine) => `${line.in ? "+" : "−"}${money(line.amountCents)} ${line.name}`;
 
 export async function processPluggyEvent(body: unknown): Promise<void> {
   const event = (body ?? {}) as { event?: unknown; itemId?: unknown };
@@ -224,18 +284,46 @@ export async function processPluggyEvent(body: unknown): Promise<void> {
   if (typeof event.itemId !== "string") return;
   const item = await findItem(event.itemId);
   if (!item) return;
-  const accounts = await countPendingForItem(item);
+  const all = await pluggy.listAccounts(item.itemId);
+  // Conta corrente: lança sozinho no saldo e só pergunta a categoria do que
+  // não conhece. Cartão (e conta corrente sem automático): segue esperando
+  // revisão, como antes.
+  const auto = await ensureAuto(item).catch((err) => {
+    logError("open-finance-auto", err, { userId: item.userId });
+    return null;
+  });
+  const bank = auto ? all.filter((account) => account.type === "BANK") : [];
+  if (auto && bank.length) {
+    const from = auto.since > daysAgo(AUTO_LOOKBACK_DAYS) ? auto.since : daysAgo(AUTO_LOOKBACK_DAYS);
+    const rows: ParsedStatementRow[] = [];
+    for (const account of bank) rows.push(...toStatementRows(await pluggy.listTransactions(account.id, from), account));
+    const { asks } = await autoImportRows(item, auto, rows);
+    await notifyAutoAsks(item, asks);
+  }
+  const { counts: accounts, rows } = await pendingForItem(item, all.filter((account) => !bank.includes(account)));
   const total = Object.values(accounts).reduce((sum, n) => sum + n, 0);
   const notified = item.pending?.notified ?? 0;
   await savePending(item.itemId, { accounts, total, notified: Math.max(notified, total), updatedAt: Date.now() });
   if (total > notified) {
     const fresh = total - notified;
-    await sendPushToUser(item.userId, {
-      title: `${fresh} ${fresh === 1 ? "lançamento novo" : "lançamentos novos"} no ${item.connectorName}`,
-      body: "Toque pra revisar e importar pro PAR.",
-      url: "/dashboard?importar=banco",
-      tag: `pluggy-${item.itemId}`,
-    });
+    // Os mais novos primeiro: entrou/saiu, valor e de quem/pra quem, já no
+    // aviso -- dá pra ver sem abrir o importar.
+    const lines = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, INBOX_LINES).map(toLine);
+    const only = fresh === 1 && lines.length === 1 ? lines[0] : null;
+    await notifyUser(
+      item.userId,
+      {
+        title: only
+          ? `${only.in ? "Entrou" : "Saiu"} ${money(only.amountCents)} no ${item.connectorName}`
+          : `${fresh} ${fresh === 1 ? "lançamento novo" : "lançamentos novos"} no ${item.connectorName}`,
+        body: only
+          ? `${only.in ? "De" : "Para"} ${only.name}${only.kind ? ` · ${only.kind}` : ""}`
+          : lines.slice(0, 3).map(signed).join(" · ") + (total > 3 ? ` e mais ${total - 3}` : ""),
+        url: "/dashboard?importar=banco",
+        tag: `pluggy-${item.itemId}`,
+      },
+      { lines, more: Math.max(0, total - lines.length) }
+    );
   }
 }
 

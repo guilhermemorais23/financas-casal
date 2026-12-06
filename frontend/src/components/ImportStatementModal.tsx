@@ -121,6 +121,8 @@ interface OpenFinanceStatus {
     itemId: string;
     connectorName: string;
     status: string;
+    // Conta corrente lança sozinha nesta conta do PAR. (null = desligado).
+    autoAccountId?: string | null;
     accounts: { id: string; label: string; type: "BANK" | "CREDIT"; syncedUntil: string | null; pending?: number }[];
   }[];
 }
@@ -667,6 +669,37 @@ export function ImportStatementModal({ onClose, onImported }: { onClose: () => v
     }
   }
 
+  // Pede pro banco atualizar agora. Quando o Pluggy terminar, os lançamentos
+  // novos aparecem aqui e no sininho.
+  async function refreshBank(itemId: string) {
+    setError(null);
+    setBankBusy(`refresh:${itemId}`);
+    try {
+      await apiRequest(`/open-finance/items/${encodeURIComponent(itemId)}/refresh`, { method: "POST", token });
+      showToast("Pedimos pro banco atualizar", { description: "Em alguns minutos os lançamentos novos aparecem aqui e no sininho." });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível pedir a atualização.");
+    } finally {
+      setBankBusy(null);
+    }
+  }
+
+  async function chooseAutoAccount(itemId: string, autoAccountId: string) {
+    setError(null);
+    setBankBusy(`auto:${itemId}`);
+    try {
+      await apiRequest(`/open-finance/items/${encodeURIComponent(itemId)}/auto`, { method: "POST", token, body: { accountId: autoAccountId } });
+      setBankStatus((status) =>
+        status ? { ...status, items: status.items.map((entry) => (entry.itemId === itemId ? { ...entry, autoAccountId } : entry)) } : status
+      );
+      showToast("Pronto", { description: "Os próximos lançamentos da conta corrente entram nessa conta." });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível trocar a conta.");
+    } finally {
+      setBankBusy(null);
+    }
+  }
+
   async function disconnectBank(itemId: string) {
     setBankBusy(itemId);
     try {
@@ -904,11 +937,34 @@ export function ImportStatementModal({ onClose, onImported }: { onClose: () => v
                   <div className="import-bank-item-head">
                     <strong>{item.connectorName}</strong>
                     {item.status !== "UPDATED" && <small className="import-bank-status">{item.status === "UNAVAILABLE" ? "sem resposta do banco" : item.status.toLowerCase()}</small>}
+                    <button type="button" className="link-button" disabled={bankBusy !== null} onClick={() => void refreshBank(item.itemId)}>
+                      {bankBusy === `refresh:${item.itemId}` ? "Pedindo..." : "Atualizar agora"}
+                    </button>
                     <button type="button" className="link-button" disabled={bankBusy !== null} onClick={() => void disconnectBank(item.itemId)}>
                       Desconectar
                     </button>
                   </div>
-                  {item.accounts.map((account) => (
+                  {item.autoAccountId && item.accounts.some((account) => account.type === "BANK") && (
+                    <label className="import-bank-auto">
+                      <span>
+                        <Icon name="check" /> Conta corrente lança sozinha no saldo. Só pergunto a categoria do que eu não conheço, no sininho.
+                      </span>
+                      <select
+                        aria-label="Conta do PAR. em que a conta corrente lança"
+                        value={item.autoAccountId}
+                        disabled={bankBusy !== null}
+                        onChange={(event) => void chooseAutoAccount(item.itemId, event.target.value)}
+                      >
+                        {accounts.map((option) => (
+                          <option key={option.id} value={option.id}>
+                            Entra em: {option.emoji ? `${option.emoji} ` : ""}
+                            {option.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {item.accounts.filter((account) => !(item.autoAccountId && account.type === "BANK")).map((account) => (
                     <button
                       key={account.id}
                       type="button"

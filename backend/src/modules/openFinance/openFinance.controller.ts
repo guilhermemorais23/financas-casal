@@ -2,9 +2,11 @@ import type { Request, Response } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { PluggyError } from "../../utils/pluggy";
 import { logError } from "../../utils/errorLog";
+import { AutoLineNotFoundError, categorizeAutoLine } from "./autoImport";
 import {
   OpenFinanceItemNotFoundError,
   OpenFinanceNotYoursError,
+  OpenFinanceRefreshError,
   OpenFinanceUnavailableError,
   createConnectToken,
   getOpenFinanceStatus,
@@ -12,6 +14,8 @@ import {
   markBankSynced,
   processPluggyEvent,
   previewFromBank,
+  refreshBankConnection,
+  setBankAutoAccount,
   registerItem,
   removeBankConnection,
 } from "./openFinance.service";
@@ -32,6 +36,10 @@ async function handle(res: Response, work: () => Promise<unknown>, status = 200)
     }
     if (err instanceof OpenFinanceNotYoursError) {
       res.status(403).json({ error: "Essa conexão não foi criada por você." });
+      return;
+    }
+    if (err instanceof OpenFinanceRefreshError) {
+      res.status(409).json({ error: "O banco não aceitou atualizar agora. O Meu Pluggy atualiza sozinho algumas vezes por dia; tente de novo mais tarde.", detail: err.message });
       return;
     }
     if (err instanceof PluggyError) {
@@ -64,6 +72,23 @@ export const syncedHandler = (req: Request, res: Response) =>
     await markBankSynced(who(req).userId, who(req).email, String(req.params.itemId), String(req.body?.accountId ?? ""), String(req.body?.until ?? ""));
     return undefined;
   });
+
+export const autoAccountHandler = (req: Request, res: Response) =>
+  handle(res, () => setBankAutoAccount(who(req).userId, who(req).email, String(req.params.itemId), req.body?.accountId));
+
+// Resposta do sininho: a categoria do lançamento que entrou sozinho.
+export const categorizeHandler = (req: Request, res: Response) =>
+  handle(res, async () => {
+    try {
+      return await categorizeAutoLine(who(req).userId, req.body ?? {});
+    } catch (err) {
+      if (err instanceof AutoLineNotFoundError) throw new OpenFinanceItemNotFoundError();
+      throw err;
+    }
+  });
+
+export const refreshHandler = (req: Request, res: Response) =>
+  handle(res, () => refreshBankConnection(who(req).userId, who(req).email, String(req.params.itemId)));
 
 export const removeHandler = (req: Request, res: Response) =>
   handle(res, async () => {

@@ -393,10 +393,45 @@ export function setTransactionDoc(writer: { set(ref: FirebaseFirestore.DocumentR
 }
 
 export async function insertTransactionsBatch(inputs: NewTransactionInput[]): Promise<number> {
-  if (inputs.length === 0) return 0;
-  await commitInChunks(inputs.map((input) => (writer: Writer) => writer.set(transactionsCol.doc(), transactionData(input, input.occurredAt, null))));
+  return (await insertTransactionsWithIds(inputs)).length;
+}
+
+// O mesmo, devolvendo os ids (na ordem de entrada).
+export async function insertTransactionsWithIds(inputs: NewTransactionInput[]): Promise<string[]> {
+  if (inputs.length === 0) return [];
+  const refs = inputs.map(() => transactionsCol.doc());
+  await commitInChunks(inputs.map((input, index) => (writer: Writer) => writer.set(refs[index], transactionData(input, input.occurredAt, null))));
   new Set(inputs.map((input) => input.groupId)).forEach((groupId) => invalidateTransactionReads(groupId));
-  return inputs.length;
+  return refs.map((ref) => ref.id);
+}
+
+// Lançamento automático do banco: o que o grupo já tem nesses dias (pra não
+// lançar de novo o que a pessoa já lançou na mão). Poucos dias = poucas leituras.
+export async function findGroupTransactionsBetween(
+  groupId: string,
+  from: string,
+  to: string
+): Promise<{ occurredAt: string; amountCents: number; transactionType: TransactionType }[]> {
+  const snap = await transactionsCol
+    .where("groupId", "==", groupId)
+    .where("occurredAt", ">=", from)
+    .where("occurredAt", "<=", `${to}`)
+    .get();
+  return snap.docs.map((doc) => ({
+    occurredAt: String(doc.get("occurredAt")),
+    amountCents: Number(doc.get("amountCents")),
+    transactionType: doc.get("transactionType") as TransactionType,
+  }));
+}
+
+// A categoria usada da última vez num lançamento com esse mesmo nome (só
+// igualdades: não precisa de índice novo). Poucas leituras por nome novo.
+export async function findCategoryForDescription(groupId: string, description: string): Promise<string | null> {
+  const snap = await transactionsCol.where("groupId", "==", groupId).where("description", "==", description).limit(5).get();
+  const withCategory = snap.docs
+    .filter((doc) => doc.get("categoryId"))
+    .sort((a, b) => String(b.get("occurredAt")).localeCompare(String(a.get("occurredAt"))));
+  return withCategory.length ? String(withCategory[0].get("categoryId")) : null;
 }
 
 // O mesmo envio de importação duas vezes (clique duplo, rede repetindo) em

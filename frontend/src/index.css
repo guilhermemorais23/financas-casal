@@ -8864,3 +8864,143 @@ select {
 @media (min-width: 1400px) {
   .account-page { columns: 3; }
 }
+
+/* Sininho de avisos (NotificationBell) -- topo do celular e do PC. */
+.import-bank-item-head .link-button + .link-button { margin-left: 0; }
+.notif-wrap { position: relative; display: inline-flex; }
+.topbar-bell { margin-left: auto; }
+.group-switcher-topbar + .topbar-bell,
+.topbar-bell + .topbar-avatar { margin-left: 0; }
+.notif-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+.notif-bell:hover, .notif-bell[aria-expanded="true"] { background: var(--color-bg-soft); }
+.notif-bell .icon { width: 22px; height: 22px; }
+.notif-count {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--status-critical);
+  color: #fff;
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  border: 2px solid var(--color-bg);
+  box-sizing: content-box;
+}
+.notif-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  z-index: 70;
+  width: min(360px, calc(100vw - 1.5rem));
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  animation: menu-pop 0.16s ease both;
+  transform-origin: top right;
+  overflow: hidden;
+}
+.notif-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+}
+.notif-empty { margin: 0; padding: 1.2rem 1rem; color: var(--color-text-muted); font-size: 0.88rem; }
+.notif-list { list-style: none; margin: 0; padding: 0.3rem; overflow-y: auto; }
+.notif-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.6rem 0.65rem 0.6rem 1.2rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  font-family: inherit;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+}
+.notif-item:hover { background: var(--color-bg-soft); }
+.notif-item.is-unread::before {
+  content: "";
+  position: absolute;
+  left: 0.45rem;
+  top: 1rem;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-critical);
+}
+.notif-item-text { flex: 1; display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.notif-item-text strong { font-size: 0.9rem; font-weight: 700; }
+.notif-item:not(.is-unread) .notif-item-text strong { font-weight: 600; color: var(--color-text-muted); }
+.notif-item-text span { font-size: 0.82rem; color: var(--color-text-muted); }
+.notif-item small { flex-shrink: 0; font-size: 0.72rem; color: var(--color-text-muted); padding-top: 0.15rem; }
+@media (max-width: 720px) {
+  .notif-bell { width: 34px; height: 34px; }
+  .topbar-bell { margin-right: -0.45rem; }
+  /* No celular, a lista ocupa a largura da tela, logo abaixo da barra do topo. */
+  .notif-wrap { position: static; }
+  .notif-panel { position: fixed; top: 3.9rem; left: 0.75rem; right: 0.75rem; width: auto; }
+}
+/* Lançamentos do banco dentro do aviso. */
+.notif-item-bank { cursor: default; }
+.notif-lines { list-style: none; margin: 0.35rem 0 0.1rem; padding: 0; display: grid; gap: 0.4rem; }
+.notif-lines li { display: flex; align-items: center; gap: 0.55rem; }
+.notif-line-arrow {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 800; font-size: 0.85rem;
+}
+.notif-lines .is-in .notif-line-arrow { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+.notif-lines .is-out .notif-line-arrow { background: rgba(220, 38, 38, 0.1); color: #b91c1c; }
+.notif-item-text .notif-line-name { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--color-text); font-size: 0.86rem; font-weight: 600; overflow-wrap: anywhere; }
+.notif-line-name small { font-size: 0.72rem; font-weight: 500; color: var(--color-text-muted); }
+.notif-item-text .notif-line-amount { flex: none; font-weight: 800; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.notif-lines .is-in .notif-line-amount { color: #15803d; }
+.notif-lines .is-out .notif-line-amount { color: var(--color-text); }
+.notif-line-cta { align-self: flex-start; margin-top: 0.3rem; font-size: 0.82rem; }
+.notif-item-text .notif-line-name > span { color: var(--color-text); font-size: 0.88rem; font-weight: 700; }
+/* Pergunta de categoria dentro do aviso (lançou sozinho, falta a categoria). */
+.notif-lines li { flex-direction: column; align-items: stretch; gap: 0.35rem; }
+.notif-line-row { display: flex; align-items: center; gap: 0.55rem; }
+.notif-lines li.is-asking { padding: 0.5rem; margin: 0 -0.5rem; border-radius: var(--radius); background: var(--color-bg-soft); }
+.notif-question { display: grid; gap: 0.4rem; padding-left: calc(26px + 0.55rem); }
+.notif-question select, .notif-question input[type="text"] {
+  width: 100%; padding: 0.45rem 0.55rem; border: 1px solid var(--color-border); border-radius: 10px;
+  background: var(--color-card); color: var(--color-text); font: inherit; font-size: 0.85rem;
+}
+.notif-item-text .notif-question-remember { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--color-text-muted); }
+.notif-question .btn { justify-self: start; }
+.notif-question-error { color: var(--color-danger-text); }
+.notif-line-done { display: flex; align-items: center; gap: 0.3rem; padding-left: calc(26px + 0.55rem); font-size: 0.78rem; color: #15803d; font-weight: 600; }
+.notif-line-done .icon { width: 14px; height: 14px; }
+.import-bank-auto { display: grid; gap: 0.4rem; font-size: 0.82rem; color: var(--color-text-muted); }
+.import-bank-auto span { display: flex; gap: 0.35rem; align-items: flex-start; }
+.import-bank-auto .icon { width: 15px; height: 15px; flex: none; color: #15803d; margin-top: 0.1rem; }
+.import-bank-auto select { padding: 0.45rem 0.55rem; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-card); color: var(--color-text); font: inherit; font-size: 0.85rem; }
+.notif-item-text .notif-question-remember { justify-content: flex-start; text-align: left; margin: 0; }
+.notif-question-remember input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--color-primary); }

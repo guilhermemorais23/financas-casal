@@ -76,6 +76,7 @@ export async function deleteAccountForUser(userId: string): Promise<void> {
   await Promise.all([
     disconnectAllBanks(userId),
     deleteDocs(db.collection("pushSubscriptions").where("userId", "==", userId)),
+    db.collection("notificationInbox").doc(userId).delete(),
     deleteDocs(db.collection("shares").where("ownerId", "==", userId)),
     deleteDocs(db.collection("telegramLinks").where("userId", "==", userId)),
     deleteDocs(db.collection("whatsappLinks").where("userId", "==", userId)),
