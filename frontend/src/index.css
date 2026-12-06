@@ -8984,3 +8984,23 @@ select {
 .notif-lines .is-out .notif-line-amount { color: var(--color-text); }
 .notif-line-cta { align-self: flex-start; margin-top: 0.3rem; font-size: 0.82rem; }
 .notif-item-text .notif-line-name > span { color: var(--color-text); font-size: 0.88rem; font-weight: 700; }
+/* Pergunta de categoria dentro do aviso (lançou sozinho, falta a categoria). */
+.notif-lines li { flex-direction: column; align-items: stretch; gap: 0.35rem; }
+.notif-line-row { display: flex; align-items: center; gap: 0.55rem; }
+.notif-lines li.is-asking { padding: 0.5rem; margin: 0 -0.5rem; border-radius: var(--radius); background: var(--color-bg-soft); }
+.notif-question { display: grid; gap: 0.4rem; padding-left: calc(26px + 0.55rem); }
+.notif-question select, .notif-question input[type="text"] {
+  width: 100%; padding: 0.45rem 0.55rem; border: 1px solid var(--color-border); border-radius: 10px;
+  background: var(--color-card); color: var(--color-text); font: inherit; font-size: 0.85rem;
+}
+.notif-item-text .notif-question-remember { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--color-text-muted); }
+.notif-question .btn { justify-self: start; }
+.notif-question-error { color: var(--color-danger-text); }
+.notif-line-done { display: flex; align-items: center; gap: 0.3rem; padding-left: calc(26px + 0.55rem); font-size: 0.78rem; color: #15803d; font-weight: 600; }
+.notif-line-done .icon { width: 14px; height: 14px; }
+.import-bank-auto { display: grid; gap: 0.4rem; font-size: 0.82rem; color: var(--color-text-muted); }
+.import-bank-auto span { display: flex; gap: 0.35rem; align-items: flex-start; }
+.import-bank-auto .icon { width: 15px; height: 15px; flex: none; color: #15803d; margin-top: 0.1rem; }
+.import-bank-auto select { padding: 0.45rem 0.55rem; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-card); color: var(--color-text); font: inherit; font-size: 0.85rem; }
+.notif-item-text .notif-question-remember { justify-content: flex-start; text-align: left; margin: 0; }
+.notif-question-remember input[type="checkbox"] { width: 16px; height: 16px; margin: 0; flex: none; accent-color: var(--color-primary); }

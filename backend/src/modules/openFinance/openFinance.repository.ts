@@ -13,6 +13,15 @@ export interface OpenFinanceItem {
   // Lançamentos no banco depois do syncedUntil, contados quando o Pluggy
   // avisa (webhook). notified = total que já virou notificação.
   pending?: { accounts: Record<string, number>; total: number; notified: number; updatedAt: number };
+  // Lançamento automático (conta corrente): em qual conta do PAR. entra, a
+  // partir de que dia, e os ids do Pluggy já vistos (pra não lançar duas vezes).
+  auto?: OpenFinanceAuto;
+}
+
+export interface OpenFinanceAuto {
+  accountId: string;
+  since: string;
+  seen: string[];
 }
 
 const col = db.collection("openFinanceItems");
@@ -38,6 +47,25 @@ export async function markSynced(itemId: string, accountId: string, until: strin
 
 export async function deleteItem(itemId: string): Promise<void> {
   await col.doc(itemId).delete();
+}
+
+// Marca os ids do Pluggy como vistos e devolve só os que ainda não estavam
+// (numa transação: dois avisos ao mesmo tempo não pegam o mesmo).
+export async function claimAutoIds(itemId: string, ids: string[]): Promise<string[]> {
+  const ref = col.doc(itemId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const auto = snap.get("auto") as OpenFinanceAuto | undefined;
+    if (!snap.exists || !auto) return [];
+    const seen = new Set(auto.seen ?? []);
+    const fresh = [...new Set(ids)].filter((id) => !seen.has(id));
+    if (fresh.length) tx.update(ref, { "auto.seen": [...(auto.seen ?? []), ...fresh].slice(-1000) });
+    return fresh;
+  });
+}
+
+export async function saveAuto(itemId: string, auto: OpenFinanceAuto): Promise<void> {
+  await col.doc(itemId).set({ auto }, { merge: true });
 }
 
 export async function savePending(itemId: string, pending: NonNullable<OpenFinanceItem["pending"]>): Promise<void> {

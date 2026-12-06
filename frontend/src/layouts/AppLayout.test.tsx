@@ -148,6 +148,40 @@ describe("sininho de avisos", () => {
     await expect.element(screen.getByTestId("where")).toHaveTextContent("/dashboard");
   });
 
+  it("lançou sozinho e não sabe a categoria: pergunta ali mesmo (categoria, descrição, sempre usar)", async () => {
+    prepare();
+    onApi("GET", "/notifications", {
+      unread: 1,
+      items: [{
+        id: "q1", title: "Entrou R$ 50,00 · qual a categoria?", body: "", url: "/transacoes", createdAt: Date.now(), read: false,
+        lines: [{ in: true, amountCents: 5000, name: "Maria Silva", kind: "Pix recebido", date: "2026-12-06", transactionId: "tx-1", ask: true, categoryId: null }],
+      }],
+    });
+    onApi("GET", "/categories", [
+      { id: "c-mercado", name: "Mercado", emoji: null, type: "expense" },
+      { id: "c-familia", name: "Família", emoji: null, type: "income" },
+    ]);
+    onApi("POST", "/open-finance/auto/categorize", { ok: true });
+    const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 390 });
+    const bell = () => document.querySelector(".app-mobile-topbar .notif-bell") as HTMLElement;
+    await expect.poll(() => bell()?.querySelector(".notif-count")?.textContent).toBe("1");
+    bell().click();
+    await expect.element(screen.getByText("Já entrou no seu saldo.")).toBeVisible();
+    // Entrada: só categorias de receita.
+    const select = screen.getByRole("combobox", { name: "Categoria de Maria Silva" });
+    await expect.poll(() => Array.from((select.element() as HTMLSelectElement).options).map((o) => o.text)).toEqual(["Escolha a categoria", "Família"]);
+    expect(screen.getByRole("button", { name: "Lançar no PAR." }).query()).toBeNull();
+    await select.selectOptions("c-familia");
+    await screen.getByRole("textbox", { name: "Descrição de Maria Silva" }).fill("Mesada");
+    await screen.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => callsTo("POST", "/open-finance/auto/categorize").at(-1)?.body).toEqual({
+      notificationId: "q1", index: 0, categoryId: "c-familia", description: "Mesada", remember: true,
+    });
+    await expect.element(screen.getByText(/Família/)).toBeVisible();
+    await expect.element(screen.getByText("Mesada")).toBeVisible();
+    await expect.poll(() => bell().querySelector(".notif-count")).toBeNull();
+  });
+
   it("sem avisos: explica o que vai aparecer ali", async () => {
     prepare();
     const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 1280 });

@@ -11,6 +11,7 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Icon } from "./Icon";
 import { formatCurrency } from "../utils/format";
+import { categoriesFor, type CategoryType } from "../utils/categories";
 
 // Lançamento do banco dentro do aviso: entrou/saiu, valor, de quem/pra quem.
 export interface InboxLine {
@@ -19,6 +20,95 @@ export interface InboxLine {
   name: string;
   kind?: string;
   date: string;
+  // Entrou sozinho no saldo: o lançamento, e se ainda falta a categoria.
+  transactionId?: string;
+  ask?: boolean;
+  categoryId?: string | null;
+}
+
+interface CategoryRow {
+  id: string;
+  name: string;
+  emoji: string | null;
+  type?: CategoryType;
+}
+
+// Categorias pra responder no sininho: lidas uma vez só, quando precisa.
+let categoriesCache: Promise<CategoryRow[]> | null = null;
+function loadCategories(token: string | null): Promise<CategoryRow[]> {
+  categoriesCache ??= apiRequest<CategoryRow[]>("/categories", { token }).catch(() => {
+    categoriesCache = null;
+    return [];
+  });
+  return categoriesCache;
+}
+
+// A pergunta de um lançamento que entrou sozinho: categoria, um nome melhor
+// (se quiser) e "sempre usar" pra não perguntar de novo.
+function LineQuestion({ line, onSave }: { line: InboxLine; onSave: (answer: { categoryId: string; description: string; remember: boolean }) => Promise<void> }) {
+  const { token } = useAuth();
+  const [categories, setCategories] = useState<CategoryRow[] | null>(null);
+  const [categoryId, setCategoryId] = useState("");
+  const [description, setDescription] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void loadCategories(token).then((rows) => alive && setCategories(rows));
+    return () => {
+      alive = false;
+    };
+  }, [token]);
+  const options = categoriesFor(categories ?? [], line.in ? "income" : "expense");
+
+  async function save() {
+    if (!categoryId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSave({ categoryId, description: description.trim(), remember });
+    } catch {
+      setError("Não deu pra salvar. Tente de novo.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="notif-question">
+      <select aria-label={`Categoria de ${line.name}`} value={categoryId} onChange={(event) => setCategoryId(event.target.value)} disabled={busy}>
+        <option value="">{categories === null ? "Carregando categorias..." : "Escolha a categoria"}</option>
+        {options.map((category) => (
+          <option key={category.id} value={category.id}>
+            {category.emoji ? `${category.emoji} ` : ""}
+            {category.name}
+          </option>
+        ))}
+      </select>
+      <input
+        type="text"
+        aria-label={`Descrição de ${line.name}`}
+        placeholder="Descrição (opcional)"
+        maxLength={120}
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        disabled={busy}
+      />
+      <label className="notif-question-remember">
+        <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} disabled={busy} />
+        Sempre usar pra "{line.name}"
+      </label>
+      {error && <small className="notif-question-error">{error}</small>}
+      <button type="button" className="btn btn-primary btn-sm" disabled={!categoryId || busy} onClick={() => void save()}>
+        {busy ? "Salvando..." : "Salvar"}
+      </button>
+    </div>
+  );
+}
+
+function categoryLabel(categoryId: string | null | undefined, categories: CategoryRow[] | null): string {
+  const found = categories?.find((category) => category.id === categoryId);
+  return found ? `${found.emoji ? `${found.emoji} ` : ""}${found.name}` : "categoria salva";
 }
 
 export interface InboxItem {
@@ -67,6 +157,7 @@ function setState(next: Partial<InboxState>) {
 export function resetNotificationBell() {
   state = { owner: null, items: null, unread: 0, loadedAt: 0 };
   inflight = null;
+  categoriesCache = null;
 }
 
 function loadInbox(token: string, owner: string, force = false): Promise<void> {
@@ -159,6 +250,30 @@ export function NotificationBell({ className = "" }: { className?: string }) {
     navigate(item.url);
   }
 
+  // Nome da categoria das linhas já respondidas.
+  const [knownCategories, setKnownCategories] = useState<CategoryRow[] | null>(null);
+  const hasAnswered = !!items?.some((item) => item.lines?.some((line) => line.transactionId && !line.ask));
+  useEffect(() => {
+    if (isOpen && hasAnswered) void loadCategories(token).then(setKnownCategories);
+  }, [isOpen, hasAnswered, token]);
+
+  async function answer(item: InboxItem, index: number, input: { categoryId: string; description: string; remember: boolean }) {
+    await apiRequest("/open-finance/auto/categorize", {
+      method: "POST",
+      token,
+      body: { notificationId: item.id, index, categoryId: input.categoryId, description: input.description || undefined, remember: input.remember },
+    });
+    void loadCategories(token).then(setKnownCategories);
+    const lines = (item.lines ?? []).map((line, i) =>
+      i === index ? { ...line, ask: false, categoryId: input.categoryId, ...(input.description ? { name: input.description } : {}) } : line
+    );
+    const done = lines.every((line) => !line.ask);
+    setState({
+      items: state.items?.map((entry) => (entry.id === item.id ? { ...entry, lines, read: entry.read || done } : entry)) ?? null,
+      unread: done && !item.read ? Math.max(0, state.unread - 1) : state.unread,
+    });
+  }
+
   const label = unread > 0 ? `Avisos: ${unread} ${unread === 1 ? "novo" : "novos"}` : "Avisos";
 
   return (
@@ -190,12 +305,16 @@ export function NotificationBell({ className = "" }: { className?: string }) {
                   {item.lines?.length ? (
                     // Lançamentos do banco: aparecem aqui mesmo. Lançar no
                     // PAR. é só se quiser, pelo botão.
-                    <div className={`notif-item notif-item-bank${item.read ? "" : " is-unread"}`} onClick={() => !item.read && markRead(item.id)}>
+                    <div
+                      className={`notif-item notif-item-bank${item.read ? "" : " is-unread"}`}
+                      onClick={() => !item.read && !item.lines?.some((line) => line.ask) && markRead(item.id)}
+                    >
                       <span className="notif-item-text">
                         <strong>{item.title}</strong>
                         <ul className="notif-lines">
                           {item.lines.map((line, index) => (
-                            <li key={index} className={line.in ? "is-in" : "is-out"}>
+                            <li key={index} className={`${line.in ? "is-in" : "is-out"}${line.ask ? " is-asking" : ""}`}>
+                              <div className="notif-line-row">
                               <span className="notif-line-arrow" aria-hidden="true">{line.in ? "↓" : "↑"}</span>
                               <span className="notif-line-name">
                                 <span>{line.name}</span>
@@ -208,13 +327,33 @@ export function NotificationBell({ className = "" }: { className?: string }) {
                                 {line.in ? "+" : "−"}
                                 {formatCurrency(line.amountCents / 100)}
                               </span>
+                              </div>
+                              {line.transactionId && line.ask && <LineQuestion line={line} onSave={(input) => answer(item, index, input)} />}
+                              {line.transactionId && !line.ask && (
+                                <small className="notif-line-done">
+                                  <Icon name="check" /> {categoryLabel(line.categoryId, knownCategories)}
+                                </small>
+                              )}
                             </li>
                           ))}
                         </ul>
-                        {!!item.more && <span>e mais {item.more} esperando</span>}
-                        <button type="button" className="link-button notif-line-cta" onClick={() => open(item)}>
-                          Lançar no PAR.
-                        </button>
+                        {item.lines.some((line) => line.transactionId) ? (
+                          <>
+                            <span>Já entrou no seu saldo.</span>
+                            {!!item.more && (
+                              <button type="button" className="link-button notif-line-cta" onClick={() => open(item)}>
+                                Ver os outros {item.more} sem categoria
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {!!item.more && <span>e mais {item.more} esperando</span>}
+                            <button type="button" className="link-button notif-line-cta" onClick={() => open(item)}>
+                              Lançar no PAR.
+                            </button>
+                          </>
+                        )}
                       </span>
                       <small>{timeAgo(item.createdAt)}</small>
                     </div>

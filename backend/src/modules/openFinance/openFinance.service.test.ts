@@ -71,7 +71,10 @@ function installFakePluggy() {
           { id: "card-1", type: "CREDIT", subtype: "CREDIT_CARD", name: "Cartão", number: "9999" },
         ],
       });
-    if (path === "v2/transactions") return json({ results: fake.transactions, next: null });
+    if (path === "v2/transactions") {
+      const accountId = new URL(url).searchParams.get("accountId");
+      return json({ results: fake.transactions.filter((tx) => tx.accountId === accountId), next: null });
+    }
     return json({ message: "?" }, 404);
   });
 }
@@ -180,17 +183,19 @@ describe("Conectar conta (Pluggy)", () => {
     const { userAId } = await createTestGroup();
     fake.items.set(ITEM_W, { clientUserId: userAId });
     await registerItem(userAId, "dono@test.com", ITEM_W);
-    await markBankSynced(userAId, "dono@test.com", ITEM_W, "acc-1", "2026-09-10");
+    // O cartão continua esperando revisão (a conta corrente lança sozinha).
+    await markBankSynced(userAId, "dono@test.com", ITEM_W, "card-1", "2026-09-10");
     fake.transactions = [
-      { id: "a", accountId: "acc-1", date: "2026-09-09T03:00:00.000Z", description: "Antigo", type: "DEBIT", amount: 10 },
-      { id: "b", accountId: "acc-1", date: "2026-09-12T03:00:00.000Z", description: "Mercado", type: "DEBIT", amount: 50 },
-      { id: "c", accountId: "acc-1", date: "2026-09-13T03:00:00.000Z", description: "PIX", type: "CREDIT", amount: 80 },
+      { id: "a", accountId: "card-1", date: "2026-09-09T03:00:00.000Z", description: "Antigo", type: "DEBIT", amount: 10 },
+      { id: "b", accountId: "card-1", date: "2026-09-12T03:00:00.000Z", description: "Mercado", type: "DEBIT", amount: 50 },
+      { id: "c", accountId: "card-1", date: "2026-09-13T03:00:00.000Z", description: "Netflix", type: "DEBIT", amount: 80 },
     ];
     const sent = vi.spyOn(push, "sendPushToUser").mockResolvedValue(1);
 
     await processPluggyEvent({ event: "transactions/created", itemId: ITEM_W });
     const after = await findItem(ITEM_W);
-    expect(after?.pending?.accounts["acc-1"]).toBe(2);
+    expect(after?.pending?.accounts["card-1"]).toBe(2);
+    expect(after?.pending?.accounts["acc-1"]).toBeUndefined();
     expect(sent).toHaveBeenCalledTimes(1);
     expect(sent.mock.calls[0][0]).toBe(userAId);
     expect(sent.mock.calls[0][1].url).toBe("/dashboard?importar=banco");
@@ -199,9 +204,9 @@ describe("Conectar conta (Pluggy)", () => {
     expect(inbox.unread).toBe(1);
     expect(inbox.items[0]).toMatchObject({ title: sent.mock.calls[0][1].title, url: "/dashboard?importar=banco", read: false });
     // Cada lançamento já vem no aviso: entrou/saiu, valor e o nome, o mais novo primeiro.
-    expect(inbox.items[0].lines?.[0]).toMatchObject({ in: true, amountCents: 8000, date: "2026-09-13" });
+    expect(inbox.items[0].lines?.[0]).toMatchObject({ in: false, amountCents: 8000, date: "2026-09-13", name: "Netflix" });
     expect(inbox.items[0].lines?.some((line) => !line.in && line.amountCents === 5000 && line.name === "Mercado")).toBe(true);
-    expect(sent.mock.calls[0][1].body).toContain("+R$");
+    expect(sent.mock.calls[0][1].body).toContain("−R$");
 
     // O mesmo aviso de novo, sem nada novo: não notifica outra vez.
     await processPluggyEvent({ event: "item/updated", itemId: ITEM_W });
@@ -214,8 +219,8 @@ describe("Conectar conta (Pluggy)", () => {
     await processPluggyEvent({ event: "transactions/created", itemId: "nao-existe" });
     expect(sent.mock.calls.filter(([id]) => id === userAId).length).toBe(1);
 
-    await markBankSynced(userAId, "dono@test.com", ITEM_W, "acc-1", "2026-09-13");
-    expect((await findItem(ITEM_W))?.pending?.accounts["acc-1"]).toBe(0);
+    await markBankSynced(userAId, "dono@test.com", ITEM_W, "card-1", "2026-09-13");
+    expect((await findItem(ITEM_W))?.pending?.accounts["card-1"]).toBe(0);
     sent.mockRestore();
   });
 

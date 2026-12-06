@@ -19,6 +19,12 @@ export interface InboxLine {
   name: string;
   kind?: string;
   date: string;
+  // Lançado sozinho: o id do lançamento, e se ainda falta a categoria.
+  transactionId?: string;
+  ask?: boolean;
+  categoryId?: string | null;
+  // Nome normalizado, pra "sempre usar essa categoria".
+  groupKey?: string;
 }
 
 export interface InboxExtra {
@@ -59,6 +65,8 @@ export async function addToInbox(userId: string, message: PushMessage, extra: In
               name: line.name.slice(0, 80),
               date: line.date,
               ...(line.kind ? { kind: line.kind.slice(0, 60) } : {}),
+              ...(line.transactionId ? { transactionId: line.transactionId, ask: line.ask === true, categoryId: line.categoryId ?? null } : {}),
+              ...(line.groupKey ? { groupKey: line.groupKey } : {}),
             })),
           }
         : {}),
@@ -98,6 +106,26 @@ export async function markInboxRead(userId: string, id?: string): Promise<void> 
     const items = (snap.get("items") as InboxItem[] | undefined) ?? [];
     if (!items.some((item) => !item.read && (!id || item.id === id))) return;
     tx.update(ref, { items: items.map((item) => (!id || item.id === id ? { ...item, read: true } : item)) });
+  });
+}
+
+// Respondeu a categoria de uma linha: some a pergunta.
+export async function findInboxLine(userId: string, id: string, index: number): Promise<InboxLine | null> {
+  const { items } = await getInbox(userId);
+  return items.find((item) => item.id === id)?.lines?.[index] ?? null;
+}
+
+export async function updateInboxLine(userId: string, id: string, index: number, patch: Partial<InboxLine>): Promise<void> {
+  const ref = col.doc(userId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const items = (snap.get("items") as InboxItem[] | undefined) ?? [];
+    const item = items.find((entry) => entry.id === id);
+    if (!item?.lines?.[index]) return;
+    item.lines[index] = { ...item.lines[index], ...patch };
+    // Tudo respondido: o aviso fica como visto.
+    if (item.lines.every((line) => !line.ask)) item.read = true;
+    tx.update(ref, { items });
   });
 }
 

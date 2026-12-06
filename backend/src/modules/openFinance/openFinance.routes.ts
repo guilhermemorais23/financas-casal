@@ -22,6 +22,8 @@ import {
   pendingHandler,
   previewHandler,
   refreshHandler,
+  autoAccountHandler,
+  categorizeHandler,
   registerItemHandler,
   removeHandler,
   statusHandler,
@@ -34,10 +36,13 @@ export const openFinanceRouter = Router();
 openFinanceRouter.use(requireAuth);
 openFinanceRouter.get("/status", asyncHandler(statusHandler));
 openFinanceRouter.get("/pending", asyncHandler(pendingHandler));
+// A resposta do sininho vale mesmo se o Premium acabar: o lançamento já entrou.
+openFinanceRouter.post("/auto/categorize", asyncHandler(categorizeHandler));
 openFinanceRouter.use(requirePremium);
 openFinanceRouter.post("/connect-token", asyncHandler(connectTokenHandler));
 openFinanceRouter.post("/items", asyncHandler(registerItemHandler));
 openFinanceRouter.post("/items/:itemId/preview", asyncHandler(previewHandler));
+openFinanceRouter.post("/items/:itemId/auto", asyncHandler(autoAccountHandler));
 openFinanceRouter.post("/items/:itemId/refresh", asyncHandler(refreshHandler));
 openFinanceRouter.post("/items/:itemId/synced", asyncHandler(syncedHandler));
 openFinanceRouter.delete("/items/:itemId", asyncHandler(removeHandler));
