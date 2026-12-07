@@ -212,7 +212,7 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
         <div className="ui-donut-wrap" onMouseLeave={() => setActive(null)}>
           <div className="ui-donut">
             <svg viewBox="0 0 160 160" aria-hidden="true">
-              <circle cx="80" cy="80" r={r} fill="none" stroke="var(--tan-track)" strokeWidth="22" />
+              <circle cx="80" cy="80" r={r} fill="none" stroke="var(--tan-track)" strokeWidth="20" />
               {slices.map((slice, i) => {
                 const length = (slice.total / total) * circumference;
                 const circle = (
@@ -223,7 +223,7 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
                     r={r}
                     fill="none"
                     stroke={CATEGORY_COLORS[i % CATEGORY_COLORS.length]}
-                    strokeWidth={active === i ? 26 : 22}
+                    strokeWidth={active === i ? 24 : 20}
                     strokeDasharray={`${Math.max(0, length - (slices.length > 1 ? 2 : 0))} ${circumference}`}
                     strokeDashoffset={-offset}
                     opacity={active !== null && active !== i ? 0.45 : 1}
@@ -240,7 +240,7 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
               {labels.map(
                 (label) =>
                   label && (
-                    <text key={label.i} x={label.x} y={label.y + 3.5} textAnchor="middle" fill={inkOn(CATEGORY_COLORS[label.i % CATEGORY_COLORS.length])}>
+                    <text key={label.i} x={label.x} y={label.y + 3} textAnchor="middle" fill={inkOn(CATEGORY_COLORS[label.i % CATEGORY_COLORS.length])}>
                       {label.text}
                     </text>
                   )

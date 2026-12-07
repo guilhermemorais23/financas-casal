@@ -802,3 +802,8 @@ a.btn { text-decoration: none; }
 .ui-donut-wrap .ui-donut { flex: none; }
 .ui-donut-wrap .ui-legend { flex: 1 1 230px; }
 .ui-legend span { overflow-wrap: normal; word-break: normal; }
+/* Mais respiro entre o texto do meio e o anel. */
+.ui-donut { width: 190px; height: 190px; }
+.ui-donut-center { padding: 2.6rem; }
+.ui-donut-center strong { font-size: 1rem; }
+.ui-donut .ui-donut-labels { font-size: 8px; }
