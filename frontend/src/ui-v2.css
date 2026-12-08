@@ -778,3 +778,32 @@ a.btn { text-decoration: none; }
   .app-topnav .notif-count { border-color: #0b1733; }
   .app-topnav .notif-panel { position: fixed; top: auto; right: auto; left: 268px; bottom: 1rem; transform-origin: bottom left; color: var(--color-text); }
 }
+
+/* Entradas e saídas: quadro do mês escolhido e a linha-guia. */
+.ui-chart-legend i.is-dashed { width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; }
+.ui-flow-readout { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 1rem; margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--color-text-muted); }
+.ui-flow-readout strong { color: var(--color-text); }
+.ui-flow-readout span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.ui-flow-readout i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.ui-flow-readout b { color: var(--color-text); font-variant-numeric: tabular-nums; }
+.ui-flow-left { margin-left: auto; }
+.ui-chart .ui-flow-cross { stroke: var(--color-text-muted); stroke-opacity: 0.35; stroke-width: 1; stroke-dasharray: 3 3; }
+.ui-chart text.is-picked { fill: var(--color-text); font-weight: 700; }
+
+/* Rosca: porcentagem em cima da fatia e legenda legível. */
+.ui-donut .ui-donut-labels { position: absolute; inset: 0; transform: none; pointer-events: none; font-size: 9.5px; font-weight: 800; }
+.ui-donut-center small + small { font-variant-numeric: tabular-nums; }
+.ui-legend li { cursor: pointer; border-radius: 8px; padding: 0.15rem 0.3rem; margin: 0 -0.3rem; }
+.ui-legend li.is-active { background: var(--glyph-bg); }
+.ui-legend span { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+.ui-legend small { color: var(--color-text); font-weight: 700; }
+/* Rosca + lista lado a lado só quando cabe; card estreito: lista embaixo. */
+.ui-donut-wrap { display: flex; flex-wrap: wrap; justify-content: center; }
+.ui-donut-wrap .ui-donut { flex: none; }
+.ui-donut-wrap .ui-legend { flex: 1 1 230px; }
+.ui-legend span { overflow-wrap: normal; word-break: normal; }
+/* Mais respiro entre o texto do meio e o anel. */
+.ui-donut { width: 190px; height: 190px; }
+.ui-donut-center { padding: 2.6rem; }
+.ui-donut-center strong { font-size: 1rem; }
+.ui-donut .ui-donut-labels { font-size: 8px; }

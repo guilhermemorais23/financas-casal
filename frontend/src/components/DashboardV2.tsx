@@ -2,7 +2,7 @@
 // entradas e saídas dos últimos meses, rosca de categorias, metas, insights
 // e a faixa "Finanças do casal". Só desenham o que o Painel já calcula --
 // nenhum número novo vem do servidor por aqui.
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { formatCurrency } from "../utils/format";
 import { Icon, type IconName } from "./Icon";
@@ -53,7 +53,14 @@ const compact = (value: number) =>
   Math.abs(value) >= 1000 ? `R$ ${(value / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : `R$ ${Math.round(value)}`;
 
 // Entradas x saídas dos últimos meses (o trend6m que o Painel já recebe).
+// Entrou (verde) e Saiu (laranja): par conferido no validador de cores pra
+// daltonismo, no claro e no escuro. A cor nunca é a única pista: legenda no
+// topo, linha do Saiu tracejada e o quadro do mês escolhido escrito por extenso.
+const FLOW_IN = "#0f9f6e";
+const FLOW_OUT = "#e8590c";
+
 export function CashflowCard({ points }: { points: { month: string; income: number; expense: number }[] }) {
+  const [picked, setPicked] = useState<number | null>(null);
   const width = 560;
   const height = 210;
   const pad = { top: 16, right: 16, bottom: 28, left: 62 };
@@ -66,7 +73,11 @@ export function CashflowCard({ points }: { points: { month: string; income: numb
   const path = (key: "income" | "expense") => points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
   const area = `${path("income")} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
-  const last = points[points.length - 1];
+  // Sem tocar em nada, o quadro mostra o mês mais recente.
+  const sel = picked ?? points.length - 1;
+  const current = points[sel];
+  const slot = points.length > 1 ? (width - pad.left - pad.right) / (points.length - 1) : width;
+  const monthName = (month: string) => MONTH_SHORT[Number(month.slice(5, 7)) - 1];
   return (
     <section className="card" aria-label="Entradas e saídas">
       <div className="ui-card-head">
@@ -76,11 +87,11 @@ export function CashflowCard({ points }: { points: { month: string; income: numb
         </h2>
         <span className="ui-chart-legend">
           <span>
-            <i style={{ background: "#2563eb" }} />
+            <i style={{ background: FLOW_IN }} />
             Entrou
           </span>
           <span>
-            <i style={{ background: "#93b4ff" }} />
+            <i className="is-dashed" style={{ background: FLOW_OUT }} />
             Saiu
           </span>
         </span>
@@ -88,55 +99,105 @@ export function CashflowCard({ points }: { points: { month: string; income: numb
       {points.length < 2 ? (
         <p className="ui-muted">Aparece quando tiver pelo menos dois meses lançados.</p>
       ) : (
-        <svg className="ui-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Entradas e saídas dos últimos meses">
-          <defs>
-            <linearGradient id="cashflow-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#2563eb" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#2563eb" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          {ticks.map((tick) => (
-            <g key={tick}>
-              <line className="grid" x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} />
-              <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end">
-                {compact(tick)}
-              </text>
-            </g>
-          ))}
-          <path d={area} fill="url(#cashflow-fill)" />
-          <path d={path("expense")} fill="none" stroke="#93b4ff" strokeWidth="2.5" strokeLinejoin="round" />
-          <path d={path("income")} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />
-          {points.map((p, i) => (
-            <g key={p.month}>
-              <circle cx={x(i)} cy={y(p.income)} r="3.5" fill="#2563eb" />
-              <circle cx={x(i)} cy={y(p.expense)} r="3.5" fill="#93b4ff" />
-              <text x={x(i)} y={height - 6} textAnchor="middle">
-                {MONTH_SHORT[Number(p.month.slice(5, 7)) - 1]}
-              </text>
-            </g>
-          ))}
-          {last && (
-            <g>
-              <rect x={x(points.length - 1) - 78} y={y(last.income) - 30} width="76" height="20" rx="6" fill="#1e3a8a" />
-              <text x={x(points.length - 1) - 40} y={y(last.income) - 16} textAnchor="middle" style={{ fill: "#fff", fontWeight: 700 }}>
-                {compact(last.income)}
-              </text>
-            </g>
+        <>
+          {current && (
+            <p className="ui-flow-readout" aria-live="polite">
+              <strong>{monthName(current.month)}</strong>
+              <span>
+                <i style={{ background: FLOW_IN }} />
+                Entrou <b>{formatCurrency(current.income)}</b>
+              </span>
+              <span>
+                <i style={{ background: FLOW_OUT }} />
+                Saiu <b>{formatCurrency(current.expense)}</b>
+              </span>
+              <span className="ui-flow-left">
+                {current.income - current.expense >= 0 ? "Sobrou" : "Faltou"} <b>{formatCurrency(Math.abs(current.income - current.expense))}</b>
+              </span>
+            </p>
           )}
-        </svg>
+          <svg
+            className="ui-chart"
+            viewBox={`0 0 ${width} ${height}`}
+            role="img"
+            aria-label="Entradas e saídas dos últimos meses"
+            onMouseLeave={() => setPicked(null)}
+          >
+            <defs>
+              <linearGradient id="cashflow-fill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={FLOW_IN} stopOpacity="0.16" />
+                <stop offset="100%" stopColor={FLOW_IN} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {ticks.map((tick) => (
+              <g key={tick}>
+                <line className="grid" x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} />
+                <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end">
+                  {compact(tick)}
+                </text>
+              </g>
+            ))}
+            <line className="ui-flow-cross" x1={x(sel)} x2={x(sel)} y1={pad.top} y2={y(0)} />
+            <path d={area} fill="url(#cashflow-fill)" />
+            <path d={path("expense")} fill="none" stroke={FLOW_OUT} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" />
+            <path d={path("income")} fill="none" stroke={FLOW_IN} strokeWidth="2" strokeLinejoin="round" />
+            {points.map((p, i) => (
+              <g key={p.month}>
+                <circle cx={x(i)} cy={y(p.expense)} r={i === sel ? 5 : 4} fill={FLOW_OUT} stroke="var(--color-card)" strokeWidth="2" />
+                <circle cx={x(i)} cy={y(p.income)} r={i === sel ? 5 : 4} fill={FLOW_IN} stroke="var(--color-card)" strokeWidth="2" />
+                <text x={x(i)} y={height - 6} textAnchor="middle" className={i === sel ? "is-picked" : undefined}>
+                  {monthName(p.month)}
+                </text>
+                {/* Área de toque bem maior que a bolinha. */}
+                <rect
+                  x={x(i) - slot / 2}
+                  y={pad.top}
+                  width={slot}
+                  height={height - pad.top}
+                  fill="transparent"
+                  onMouseEnter={() => setPicked(i)}
+                  onClick={() => setPicked(i)}
+                >
+                  <title>{`${monthName(p.month)}: entrou ${formatCurrency(p.income)}, saiu ${formatCurrency(p.expense)}`}</title>
+                </rect>
+              </g>
+            ))}
+          </svg>
+        </>
       )}
     </section>
   );
 }
 
-// Rosca das categorias do mês.
+// Texto escuro ou claro em cima da fatia, pelo que dá mais contraste.
+function inkOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.35 ? "#0f172a" : "#ffffff";
+}
+
+const pct = (part: number, total: number) => {
+  const value = (part / total) * 100;
+  return value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`;
+};
+
 export function CategoryDonutCard({ rows, total }: { rows: { name: string; total: number }[]; total: number }) {
+  const [active, setActive] = useState<number | null>(null);
   const top = rows.slice(0, 5);
   const rest = rows.slice(5).reduce((sum, row) => sum + row.total, 0);
   const slices = rest > 0 ? [...top, { name: "Outros", total: rest }] : top;
   const r = 60;
   const circumference = 2 * Math.PI * r;
   let offset = 0;
+  let angle = -Math.PI / 2;
+  // Porcentagem em cima da própria fatia (só nas que têm espaço: 8% ou mais).
+  const labels = slices.map((slice, i) => {
+    const share = slice.total / total;
+    const mid = angle + share * Math.PI;
+    angle += share * 2 * Math.PI;
+    return share >= 0.08 ? { i, x: 80 + r * Math.cos(mid), y: 80 + r * Math.sin(mid), text: pct(slice.total, total) } : null;
+  });
+  const shown = active !== null ? slices[active] : null;
   return (
     <section className="card" aria-label="Gastos por categoria">
       <div className="ui-card-head">
@@ -148,10 +209,10 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
       {total <= 0 ? (
         <p className="ui-muted">Nenhum gasto neste mês ainda.</p>
       ) : (
-        <div className="ui-donut-wrap">
+        <div className="ui-donut-wrap" onMouseLeave={() => setActive(null)}>
           <div className="ui-donut">
             <svg viewBox="0 0 160 160" aria-hidden="true">
-              <circle cx="80" cy="80" r={r} fill="none" stroke="var(--tan-track)" strokeWidth="22" />
+              <circle cx="80" cy="80" r={r} fill="none" stroke="var(--tan-track)" strokeWidth="20" />
               {slices.map((slice, i) => {
                 const length = (slice.total / total) * circumference;
                 const circle = (
@@ -162,26 +223,55 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
                     r={r}
                     fill="none"
                     stroke={CATEGORY_COLORS[i % CATEGORY_COLORS.length]}
-                    strokeWidth="22"
-                    strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`}
+                    strokeWidth={active === i ? 24 : 20}
+                    strokeDasharray={`${Math.max(0, length - (slices.length > 1 ? 2 : 0))} ${circumference}`}
                     strokeDashoffset={-offset}
+                    opacity={active !== null && active !== i ? 0.45 : 1}
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => setActive(active === i ? null : i)}
+                    style={{ cursor: "pointer" }}
                   />
                 );
                 offset += length;
                 return circle;
               })}
             </svg>
+            <svg className="ui-donut-labels" viewBox="0 0 160 160" aria-hidden="true">
+              {labels.map(
+                (label) =>
+                  label && (
+                    <text key={label.i} x={label.x} y={label.y + 3} textAnchor="middle" fill={inkOn(CATEGORY_COLORS[label.i % CATEGORY_COLORS.length])}>
+                      {label.text}
+                    </text>
+                  )
+              )}
+            </svg>
             <div className="ui-donut-center">
-              <strong>{formatCurrency(total)}</strong>
-              <small>Total gasto</small>
+              {shown ? (
+                <>
+                  <strong>{pct(shown.total, total)}</strong>
+                  <small>{shown.name}</small>
+                  <small>{formatCurrency(shown.total)}</small>
+                </>
+              ) : (
+                <>
+                  <strong>{formatCurrency(total)}</strong>
+                  <small>Total gasto</small>
+                </>
+              )}
             </div>
           </div>
           <ul className="ui-legend">
             {slices.map((slice, i) => (
-              <li key={slice.name + i}>
+              <li
+                key={slice.name + i}
+                className={active === i ? "is-active" : undefined}
+                onMouseEnter={() => setActive(i)}
+                onClick={() => setActive(active === i ? null : i)}
+              >
                 <i style={{ background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }} />
-                <span>{slice.name}</span>
-                <small>{Math.round((slice.total / total) * 100)}%</small>
+                <span title={slice.name}>{slice.name}</span>
+                <small>{pct(slice.total, total)}</small>
                 <b>{formatCurrency(slice.total)}</b>
               </li>
             ))}
