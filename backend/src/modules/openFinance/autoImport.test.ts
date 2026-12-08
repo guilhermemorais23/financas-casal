@@ -8,7 +8,7 @@ import { insertCategory } from "../categories/categories.repository";
 import { createTransaction } from "../transactions/transactions.service";
 import { findRulesByGroup, normalizeStatementName, upsertRules } from "../statements/importRules.repository";
 import { getInbox } from "../notifications/notifications.service";
-import { processPluggyEvent, registerItem, setBankAutoAccount } from "./openFinance.service";
+import { getPendingSummary, processPluggyEvent, refreshBankConnection, registerItem, setBankAutoAccount } from "./openFinance.service";
 import { AutoLineNotFoundError, categorizeAutoLine } from "./autoImport";
 import { findItem } from "./openFinance.repository";
 
@@ -167,6 +167,30 @@ describe("conta conectada: lança sozinho no saldo", () => {
     const second = (await groupTransactions(groupId)).find((t) => t.amountCents === 2000)!;
     expect(second).toMatchObject({ categoryId: familia.id, description: "Mesada da Maria", transactionType: "income" });
     expect((await getInbox(userAId)).items.filter((item) => item.url === "/transacoes")).toHaveLength(1);
+  });
+
+  it("sem aviso do Pluggy: abrir o app busca no banco e lança (no máximo a cada 10 min); Atualizar agora lança na hora", async () => {
+    const { groupId, userAId } = await createTestGroup();
+    const ITEM = `item-semaviso-${RUN}-${n}`;
+    fake.items.set(ITEM, userAId);
+    await registerItem(userAId, "dono@test.com", ITEM);
+    vi.spyOn(push, "sendPushToUser").mockResolvedValue(0);
+    // Ninguém buscou ainda: a primeira abertura do app já vai no banco.
+    fake.transactions = [tx("pix", "CREDIT", 35, "PIX RECEBIDO", { paymentData: { payer: { name: "Carla Souza" } } })];
+    const first = await getPendingSummary(userAId, "dono@test.com");
+    expect(first.imported).toBe(1);
+    const carla = (await groupTransactions(groupId)).filter((t) => t.description === "Carla Souza");
+    expect(carla).toHaveLength(1);
+    expect((await getInbox(userAId)).items[0].lines?.[0]).toMatchObject({ name: "Carla Souza", ask: true });
+
+    // Abriu de novo logo depois: não chama o banco outra vez.
+    fake.transactions.push(tx("pix2", "DEBIT", 12, "Padaria"));
+    expect((await getPendingSummary(userAId, "dono@test.com")).imported).toBe(0);
+    expect((await groupTransactions(groupId)).some((t) => t.description === "Padaria")).toBe(false);
+
+    // "Atualizar agora" não espera os 10 minutos.
+    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM)).resolves.toMatchObject({ imported: 1 });
+    expect((await groupTransactions(groupId)).filter((t) => t.description === "Padaria")).toHaveLength(1);
   });
 
   it("dá pra trocar a conta do PAR. em que entra (só uma que a pessoa pode usar)", async () => {

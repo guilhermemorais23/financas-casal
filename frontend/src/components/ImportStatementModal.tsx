@@ -3,6 +3,8 @@ import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { formatCurrency, parseLocalDate } from "../utils/format";
 import { Icon } from "./Icon";
+import { DATA_CHANGED_EVENT } from "../utils/pendingWrites";
+import { INBOX_CHANGED_EVENT } from "./NotificationBell";
 import { PasswordInput } from "./PasswordInput";
 import { useToast } from "./ToastProvider";
 import { Sheet } from "./Sheet";
@@ -675,8 +677,19 @@ export function ImportStatementModal({ onClose, onImported }: { onClose: () => v
     setError(null);
     setBankBusy(`refresh:${itemId}`);
     try {
-      await apiRequest(`/open-finance/items/${encodeURIComponent(itemId)}/refresh`, { method: "POST", token });
-      showToast("Pedimos pro banco atualizar", { description: "Em alguns minutos os lançamentos novos aparecem aqui e no sininho." });
+      const result = await apiRequest<{ imported?: number }>(`/open-finance/items/${encodeURIComponent(itemId)}/refresh`, { method: "POST", token });
+      if (result?.imported) {
+        showToast(`${result.imported} ${result.imported === 1 ? "lançamento entrou" : "lançamentos entraram"} no seu saldo`, {
+          description: "O que eu não sei a categoria está no sininho.",
+        });
+        window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+        window.dispatchEvent(new Event(INBOX_CHANGED_EVENT));
+      } else {
+        showToast("Nada novo no banco por enquanto", {
+          variant: "info",
+          description: "O banco pode levar alguns minutos pra mandar. O PAR. confere de novo sozinho quando você abrir o app.",
+        });
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível pedir a atualização.");
     } finally {

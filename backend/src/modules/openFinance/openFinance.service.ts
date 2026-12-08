@@ -3,7 +3,7 @@ import { requireGroupId } from "../groups/groups.service";
 import { previewBankRows } from "../statements/statements.service";
 import type { ParsedStatementRow } from "../../utils/statementParser";
 import { pluggy, pluggyConfigured, type PluggyAccount, type PluggyTransaction } from "../../utils/pluggy";
-import { deleteItem, findItem, findItemsByUser, markSynced, saveItem, savePending, type OpenFinanceItem } from "./openFinance.repository";
+import { claimSync, deleteItem, findItem, findItemsByUser, markSynced, saveItem, savePending, type OpenFinanceItem } from "./openFinance.repository";
 import { INBOX_LINES, notifyUser, type InboxLine } from "../notifications/notifications.service";
 import { formatBRL } from "../../utils/money";
 import { AutoLineNotFoundError, autoImportRows, ensureAuto, notifyAutoAsks, setAutoAccount } from "./autoImport";
@@ -185,13 +185,19 @@ export class OpenFinanceRefreshError extends Error {}
 // Pluggy manda o aviso (webhook) e o sininho conta os lançamentos novos.
 export async function refreshBankConnection(userId: string, email: string, itemId: string) {
   requireAccess(email);
-  await requireOwnItem(userId, itemId);
+  const item = await requireOwnItem(userId, itemId);
+  // Pede pro Pluggy buscar no banco; se ele recusar (o Meu Pluggy às vezes
+  // recusa), segue e busca o que já está lá.
+  const refreshed = await pluggy.updateItem(itemId).then(
+    () => true,
+    () => false
+  );
   try {
-    await pluggy.updateItem(itemId);
+    const { imported } = await syncItem(item);
+    return { ok: true, refreshed, imported };
   } catch (err) {
     throw new OpenFinanceRefreshError(err instanceof Error ? err.message : String(err));
   }
-  return { ok: true };
 }
 
 export async function setBankAutoAccount(userId: string, email: string, itemId: string, accountId: unknown) {
@@ -284,6 +290,15 @@ export async function processPluggyEvent(body: unknown): Promise<void> {
   if (typeof event.itemId !== "string") return;
   const item = await findItem(event.itemId);
   if (!item) return;
+  await syncItem(item);
+}
+
+// Busca no Pluggy o que tem de novo nessa conexão: conta corrente entra
+// sozinha no saldo; cartão fica esperando revisão. Chamado pelo aviso do
+// Pluggy, ao abrir o app e pelo "Atualizar agora" -- o aviso do Meu Pluggy
+// nem sempre chega, então o app não depende só dele.
+export async function syncItem(item: OpenFinanceItem): Promise<{ imported: number }> {
+  let imported = 0;
   const all = await pluggy.listAccounts(item.itemId);
   // Conta corrente: lança sozinho no saldo e só pergunta a categoria do que
   // não conhece. Cartão (e conta corrente sem automático): segue esperando
@@ -297,7 +312,8 @@ export async function processPluggyEvent(body: unknown): Promise<void> {
     const from = auto.since > daysAgo(AUTO_LOOKBACK_DAYS) ? auto.since : daysAgo(AUTO_LOOKBACK_DAYS);
     const rows: ParsedStatementRow[] = [];
     for (const account of bank) rows.push(...toStatementRows(await pluggy.listTransactions(account.id, from), account));
-    const { asks } = await autoImportRows(item, auto, rows);
+    const { created, asks } = await autoImportRows(item, auto, rows);
+    imported = created;
     await notifyAutoAsks(item, asks);
   }
   const { counts: accounts, rows } = await pendingForItem(item, all.filter((account) => !bank.includes(account)));
@@ -325,16 +341,44 @@ export async function processPluggyEvent(body: unknown): Promise<void> {
       { lines, more: Math.max(0, total - lines.length) }
     );
   }
+  return { imported };
+}
+
+const SYNC_GAP_MS = 10 * 60 * 1000;
+const SYNC_WAIT_MS = 8000;
+
+// Ao abrir o app: pergunta ao Pluggy (no máximo a cada 10 min por conexão) e
+// espera um pouco pela resposta; o que demorar termina sozinho depois.
+async function syncOnOpen(items: OpenFinanceItem[]): Promise<{ imported: number; synced: boolean }> {
+  let imported = 0;
+  let synced = false;
+  await Promise.all(
+    items.map(async (item) => {
+      if (!(await claimSync(item.itemId, SYNC_GAP_MS).catch(() => false))) return;
+      synced = true;
+      const run = syncItem(item)
+        .then((result) => {
+          imported += result.imported;
+        })
+        .catch((err) => logError("open-finance-sync", err, { userId: item.userId }));
+      await Promise.race([run, new Promise((resolve) => setTimeout(resolve, SYNC_WAIT_MS))]);
+    })
+  );
+  return { imported, synced };
 }
 
 // Painel: quantos lançamentos do banco estão esperando revisão. Só lê o que
 // o aviso do Pluggy já contou (não chama o Pluggy a cada abertura do app).
 export async function getPendingSummary(userId: string, email: string) {
-  if (!canUseOpenFinance(email)) return { total: 0, banks: [] as string[] };
-  const items = await findItemsByUser(userId);
+  if (!canUseOpenFinance(email)) return { total: 0, banks: [] as string[], imported: 0 };
+  let items = await findItemsByUser(userId);
+  const { imported, synced } = await syncOnOpen(items);
+  if (synced) items = await findItemsByUser(userId);
   const waiting = items.filter((item) => (item.pending?.total ?? 0) > 0);
   return {
     total: waiting.reduce((sum, item) => sum + (item.pending?.total ?? 0), 0),
     banks: waiting.map((item) => item.connectorName),
+    // Lançamentos da conta corrente que acabaram de entrar sozinhos.
+    imported,
   };
 }

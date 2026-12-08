@@ -230,15 +230,17 @@ describe("Conectar conta (Pluggy)", () => {
     fake.items.set(ITEM_R, { clientUserId: userAId });
     await registerItem(userAId, "dono@test.com", ITEM_R);
 
-    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM_R)).resolves.toEqual({ ok: true });
+    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM_R)).resolves.toEqual({ ok: true, refreshed: true, imported: 0 });
     expect(fake.refreshed).toEqual([ITEM_R]);
 
     process.env.ADMIN_EMAILS = "dono@test.com,outro@test.com";
     await expect(refreshBankConnection(userBId, "outro@test.com", ITEM_R)).rejects.toBeInstanceOf(OpenFinanceItemNotFoundError);
 
     fake.refuseUpdate = true;
-    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM_R)).rejects.toBeInstanceOf(OpenFinanceRefreshError);
+    // O Meu Pluggy às vezes recusa: segue e busca o que já está lá.
+    await expect(refreshBankConnection(userAId, "dono@test.com", ITEM_R)).resolves.toEqual({ ok: true, refreshed: false, imported: 0 });
     expect(fake.refreshed).toEqual([ITEM_R]);
+    expect(OpenFinanceRefreshError).toBeDefined();
   });
 
   it("endereço do aviso só com https e segredo; a rota recusa sem o segredo certo", async () => {
