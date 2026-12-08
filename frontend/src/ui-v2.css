@@ -807,3 +807,19 @@ a.btn { text-decoration: none; }
 .ui-donut-center { padding: 2.6rem; }
 .ui-donut-center strong { font-size: 1rem; }
 .ui-donut .ui-donut-labels { font-size: 8px; }
+
+/* Linhas de lançamento com fundo pastel: entrada verdinha, saída rosada. */
+.ui-tx.is-flow-in, .ui-tx.is-flow-out,
+.transaction-row.is-flow-in, .transaction-row.is-flow-out {
+  border-radius: 12px;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  margin-left: -0.75rem;
+  margin-right: -0.75rem;
+  border-top-color: transparent;
+}
+.ui-tx + .ui-tx, .transaction-row + .transaction-row { margin-top: 4px; }
+.ui-tx.is-flow-in, .transaction-row.is-flow-in { background: #effaf4; }
+.ui-tx.is-flow-out, .transaction-row.is-flow-out { background: #fdf3f1; }
+:root[data-theme="dark"] .ui-tx.is-flow-in, :root[data-theme="dark"] .transaction-row.is-flow-in { background: rgba(15, 159, 110, 0.1); }
+:root[data-theme="dark"] .ui-tx.is-flow-out, :root[data-theme="dark"] .transaction-row.is-flow-out { background: rgba(232, 89, 12, 0.09); }

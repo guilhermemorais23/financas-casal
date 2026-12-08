@@ -1,3 +1,4 @@
+import { flowClass } from "../utils/flow";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
@@ -33,6 +34,7 @@ import {
 import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
 import { DATA_CHANGED_EVENT, whenWritesSettled } from "../utils/pendingWrites";
+import { INBOX_CHANGED_EVENT } from "../components/NotificationBell";
 import { paymentMethodLabel, type PaymentMethod } from "../utils/paymentMethod";
 import { initialOf } from "../utils/initial";
 import {
@@ -1149,7 +1151,7 @@ export function DashboardPage() {
                   <Fragment key={dayGroup.label}>
                     <li className="date-group-header">{dayGroup.label}</li>
                     {dayGroup.items.map((tx) => (
-                      <li key={tx.id} className={`transaction-row${leavingIds.has(tx.id) ? " is-leaving" : ""}`}>
+                      <li key={tx.id} className={`transaction-row${flowClass(tx)}${leavingIds.has(tx.id) ? " is-leaving" : ""}`}>
                         <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
                         <div className="transaction-info">
                           <span className="transaction-desc">
@@ -1708,8 +1710,16 @@ function useDashboardNudges(token: string | null, month: string, paused: boolean
   const [uncategorized, setUncategorized] = useState(0);
   useEffect(() => {
     if (!token || paused) return;
-    apiRequest<{ total: number; banks: string[] }>("/open-finance/pending", { token })
-      .then(setBank)
+    apiRequest<{ total: number; banks: string[]; imported?: number }>("/open-finance/pending", { token })
+      .then((res) => {
+        setBank(res);
+        // Ao abrir, o PAR. foi buscar no banco e entrou coisa nova: atualiza o
+        // saldo e o sininho.
+        if (res.imported) {
+          window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+          window.dispatchEvent(new Event(INBOX_CHANGED_EVENT));
+        }
+      })
       .catch(() => setBank({ total: 0, banks: [] }));
     apiRequest<{ count: number }>(`/transactions/uncategorized?month=${month}`, { token })
       .then((res) => setUncategorized(res.count))

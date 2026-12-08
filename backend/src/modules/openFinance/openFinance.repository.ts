@@ -16,6 +16,8 @@ export interface OpenFinanceItem {
   // Lançamento automático (conta corrente): em qual conta do PAR. entra, a
   // partir de que dia, e os ids do Pluggy já vistos (pra não lançar duas vezes).
   auto?: OpenFinanceAuto;
+  // Última vez que o PAR. foi perguntar ao Pluggy (sem esperar o aviso).
+  lastSyncAt?: number;
 }
 
 export interface OpenFinanceAuto {
@@ -61,6 +63,20 @@ export async function claimAutoIds(itemId: string, ids: string[]): Promise<strin
     const fresh = [...new Set(ids)].filter((id) => !seen.has(id));
     if (fresh.length) tx.update(ref, { "auto.seen": [...(auto.seen ?? []), ...fresh].slice(-1000) });
     return fresh;
+  });
+}
+
+// Vez de perguntar ao Pluggy: no máximo uma a cada `gapMs` por conexão
+// (abrir o app várias vezes não sai chamando o banco toda hora).
+export async function claimSync(itemId: string, gapMs: number): Promise<boolean> {
+  const ref = col.doc(itemId);
+  return db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) return false;
+    const last = (snap.get("lastSyncAt") as number | undefined) ?? 0;
+    if (Date.now() - last < gapMs) return false;
+    tx.update(ref, { lastSyncAt: Date.now() });
+    return true;
   });
 }
 

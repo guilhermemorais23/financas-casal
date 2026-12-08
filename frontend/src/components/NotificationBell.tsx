@@ -123,6 +123,7 @@ export interface InboxItem {
 }
 
 const REFRESH_GAP_MS = 2 * 60 * 1000;
+export const INBOX_CHANGED_EVENT = "par:inbox-changed";
 
 export function timeAgo(createdAt: number, now = Date.now()): string {
   const minutes = Math.max(0, Math.round((now - createdAt) / 60000));
@@ -207,11 +208,15 @@ export function NotificationBell({ className = "" }: { className?: string }) {
     function onFocus() {
       if (document.visibilityState === "visible") load();
     }
+    // Entrou lançamento do banco agora: pode ter pergunta nova no sino.
+    const onInbox = () => load(true);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
+    window.addEventListener(INBOX_CHANGED_EVENT, onInbox);
     return () => {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener(INBOX_CHANGED_EVENT, onInbox);
     };
   }, [load]);
 
