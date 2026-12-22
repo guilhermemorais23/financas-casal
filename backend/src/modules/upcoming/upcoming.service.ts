@@ -1,3 +1,4 @@
+import type { CardColor } from "../cards/cards.repository";
 import { listCards, type CardWithSummary } from "../cards/cards.service";
 import { listDebts } from "../debts/debts.service";
 import { listLoans, todayInBrazil } from "../loans/loans.service";
@@ -223,7 +224,7 @@ export interface BillItem {
   // Sem valor certo: o último valor pago, pra sugerir no "Já paguei".
   lastPaidAmount?: number | null;
   link: string;
-  card?: { closingDay: number; limitFree: number | null; ownerUserId: string | null; name: string };
+  card?: { closingDay: number; limitFree: number | null; ownerUserId: string | null; name: string; color: CardColor | null };
   debt?: { installmentNumber: number; installmentsCount: number; paidCount: number; remainingAmount: number };
 }
 
@@ -269,7 +270,7 @@ export async function getBillsOverview(userId: string): Promise<BillsOverview> {
         isPaid,
         pay: { type: "card", cardId: card.id, month },
         link: "/cards",
-        card: { closingDay: card.closingDay, limitFree, ownerUserId: card.ownerUserId, name: card.name },
+        card: { closingDay: card.closingDay, limitFree, ownerUserId: card.ownerUserId, name: card.name, color: card.color },
       });
     const statement = card.currentStatement;
     for (const release of otherOpenStatements(card, inWindow)) {

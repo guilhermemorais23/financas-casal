@@ -181,7 +181,27 @@ const pct = (part: number, total: number) => {
   return value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`;
 };
 
-export function CategoryDonutCard({ rows, total }: { rows: { name: string; total: number }[]; total: number }) {
+export interface DonutSlice {
+  name: string;
+  total: number;
+  color: string;
+  // As categorias que estão na fatia (várias, no "Outros").
+  names: string[];
+}
+
+// onPick: tocar numa fatia ou na legenda abre os gastos dela (Par). Sem ele,
+// tocar só destaca a fatia (Análises).
+export function CategoryDonutCard({
+  rows,
+  total,
+  onPick,
+  children,
+}: {
+  rows: { name: string; total: number }[];
+  total: number;
+  onPick?: (slice: DonutSlice) => void;
+  children?: ReactNode;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const top = rows.slice(0, 5);
   const rest = rows.slice(5).reduce((sum, row) => sum + row.total, 0);
@@ -198,14 +218,24 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
     return share >= 0.08 ? { i, x: 80 + r * Math.cos(mid), y: 80 + r * Math.sin(mid), text: pct(slice.total, total) } : null;
   });
   const shown = active !== null ? slices[active] : null;
+  function pick(i: number) {
+    if (!onPick) {
+      setActive(active === i ? null : i);
+      return;
+    }
+    const names = i < top.length ? [top[i].name] : rows.slice(5).map((row) => row.name);
+    onPick({ ...slices[i], color: CATEGORY_COLORS[i % CATEGORY_COLORS.length], names });
+  }
   return (
     <section className="card" aria-label="Gastos por categoria">
-      <div className="ui-card-head">
-        <h2>
-          <Icon name="tag" />
-          Gastos por categoria
-        </h2>
-      </div>
+      {!onPick && (
+        <div className="ui-card-head">
+          <h2>
+            <Icon name="tag" />
+            Gastos por categoria
+          </h2>
+        </div>
+      )}
       {total <= 0 ? (
         <p className="ui-muted">Nenhum gasto neste mês ainda.</p>
       ) : (
@@ -228,7 +258,7 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
                     strokeDashoffset={-offset}
                     opacity={active !== null && active !== i ? 0.45 : 1}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => setActive(active === i ? null : i)}
+                    onClick={() => pick(i)}
                     style={{ cursor: "pointer" }}
                   />
                 );
@@ -256,11 +286,26 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
               ) : (
                 <>
                   <strong>{formatCurrency(total)}</strong>
-                  <small>Total gasto</small>
+                  <small>{onPick ? "Toque para abrir" : "Total gasto"}</small>
                 </>
               )}
             </div>
           </div>
+          {onPick ? (
+            <ul className="ui-cats">
+              {slices.map((slice, i) => (
+                <li key={slice.name + i}>
+                  <button type="button" onClick={() => pick(i)}>
+                    <i style={{ background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }} />
+                    <span>
+                      <strong>{slice.name}</strong>
+                      <small>{formatCurrency(slice.total)}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
           <ul className="ui-legend">
             {slices.map((slice, i) => (
               <li
@@ -276,8 +321,10 @@ export function CategoryDonutCard({ rows, total }: { rows: { name: string; total
               </li>
             ))}
           </ul>
+          )}
         </div>
       )}
+      {children}
     </section>
   );
 }

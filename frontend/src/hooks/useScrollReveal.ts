@@ -1,7 +1,7 @@
 import { useEffect, type RefObject } from "react";
 
 // O que entra suave quando a tela desce: cards, dias do extrato e linhas de conta.
-const REVEAL = ".ui-day, .card, .bill-row, .ui-card-tile-box";
+const REVEAL = ".ui-day, .ui-sec, .card, .bill-row, .ui-card-tile-box";
 
 // Ao descer a tela, o que ainda não tinha aparecido sobe um pouquinho enquanto
 // entra. Nada fica escondido esperando: a animação só roda no momento em que

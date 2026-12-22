@@ -477,26 +477,6 @@ a.btn { text-decoration: none; }
 }
 
 /* ---- Par: card azul do saldo do casal ------------------------------------- */
-.ui-par-hero {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-  padding: 1.5rem 1.6rem;
-  border-radius: var(--radius);
-  background: var(--band-gradient), radial-gradient(circle at 85% 30%, rgba(255, 255, 255, 0.18), transparent 50%);
-  background-blend-mode: normal;
-  color: #fff;
-  box-shadow: 0 14px 34px -16px rgba(37, 99, 235, 0.75);
-  overflow: hidden;
-  position: relative;
-}
-.ui-par-hero::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 260px; height: 160px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); }
-.ui-par-hero > div { display: grid; gap: 0.15rem; position: relative; z-index: 1; }
-.ui-par-hero span { font-size: 0.9rem; opacity: 0.9; }
-.ui-par-hero strong { font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.ui-par-hero small { opacity: 0.8; }
-.ui-par-hero-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; background: rgba(255, 255, 255, 0.16); flex: none; position: relative; z-index: 1; }
-.ui-par-hero-icon .icon { width: 34px; height: 34px; }
 .ui-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 0.72rem; font-weight: 800; }
 .ui-due { font-weight: 600; }
 .ui-due.is-late { color: var(--bad-ink); }
@@ -504,9 +484,6 @@ a.btn { text-decoration: none; }
 .par-title-row { display: flex; align-items: center; gap: 0.75rem; }
 
 /* ---- Contas: abas em pílula, cartões e lista ------------------------------ */
-.bills-page .bills-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; border: 0; background: none; padding: 0; }
-.bills-page .bills-tab { border-radius: 999px; padding: 0.5rem 1.1rem; background: var(--color-card); border: var(--card-border); box-shadow: var(--card-shadow); color: var(--color-text); font-weight: 600; text-decoration: none; }
-.bills-page .bills-tab.active { background: #2563eb; color: #fff; border-color: #2563eb; }
 .ui-card-tiles-wrap .ui-card-head { margin-bottom: 0.6rem; }
 .ui-card-tiles-wrap .ui-card-head a { display: inline-flex; align-items: center; gap: 0.25rem; text-decoration: none; }
 .ui-card-tiles-wrap .ui-card-head a .icon { width: 14px; height: 14px; }
@@ -519,25 +496,11 @@ a.btn { text-decoration: none; }
 .ui-card-tile-line { font-size: 0.85rem; opacity: 0.92; font-variant-numeric: tabular-nums; }
 .ui-card-tile-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); overflow: hidden; margin-top: 0.3rem; }
 .ui-card-tile-bar i { display: block; height: 100%; border-radius: 999px; background: #fff; }
-.bills-page .bills-filters { display: flex; gap: 0.45rem; flex-wrap: wrap; }
-.bills-page .bills-filter { border-radius: 999px; }
-.bills-page .bills-filter.active { background: #0f1f45; border-color: #0f1f45; color: #fff; }
-.bills-page .bills-list { background: var(--color-card); border: var(--card-border); box-shadow: var(--card-shadow); border-radius: var(--radius); padding: 0 1rem; }
-.bills-page .bills-section-title.late { color: var(--bad-ink); }
-.bills-page .bills-section:has(.bills-section-title.late) .bill-row { background: var(--bad-bg); margin-inline: -1rem; padding-inline: 1rem; }
-.bills-page .bill-row-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--coffee-100); color: var(--coffee-500); display: grid; place-items: center; }
-.bills-page .bill-pay { border-radius: 999px; padding: 0.4rem 1rem; background: var(--color-card); border: 1px solid #c7d6fb; color: #2563eb; font-weight: 700; }
-.bills-page .bill-pay:hover { background: #2563eb; color: #fff; }
-.bills-page .bill-pay.done { background: var(--good-bg); color: var(--good-ink); border-color: transparent; }
 @media (min-width: 1024px) {
   .app-topnav .group-switcher { background: rgba(255, 255, 255, 0.08) !important; color: #fff !important; border-color: rgba(255, 255, 255, 0.12) !important; }
   .app-topnav .group-switcher-chevron { color: rgba(226, 232, 240, 0.7); }
   .app-topnav .group-switcher-emoji { background: rgba(255, 255, 255, 0.12); }
 }
-.bills-page .bills-tab { flex: 0 0 auto; }
-.bills-page .bill-row { padding-block: 0.15rem; }
-.bills-page .bill-row-main { padding-block: 0.55rem; }
-.bills-page .bill-row-side { padding-block: 0.45rem; gap: 0.25rem; }
 
 /* ---- Lançar: segue o tema do aparelho (claro ou escuro) ------------------- */
 .ui-tx-form {
@@ -826,17 +789,7 @@ a.btn { text-decoration: none; }
 
 /* ---- Celular: organização e praticidade (dez/2026) ------------------------ */
 /* Par: o mês em uma linha dentro do card azul. */
-.ui-par-hero { flex-wrap: wrap; }
-.ui-par-month { position: relative; z-index: 1; flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin: 0; padding-top: 0.9rem; border-top: 1px solid var(--band-line); }
-.ui-par-month div { min-width: 0; }
-.ui-par-month dt, .ui-period dt { font-size: 0.75rem; }
-.ui-par-month dt { opacity: 0.85; }
-.ui-par-month dd, .ui-period dd { margin: 0.1rem 0 0; font-weight: 700; font-size: clamp(0.82rem, 3.9vw, 1.1rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 560px) {
-  .ui-par-hero { padding: 1.1rem; gap: 0.9rem; }
-  .ui-par-hero-icon { width: 48px; height: 48px; border-radius: 14px; }
-  .ui-par-hero-icon .icon { width: 26px; height: 26px; }
-  .ui-par-hero > div { flex: 1; min-width: 0; }
 }
 
 /* Transações: o período numa linha e os filtros atrás de um botão. */
@@ -852,13 +805,7 @@ a.btn { text-decoration: none; }
 .ui-tx-main strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 
 /* Contas: um número só em cima, a lista logo depois. */
-.bills-topay { display: grid; gap: 0.1rem; }
-.bills-topay strong { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
-  .bills-page .bills-tabs { flex-wrap: nowrap; gap: 0.35rem; }
-  .bills-page .bills-tab { flex: 1 1 auto; padding: 0.5rem 0.55rem; font-size: 0.85rem; }
-  .bills-page .bills-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem; }
-  .bills-page .bills-filter { flex: none; }
 }
 /* "Empréstimos" é mais comprido que os outros: o espaço acompanha o texto. */
 .bills-tab { flex: 1 1 auto; padding-inline: 0.35rem; }
@@ -940,12 +887,120 @@ a.btn { text-decoration: none; }
   .ui-tx-main small { white-space: normal; overflow: visible; }
 }
 
+/* ---- Desenho do Painel: topo azul com arco, blocos e linhas de tocar ------ */
+.arc-hero { background: var(--band-bg); color: #fff; border-radius: 26px; padding: 1.5rem 1.35rem 1.35rem; }
+.arc-hero-arc { position: relative; max-width: 320px; margin: 0 auto; }
+.arc-hero-arc svg { display: block; width: 100%; overflow: visible; }
+.arc-hero-arc path { fill: none; stroke: #fff; stroke-width: 16; stroke-linecap: round; transition: stroke-dashoffset 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.arc-hero-arc .is-track { stroke: rgba(255, 255, 255, 0.24); }
+.arc-hero-arc > div { position: absolute; inset: auto 0 0; text-align: center; }
+.arc-hero h1 { margin: 0; font-size: 0.94rem; font-weight: 500; letter-spacing: 0; color: inherit; opacity: 0.94; }
+.arc-hero-arc strong { display: block; font-size: 2.1rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arc-hero-arc p { margin: 0 auto; max-width: 15rem; font-size: 0.86rem; line-height: 1.3; opacity: 0.94; }
+.arc-hero-figures { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); max-width: 420px; margin: 1.15rem auto 0; }
+.arc-hero-figures > div { text-align: center; padding: 0 0.3rem; }
+.arc-hero-figures > div + div { border-left: 1px solid rgba(255, 255, 255, 0.24); }
+.arc-hero-figures dt { font-size: 0.8rem; opacity: 0.94; }
+.arc-hero-figures dd { margin: 0; font-size: 1.02rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.arc-hero-pill { display: flex; align-items: center; gap: 0.65rem; width: 100%; max-width: 420px; min-height: 50px; margin: 1.1rem auto 0; padding: 0.7rem 1rem; border: 0; border-radius: 18px; background: #fff; color: #0f172a; font: inherit; font-size: 0.92rem; text-align: left; }
+.arc-hero-pill + .arc-hero-pill { margin-top: 0.5rem; }
+.arc-hero-pill > span { flex: 1; min-width: 0; line-height: 1.3; }
+.arc-hero-pill .icon { width: 20px; height: 20px; flex: none; color: #2563eb; }
+.icon.is-right { transform: rotate(-90deg); }
+button.arc-hero-pill { cursor: pointer; }
+
+.ui-sec { display: grid; gap: 0.6rem; min-width: 0; }
+.ui-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-inline: 0.2rem; }
+.ui-sec-head h2 { margin: 0; font-size: 1.1rem; letter-spacing: -0.01em; }
+.ui-sec-head a, .ui-sec-head button { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; margin-block: -0.6rem; padding: 0 0 0 0.75rem; border: 0; background: none; color: var(--coffee-500); font: inherit; font-size: 0.88rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+.ui-sec-head .icon { width: 15px; height: 15px; }
+.ui-sec > .card { max-width: none; width: 100%; margin: 0; padding: 1rem 1.1rem; border-radius: 22px; min-width: 0; }
+
+.ui-rows { list-style: none; margin: 0; padding: 0; }
+.ui-rows > li + li { border-top: 1px solid var(--color-border); }
+.ui-rows > li.is-leaving { opacity: 0; transition: opacity 0.28s; }
+.ui-row { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 62px; padding: 0.65rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: none; }
+button.ui-row { cursor: pointer; }
+.ui-rows > li:first-child > .ui-row { padding-top: 0.2rem; }
+.ui-rows > li:last-child > .ui-row { padding-bottom: 0.2rem; }
+.ui-row > .transaction-icon, .ui-row > .ui-chip-icon { flex: none; width: 42px; height: 42px; border-radius: 14px; margin: 0; }
+.ui-row-text { display: grid; flex: 1; min-width: 0; }
+.ui-row-text strong { font-size: 0.94rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.ui-row-text small { color: var(--color-text-muted); font-size: 0.8rem; }
+.ui-row-text small.is-late { color: var(--bad-ink); }
+.ui-row-text small.is-soon { color: var(--warn-ink); }
+.ui-row > b { font-size: 0.94rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-row > b.is-income { color: var(--good-ink); }
+.ui-plastic { position: relative; flex: none; width: 42px; height: 29px; border-radius: 7px; }
+.ui-plastic::after { content: ""; position: absolute; left: 6px; top: 8px; width: 9px; height: 7px; border-radius: 2px; background: #f5d88a; }
+.ui-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; border: 0; background: none; color: var(--coffee-500); font: inherit; font-size: 0.88rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+.ui-sec > .card > .ui-more { margin-bottom: -0.6rem; }
+
+.ui-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.ui-type.card { display: grid; align-content: start; gap: 0.1rem; max-width: none; margin: 0; padding: 1rem; border-radius: 22px; color: var(--color-text); text-decoration: none; min-width: 0; }
+.ui-type .ui-chip-icon { margin-bottom: 0.55rem; }
+.ui-type strong { font-size: 0.95rem; }
+.ui-type small { color: var(--color-text-muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.ui-type small.is-late { color: var(--bad-ink); }
+@media (min-width: 900px) { .ui-types { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+
+.ui-payers { list-style: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6rem 1.2rem; margin: 0 0 0.8rem; padding: 0; }
+.ui-payers small { display: flex; align-items: center; gap: 0.4rem; color: var(--color-text-muted); font-size: 0.82rem; }
+.ui-payers i { width: 9px; height: 9px; border-radius: 3px; }
+.ui-payers strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.ui-cats { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 0.5rem; margin: 0; padding: 0; width: 100%; }
+.ui-cats button { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 48px; padding: 0.3rem; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ui-cats i { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+.ui-cats span { display: grid; min-width: 0; }
+.ui-cats strong { font-size: 0.88rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ui-cats small { color: var(--color-text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.ui-budget-line { display: grid; gap: 0.4rem; margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--color-border); font-size: 0.9rem; }
+.ui-budget-line p { display: flex; justify-content: space-between; gap: 0.75rem; margin: 0; }
+.ui-budget-line a { color: var(--coffee-500); font-weight: 700; text-decoration: none; }
+.ui-budget-line .ui-bar { display: block; }
+.ui-budget-line small { color: var(--color-text-muted); }
+.ui-sec > .ui-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 1rem; }
+.ui-ring { display: grid; justify-items: center; text-align: center; color: var(--color-text); text-decoration: none; font-size: 0.92rem; min-width: 0; }
+.ui-ring-art { position: relative; display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 0.5rem; }
+.ui-ring-art svg:first-child { position: absolute; inset: 0; }
+.ui-ring-art circle { fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; }
+.ui-ring-art .is-track { stroke: var(--tan-track); }
+.ui-ring-art .icon { width: 26px; height: 26px; }
+.ui-ring strong { font-weight: 600; overflow-wrap: anywhere; }
+.ui-ring small { color: var(--color-text-muted); }
+
+.ui-detail { display: grid; gap: 0.5rem; min-width: 0; }
+.ui-detail h2 { margin: 0; padding-right: 2.5rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.ui-detail p { margin: 0; }
+.ui-detail-value { font-size: 1.8rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ui-detail .btn { margin: 0.6rem 0 0; width: 100%; min-height: 50px; }
+.ui-detail .ui-rows { margin-top: 0.4rem; }
+.ui-detail-split { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.ui-detail .split-status-pill { flex: none; min-height: 36px; padding-inline: 0.85rem; font-size: 0.82rem; }
+.ui-detail .split-status-pill:not(.settled) { background: var(--warn-bg); color: var(--warn-ink); border-color: currentColor; }
+.ui-actions { display: grid; margin-top: 0.4rem; }
+.ui-actions button { display: flex; align-items: center; gap: 0.8rem; min-height: 52px; padding: 0; border: 0; border-top: 1px solid var(--color-border); background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ui-actions .icon { width: 20px; height: 20px; color: var(--color-text-muted); }
+.ui-actions .is-danger, .ui-actions .is-danger .icon { color: var(--bad-ink); }
+
+.ui-stack:has(> .arc-hero) { gap: 1.6rem; }
+.ui-sec .ui-donut { width: min(100%, 232px); height: auto; aspect-ratio: 1; }
+
+/* No celular o topo azul começa na barra de cima e vai de borda a borda. */
+@media (max-width: 720px) {
+  .arc-hero { margin: calc(var(--main-pad-top, 1.25rem) * -1) calc(var(--main-pad-x, 1.25rem) * -1) 0; border-radius: 0 0 32px 32px; padding: 0.75rem 1.25rem 1.25rem; }
+  .app-shell-nav:has(.arc-hero) .app-mobile-topbar { background: var(--band-bg); border-bottom-color: transparent; color: #fff; --color-text: #fff; --color-text-muted: rgba(255, 255, 255, 0.86); --color-brand-accent: #fff; }
+  .app-shell-nav:has(.arc-hero) .app-mobile-topbar .group-switcher { background: rgba(255, 255, 255, 0.16) !important; border-color: transparent !important; color: #fff !important; box-shadow: none; }
+}
+@media (max-width: 720px) { .app-shell-nav:has(.arc-hero) .topbar-avatar .app-sidebar-avatar { background: #fff; color: #1d4ed8; } }
+@media (prefers-reduced-motion: reduce) { .arc-hero-arc path { transition: none; } }
+
 /* ---- Toque e movimento ---------------------------------------------------- */
 /* Tudo que se toca afunda um pouco e volta; no mouse, sobe de leve. */
 .btn, .btn-icon, .link-button, .segmented-option, .filter-chip, .bills-tab, .bills-filter, .bills-add-link, .bill-pay,
 .ui-tabs button, .ui-type-toggle button, .ui-pay-chips button, .ui-payer-chips button, .ui-tag-chips button, .ui-filter-toggle,
 .more-options-toggle, .onboarding-choice, .ui-card-tile, .group-switcher, .topbar-avatar, .notif-bell, .app-bottom-nav-link, .app-bottom-nav-add,
-.bill-row-main, .loan-row-main, .more-tile, .launch-menu button, .launch-menu a, a.card {
+.bill-row-main, .ui-row, .ui-cats button, .arc-hero-pill, .loan-row-main, .more-tile, .launch-menu button, .launch-menu a, a.card {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
@@ -954,7 +1009,7 @@ a.btn { text-decoration: none; }
 .ui-tabs button:active, .ui-type-toggle button:active, .ui-pay-chips button:active, .ui-payer-chips button:active, .ui-tag-chips button:active,
 .ui-filter-toggle:active, .group-switcher:active, .launch-menu button:active, .launch-menu a:active { transform: scale(0.94); transition-duration: 0.08s; }
 .btn-icon:active, .topbar-avatar:active, .notif-bell:active, .app-bottom-nav-link:active { transform: scale(0.86); transition-duration: 0.08s; }
-.more-options-toggle:active, .onboarding-choice:active, .ui-card-tile:active, .bill-row-main:active, .loan-row-main:active, a.card:active { transform: scale(0.98); transition-duration: 0.08s; }
+.more-options-toggle:active, .onboarding-choice:active, .ui-card-tile:active, .bill-row-main:active, button.ui-row:active, a.ui-row:active, .ui-cats button:active, button.arc-hero-pill:active, .loan-row-main:active, a.card:active { transform: scale(0.98); transition-duration: 0.08s; }
 @media (hover: hover) {
   .btn:hover:not(:disabled):not(:active), .bill-pay:hover:not(:active), .ui-card-tile:hover:not(:active) { transform: translateY(-2px); }
   .btn-primary:hover:not(:disabled) { box-shadow: 0 10px 22px -12px rgba(37, 99, 235, 0.9); }
