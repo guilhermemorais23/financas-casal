@@ -1,26 +1,41 @@
 // ============================================================================
 // TRANSAÇÕES: tudo o que entrou e saiu no mês, agrupado por dia
 // ============================================================================
-// Busca, filtros (quem, categoria, conta, mês), os totais do que está na tela
-// e a lista por dia. Tocar no lápis abre a edição de sempre. Transferências
+// Tocar na linha abre a folha com os detalhes e o que dá pra fazer (editar,
+// repetir, ver comprovante, excluir). No celular: totais, busca e a lista, com
+// os filtros atrás de um botão. No PC: a lista em colunas e, do lado, os
+// totais e os filtros sempre à vista. Transferências
 // (cartão guardado, empréstimo, meta, entre contas) aparecem na lista mas não
 // contam como receita nem despesa.
 // Dados: /transactions?month= (até 500 por mês) e /groups/me (nomes).
 // ============================================================================
 import { bankName } from "../utils/bankName";
-import { flowClass } from "../utils/flow";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { EditTransactionModal, type EditableTransaction } from "../components/EditTransactionModal";
 import { EmptyState } from "../components/EmptyState";
-import { Icon } from "../components/Icon";
+import { useConfirm } from "../components/ConfirmDialog";
+import { Icon, type IconName } from "../components/Icon";
 import { openReceipt } from "../components/ReceiptControl";
 import { MonthPicker } from "../components/MonthPicker";
+import { Sheet } from "../components/Sheet";
+import { useToast } from "../components/ToastProvider";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { AppLayout } from "../layouts/AppLayout";
 import { currentMonthParam, formatCurrency, parseLocalDate } from "../utils/format";
+import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
+import {
+  canDeleteFromStatement,
+  canDeleteSecuredTransfer,
+  deleteConfirmBody,
+  isReadOnlyRow,
+  linkedHint,
+} from "../utils/linkedTransaction";
+import { paymentMethodLabel } from "../utils/paymentMethod";
+import { repeatHref } from "../utils/quickEntry";
 import { DATA_CHANGED_EVENT } from "../utils/pendingWrites";
 
 interface TxRow extends EditableTransaction {
@@ -31,6 +46,8 @@ interface TxRow extends EditableTransaction {
   loanId: string | null;
   securedCardId: string | null;
   transferKind: string | null;
+  goalId?: string | null;
+  recurringGroupId?: string | null;
   cardId?: string | null;
   tags?: string[];
 }
@@ -56,6 +73,10 @@ function dayLabel(date: string): string {
 
 export function TransactionsPage() {
   const { token, user } = useAuth();
+  const navigate = useNavigate();
+  const confirm = useConfirm();
+  const { showToast } = useToast();
+  const isDesktop = useIsDesktop();
   const [month, setMonth] = useState(currentMonthParam);
   const [rows, setRows] = useState<TxRow[] | null>(null);
   const [group, setGroup] = useState<GroupResponse | null>(null);
@@ -66,13 +87,19 @@ export function TransactionsPage() {
   const [accountId, setAccountId] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [editing, setEditing] = useState<TxRow | null>(null);
+  const [open, setOpen] = useState<TxRow | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setRows(null);
     apiRequest<TxRow[]>(`/transactions?month=${month}&limit=500`, { token })
-      .then((data) => alive && setRows(data))
+      .then((data) => {
+        if (!alive) return;
+        // Excluído há pouco e ainda dando pra desfazer: não volta pra lista.
+        setRows(data.filter((tx) => !isDeferredPending(`tx:${tx.id}`)));
+        setError(null);
+      })
       .catch((err) => alive && setError(err instanceof ApiError ? err.message : "Não deu pra carregar as transações."));
     return () => {
       alive = false;
@@ -132,173 +159,264 @@ export function TransactionsPage() {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [filtered]);
 
+  const signed = (tx: TxRow) => `${tx.transactionType === "income" ? "+" : "-"}${formatCurrency(Number(tx.amount))}`;
+  const spentOn = (items: TxRow[]) =>
+    items.reduce((sum, tx) => (tx.transactionType === "expense" && !isTransfer(tx) ? sum + Number(tx.amount) : sum), 0);
+
+  function clearFilters() {
+    setWho("");
+    setCategoryId("");
+    setAccountId("");
+  }
+
+  async function handleDelete(tx: TxRow) {
+    const confirmed = await confirm({
+      title: `Excluir “${bankName(tx.description)}”?`,
+      body: deleteConfirmBody(tx),
+      confirmLabel: "Excluir",
+    });
+    if (!confirmed) return;
+    setError(null);
+    const key = `tx:${tx.id}`;
+    const reload = () => setReloadKey((current) => current + 1);
+    setRows((current) => current?.filter((row) => row.id !== tx.id) ?? null);
+    scheduleDeferred(key, async () => {
+      try {
+        await apiRequest(`/transactions/${tx.id}`, { method: "DELETE", token });
+      } catch (err) {
+        showToast("Não foi possível excluir", { variant: "error", description: err instanceof ApiError ? err.message : undefined });
+        reload();
+      }
+    });
+    showToast(`“${bankName(tx.description)}” excluído`, {
+      actionLabel: "Desfazer",
+      onAction: () => {
+        if (cancelDeferred(key)) reload();
+      },
+    });
+  }
+
+  function actionsFor(tx: TxRow) {
+    const locked = isReadOnlyRow(tx) || Boolean(tx.transferKind);
+    const actions: { label: string; icon: IconName; danger?: boolean; run: () => void }[] = [];
+    if (!locked) actions.push({ label: "Editar", icon: "pencil", run: () => setEditing(tx) });
+    if (tx.cardId && tx.linkKind === "card_purchase") {
+      actions.push({ label: "Ver na fatura", icon: "card", run: () => navigate(`/cards/${tx.cardId}/fatura`) });
+    }
+    if (!locked) actions.push({ label: "Repetir hoje", icon: "repeat", run: () => navigate(repeatHref(tx)) });
+    if (tx.hasReceipt) {
+      actions.push({
+        label: "Ver comprovante",
+        icon: "file",
+        run: () => void openReceipt(token, tx.id).catch(() => setError("Não abriu o comprovante.")),
+      });
+    }
+    if ((!locked && canDeleteFromStatement(tx)) || canDeleteSecuredTransfer(tx)) {
+      actions.push({ label: "Excluir", icon: "trash", danger: true, run: () => void handleDelete(tx) });
+    }
+    return actions;
+  }
+
+  const search = (
+    <input
+      type="search"
+      aria-label="Buscar transações"
+      placeholder="Buscar"
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+    />
+  );
+
+  const filterFields = (
+    <>
+      <select aria-label="Quem" value={who} onChange={(e) => setWho(e.target.value)}>
+        <option value="">Todo mundo</option>
+        {(group?.members ?? []).map((member) => (
+          <option key={member.id} value={member.id}>
+            {memberName(member.id)}
+          </option>
+        ))}
+        {(group?.members.length ?? 0) > 1 && <option value="shared">Conta conjunta</option>}
+      </select>
+      <select aria-label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <option value="">Todas as categorias</option>
+        {categories.map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+        <option value="">Todas as contas</option>
+        {(group?.accounts ?? []).map((account) => (
+          <option key={account.id} value={account.id}>
+            {account.name}
+          </option>
+        ))}
+      </select>
+      {activeFilters > 0 && (
+        <button type="button" className="link-button" onClick={clearFilters}>
+          Limpar filtros
+        </button>
+      )}
+    </>
+  );
+
+  const period = (
+    <dl className="card ui-period" aria-label="Totais do período">
+      <div>
+        <dt>Entrou</dt>
+        <dd className="is-good">{formatCurrency(totals.income)}</dd>
+      </div>
+      <div>
+        <dt>Saiu</dt>
+        <dd>{formatCurrency(totals.expense)}</dd>
+      </div>
+    </dl>
+  );
+
+  function row(tx: TxRow) {
+    const place = isTransfer(tx) ? "Transferência" : (tx.categoryName ?? "Sem categoria");
+    const shared = tx.accountType === "joint";
+    // No celular, só diz de quem é quando não é seu.
+    const whose = shared ? "grupo" : tx.payerId !== user?.id ? memberName(tx.payerId) : null;
+    return (
+      <li key={tx.id}>
+        <button type="button" className="ui-row" onClick={() => setOpen(tx)}>
+          <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
+          <span className="ui-row-text">
+            <strong>{bankName(tx.description)}</strong>
+            <small>{!isDesktop && whose ? `${place}, ${whose}` : place}</small>
+          </span>
+          {isDesktop && <span className="tx-col">{shared ? "Compartilhado" : memberName(tx.payerId)}</span>}
+          {isDesktop && <span className="tx-col">{accountName(tx.accountId)}</span>}
+          <b className={tx.transactionType === "income" ? "is-income" : undefined}>{signed(tx)}</b>
+        </button>
+      </li>
+    );
+  }
+
+  const list = (
+    <>
+      {error && <p className="form-error">{error}</p>}
+      {rows === null && !error && <p className="ui-muted">Carregando…</p>}
+      {rows !== null && days.length === 0 && (
+        <div className="card">
+          <EmptyState art="receipt">{rows.length === 0 ? "Nada lançado neste mês ainda." : "Nada com esses filtros."}</EmptyState>
+        </div>
+      )}
+      {days.length > 0 && (
+        <div className="card tx-list">
+          {days.map(([date, items]) => (
+            <section key={date} aria-label={dayLabel(date)}>
+              <h2>
+                {dayLabel(date)}
+                {items.length > 1 && spentOn(items) > 0 && <small>{formatCurrency(spentOn(items))}</small>}
+              </h2>
+              <ul className="ui-rows">{items.map(row)}</ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
+  const openActions = open ? actionsFor(open) : [];
+
   return (
     <AppLayout wide>
-      <div className="page-stack ui-stack">
-        <div className="ui-page-head">
-          <div>
-            <h1>Transações</h1>
-            <p>Tudo o que entrou e saiu, dia a dia.</p>
-          </div>
-          <div className="ui-page-head-actions">
-            <MonthPicker value={month} onChange={setMonth} />
-            <Link to="/transactions/new" className="btn btn-primary btn-compact">
-              <Icon name="plus" />
-              Adicionar
-            </Link>
-          </div>
+      <div className="page-stack ui-stack transacoes">
+        <div className="tx-head">
+          <h1>Transações</h1>
+          {isDesktop && <div className="ui-filters" role="search">{search}</div>}
+          <MonthPicker value={month} onChange={setMonth} />
         </div>
 
-        <div className="ui-filters" role="search">
-          <input
-            type="search"
-            aria-label="Buscar transações"
-            placeholder="Buscar por nome, categoria ou marcação…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <button
-            type="button"
-            className={`ui-filter-toggle${activeFilters > 0 ? " active" : ""}`}
-            aria-expanded={showFilters}
-            onClick={() => setShowFilters((open) => !open)}
-          >
-            <Icon name="chevron" />
-            {activeFilters > 0 ? `Filtros (${activeFilters})` : "Filtros"}
-          </button>
-          {showFilters && (
+        {isDesktop ? (
+          <div className="tx-pc">
+            <div>{list}</div>
+            <aside>
+              {period}
+              <div className="card tx-pc-filters" role="group" aria-label="Filtros">
+                <h2>Filtrar</h2>
+                <div className="ui-filters">{filterFields}</div>
+              </div>
+            </aside>
+          </div>
+        ) : (
           <>
-          <select aria-label="Quem" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Todo mundo</option>
-            {(group?.members ?? []).map((member) => (
-              <option key={member.id} value={member.id}>
-                {memberName(member.id)}
-              </option>
-            ))}
-            {(group?.members.length ?? 0) > 1 && <option value="shared">Conta conjunta</option>}
-          </select>
-          <select aria-label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Categorias</option>
-            {categories.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <select aria-label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Contas</option>
-            {(group?.accounts ?? []).map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </select>
-          {activeFilters > 0 && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                setWho("");
-                setCategoryId("");
-                setAccountId("");
-              }}
-            >
-              Limpar filtros
-            </button>
-          )}
+            {period}
+            <div className="ui-filters" role="search">
+              {search}
+              <button
+                type="button"
+                className={`ui-filter-toggle${activeFilters > 0 ? " active" : ""}`}
+                aria-expanded={showFilters}
+                onClick={() => setShowFilters((current) => !current)}
+              >
+                <Icon name="sliders" />
+                {activeFilters > 0 ? `Filtros (${activeFilters})` : "Filtros"}
+              </button>
+              {showFilters && filterFields}
+            </div>
+            {list}
           </>
-          )}
-        </div>
-
-        <dl className="card ui-period" aria-label="Totais do período">
-          <div>
-            <dt>Entrou</dt>
-            <dd className="is-good">{formatCurrency(totals.income)}</dd>
-          </div>
-          <div>
-            <dt>Saiu</dt>
-            <dd>{formatCurrency(totals.expense)}</dd>
-          </div>
-          <div>
-            <dt>{totals.income < totals.expense ? "Faltou" : "Sobrou"}</dt>
-            <dd>{formatCurrency(Math.abs(totals.income - totals.expense))}</dd>
-          </div>
-        </dl>
-
-        {error && <p className="form-error">{error}</p>}
-        {rows === null && !error && <p className="ui-muted">Carregando…</p>}
-        {rows !== null && days.length === 0 && (
-          <div className="card">
-            <EmptyState art="receipt">{rows.length === 0 ? "Nada lançado neste mês ainda." : "Nada com esses filtros."}</EmptyState>
-          </div>
         )}
-
-        {days.map(([date, items]) => (
-          <section key={date} className="ui-day" aria-label={dayLabel(date)}>
-            <div className="ui-day-head">
-              <span>
-                <Icon name="file" /> {dayLabel(date)}
-              </span>
-              <small>
-                {items.length} {items.length === 1 ? "transação" : "transações"}
-              </small>
-            </div>
-            <div className="card">
-              {items.map((tx) => (
-                <div key={tx.id} className={`ui-tx${flowClass(tx)}`}>
-                  <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
-                  <span className="ui-tx-main">
-                    <strong>
-                      {bankName(tx.description)}
-                      {tx.hasReceipt && (
-                        <button
-                          type="button"
-                          className="ui-tx-clip link-button"
-                          aria-label={`Ver comprovante de ${tx.description}`}
-                          title="Ver comprovante"
-                          onClick={() => openReceipt(token, tx.id).catch(() => setError("Não abriu o comprovante."))}
-                        >
-                          {" "}
-                          <Icon name="file" />
-                        </button>
-                      )}
-                    </strong>
-                    <small>
-                      {isTransfer(tx) ? "Transferência" : (tx.categoryName ?? "Sem categoria")}
-                      {(tx.tags ?? []).length > 0 && ` · ${(tx.tags ?? []).map((tag) => `#${tag}`).join(" ")}`}
-                    </small>
-                  </span>
-                  <span className={`ui-tx-meta ui-tx-who${tx.accountType === "joint" ? " is-shared" : ""}`}>
-                    <Icon name={tx.accountType === "joint" ? "users" : "user"} />
-                    {tx.accountType === "joint" ? "Compartilhado" : memberName(tx.payerId)}
-                  </span>
-                  <span className="ui-tx-meta ui-tx-account">
-                    <Icon name="card" />
-                    {accountName(tx.accountId)}
-                  </span>
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-                    <span className={`ui-tx-amount${tx.transactionType === "income" ? " is-income" : ""}`}>
-                      {tx.transactionType === "income" ? "+ " : "- "}
-                      {formatCurrency(Number(tx.amount))}
-                    </span>
-                    {tx.linkKind === "card_purchase" && tx.cardId ? (
-                      <Link to={`/cards/${tx.cardId}/fatura`} className="ui-tx-edit" aria-label={`Ver ${tx.description} na fatura`} title="Ver na fatura">
-                        <Icon name="card" />
-                      </Link>
-                    ) : (
-                      !isTransfer(tx) && (
-                        <button type="button" className="ui-tx-edit" aria-label={`Editar ${tx.description}`} onClick={() => setEditing(tx)}>
-                          <Icon name="pencil" />
-                        </button>
-                      )
-                    )}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        ))}
       </div>
+
+      {open && (
+        <Sheet onClose={() => setOpen(null)} labelledBy="tx-title">
+          <div className="ui-detail">
+            <h2 id="tx-title">{bankName(open.description)}</h2>
+            <strong className="ui-detail-value">{signed(open)}</strong>
+            <dl className="tx-facts">
+              <div>
+                <dt>Quando</dt>
+                <dd>{dayLabel(open.occurredAt)}</dd>
+              </div>
+              <div>
+                <dt>Categoria</dt>
+                <dd>{isTransfer(open) ? "Transferência" : (open.categoryName ?? "Sem categoria")}</dd>
+              </div>
+              <div>
+                <dt>{open.transactionType === "income" ? "Quem recebeu" : "Quem pagou"}</dt>
+                <dd>{memberName(open.payerId)}{open.splitType === "equal" && ", dividido"}</dd>
+              </div>
+              <div>
+                <dt>Conta</dt>
+                <dd>
+                  {accountName(open.accountId)}
+                  {open.paymentMethod && `, ${paymentMethodLabel(open.paymentMethod)}`}
+                </dd>
+              </div>
+              {(open.tags ?? []).length > 0 && (
+                <div>
+                  <dt>Marcações</dt>
+                  <dd>{(open.tags ?? []).join(", ")}</dd>
+                </div>
+              )}
+            </dl>
+            {linkedHint(open) && <p className="ui-muted">{linkedHint(open)}</p>}
+            {openActions.length > 0 && (
+              <div className="ui-actions">
+                {openActions.map((action) => (
+                  <button
+                    key={action.label}
+                    type="button"
+                    className={action.danger ? "is-danger" : undefined}
+                    onClick={() => {
+                      setOpen(null);
+                      action.run();
+                    }}
+                  >
+                    <Icon name={action.icon} /> {action.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </Sheet>
+      )}
 
       {editing && (
         <EditTransactionModal

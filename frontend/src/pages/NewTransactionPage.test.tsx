@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { callsTo, onApi } from "../test/fakeApi";
 import { members } from "../test/fakeAuth";
-import { renderPage } from "../test/render";
+import { openDetails, renderPage } from "../test/render";
 import { NewTransactionPage } from "./NewTransactionPage";
 
 const CATEGORIES = [
@@ -40,20 +40,19 @@ describe("lançar", () => {
     await expect
       .poll(() => callsTo("GET", /^\/categories\/suggest\?/).map((c) => c.path))
       .toContain("/categories/suggest?description=supermercado&type=expense");
-    await expect.element(screen.getByRole("combobox", { name: /Categoria/ })).toHaveValue("cat-mercado");
+    await expect.element(screen.getByRole("button", { name: "Mercado" })).toHaveAttribute("aria-pressed", "true");
     await expect.element(screen.getByText("sugerida")).toBeVisible();
   });
 
   it("escolheu na mão: a sugestão não troca mais", async () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
-    const category = screen.getByRole("combobox", { name: /Categoria/ });
-    await expect.element(category.getByRole("option", { name: "Lazer" })).toBeInTheDocument();
-    await category.selectOptions("cat-lazer");
+    const category = screen.getByRole("button", { name: "Lazer" });
+    await category.click();
     await screen.getByLabelText("Com o quê").fill("supermercado");
     // Espera mais que o tempo da sugestão.
     await new Promise((resolve) => setTimeout(resolve, 600));
-    await expect.element(category).toHaveValue("cat-lazer");
+    await expect.element(category).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("sugerida").query()).toBeNull();
   });
 
@@ -62,6 +61,7 @@ describe("lançar", () => {
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await screen.getByLabelText("Valor (R$)").fill("80");
     await screen.getByLabelText("Com o quê").fill("Pizza");
+    await openDetails(screen);
     const split = screen.getByRole("button", { name: "Dividir com aisha" });
     await split.click();
     await expect.element(split).toHaveAttribute("aria-pressed", "true");
@@ -84,12 +84,44 @@ describe("lançar", () => {
     expect(callsTo("POST", "/transactions")[0].body).toMatchObject({ amount: 12.5, splitType: "none" });
   });
 
-  it("data, conta e como pagou já aparecem, sem abrir Mais opções", async () => {
+  it("no celular, data, conta e como pagou ficam numa linha; Mudar abre", async () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    await expect.element(screen.getByText("Você pagou, Eu")).toBeVisible();
+    expect(screen.getByLabelText("Data").query()).toBeNull();
+    await openDetails(screen);
     await expect.element(screen.getByLabelText("Data")).toBeVisible();
     await expect.element(screen.getByLabelText("Conta")).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Pix" })).toBeVisible();
+    await screen.getByRole("button", { name: "Pix" }).click();
+    await expect.element(screen.getByText("Hoje, no Pix")).toBeVisible();
+  });
+
+  it("no PC, tudo já aparece do lado", async () => {
+    setup();
+    const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new", width: 1280 });
+    await expect.element(screen.getByLabelText("Data")).toBeVisible();
     await expect.element(screen.getByRole("button", { name: "Crédito" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /Mudar/ }).query()).toBeNull();
+  });
+
+  it("com muitas categorias mostra sete; Mais abre todas e a escolhida fica à vista", async () => {
+    setup();
+    onApi("GET", "/categories", Array.from({ length: 12 }, (_, i) => ({ id: `cat-${i}`, name: `Tipo ${i}`, emoji: null, type: "expense" })));
+    const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    await expect.poll(() => screen.getByRole("button", { name: /^Tipo/ }).elements().length).toBe(7);
+    await screen.getByRole("button", { name: "Mais categorias" }).click();
+    await screen.getByRole("button", { name: "Tipo 11" }).click();
+    await expect.element(screen.getByRole("button", { name: "Tipo 11" })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => screen.getByRole("button", { name: /^Tipo/ }).elements().length).toBe(7);
+  });
+
+  it("sem valor, diz o que falta", async () => {
+    setup();
+    const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    await screen.getByLabelText("Valor (R$)").fill("0");
+    await screen.getByLabelText("Com o quê").fill("Café");
+    await screen.getByRole("button", { name: "Salvar despesa" }).click();
+    await expect.element(screen.getByText("Coloque o valor.")).toBeVisible();
+    expect(callsTo("POST", "/transactions").length).toBe(0);
   });
 });

@@ -75,6 +75,15 @@ export function recentDescriptions(userId: string, limit = 30): string[] {
     .map((entry) => entry.description);
 }
 
+// Categorias que a pessoa mais usa ao lançar, da mais usada pra menos.
+export function frequentCategories(userId: string): string[] {
+  const count = new Map<string, number>();
+  for (const { categoryId } of Object.values(readAll(userId))) {
+    if (categoryId) count.set(categoryId, (count.get(categoryId) ?? 0) + 1);
+  }
+  return [...count.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
 interface RepeatableTransaction {
   description: string;
   amount: string | number;

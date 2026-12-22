@@ -38,6 +38,11 @@ export async function renderPage(
   );
 }
 
+// Lançar no celular: abre a linha de resumo (data, conta, quem e como pagou).
+export async function openDetails(screen: Awaited<ReturnType<typeof renderPage>>) {
+  await screen.getByRole("button", { name: /Mudar/ }).click();
+}
+
 // Dois elementos se sobrepõem na tela? (retângulos que se cruzam)
 export function overlaps(a: Element, b: Element): boolean {
   const r1 = a.getBoundingClientRect();

@@ -6,6 +6,8 @@ import { Icon } from "../components/Icon";
 import { useSwipeDownToClose } from "../hooks/useSwipeDownToClose";
 import { useToast } from "../components/ToastProvider";
 import { PENDING_ID_PREFIX, saveTransactionInBackground } from "../utils/optimisticTransactions";
+import { CategoryPicker } from "../components/CategoryPicker";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { AppLayout } from "../layouts/AppLayout";
 import { formatCurrency, todayISO } from "../utils/format";
 import {
@@ -14,13 +16,13 @@ import {
   saveLastPaymentMethod,
   type PaymentMethod,
 } from "../utils/paymentMethod";
-import { recentDescriptions, rememberEntry, suggestFor } from "../utils/quickEntry";
+import { frequentCategories, recentDescriptions, rememberEntry, suggestFor } from "../utils/quickEntry";
 import {
   readCreditCardPreference,
   resolveCreditCardPreference,
   saveCreditCardPreference,
 } from "../utils/creditCardPreference";
-import { categoriesFor, defaultCategoryFor, parseTagsInput, withSubcategories, type CategoryType } from "../utils/categories";
+import { categoriesFor, defaultCategoryFor, parseTagsInput, type CategoryType } from "../utils/categories";
 import { useModules } from "../hooks/useModules";
 import { createdTransactionId, fileToReceiptDataUrl, ReceiptFileError } from "../utils/receiptFile";
 
@@ -59,6 +61,16 @@ interface CategoryRow {
   emoji: string | null;
   type?: CategoryType;
   parentId?: string | null;
+}
+
+// "Hoje", "Ontem" ou "15 de dezembro".
+function dayWord(date: string): string {
+  if (!date) return "Sem data";
+  const day = new Date(`${date}T00:00:00`);
+  const diff = Math.round((new Date(`${todayISO()}T00:00:00`).getTime() - day.getTime()) / 86_400_000);
+  if (diff === 0) return "Hoje";
+  if (diff === 1) return "Ontem";
+  return day.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
 }
 
 export function NewTransactionPage() {
@@ -133,6 +145,10 @@ export function NewTransactionPage() {
   // A categoria marcada veio de uma sugestão (mostra o selo "sugerida").
   const [categorySuggested, setCategorySuggested] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  // No celular: data, conta, quem e como pagou ficam numa linha de resumo.
+  const [showDetails, setShowDetails] = useState(false);
+  const isDesktop = useIsDesktop();
+  const [frequent] = useState(() => frequentCategories(user?.id ?? ""));
   const [knownDescriptions] = useState(() => recentDescriptions(user?.id ?? ""));
   const [payerId, setPayerId] = useState(user?.id ?? "");
   const [occurredAt, setOccurredAt] = useState(() => todayISO());
@@ -160,15 +176,35 @@ export function NewTransactionPage() {
   // No crédito a compra vai pro cartão: entra na fatura e já conta como gasto.
   const selectedCard = isCredit && cards.length > 0 ? cards.find((card) => card.id === cardChoice) ?? cards[0] : null;
   // O que já foi escolhido lá dentro, pra dar pra conferir sem abrir.
-  const moreOptionsSummary =
-    [
+  const moreChosen = [
       isRecurring ? "repete todo mês" : null,
       ...QUICK_TAGS.filter((tag) => quickTags.includes(tag.key)).map((tag) => tag.label.toLowerCase()),
       receipt ? "com comprovante" : null,
       isPrivate ? "privada" : null,
     ]
       .filter(Boolean)
-      .join(" · ") || "Repetir, marcar, comprovante";
+      .join(", ");
+  const moreOptionsSummary = moreChosen || "Repetir, marcar, comprovante";
+  // A linha de resumo: "Hoje, no Pix" e, embaixo, quem pagou e de qual conta.
+  const partner = members.length === 2 ? members.find((m) => m.id !== user?.id)?.displayName : null;
+  const payerName = payerId === user?.id ? "Você" : (members.find((m) => m.id === payerId)?.displayName ?? "Alguém");
+  const howLabel = selectedCard
+    ? `no cartão ${selectedCard.name}${!isRecurring && Number(installments) > 1 ? ` em ${installments}x` : ""}`
+    : paymentMethod
+      ? { pix: "no Pix", credit: "no crédito", debit: "no débito", cash: "em dinheiro" }[paymentMethod]
+      : null;
+  const summaryMain = [dayWord(occurredAt), howLabel].filter(Boolean).join(", ");
+  const summaryRest = [
+    members.length < 2
+      ? null
+      : splitType === "equal" && !isIncome && !selectedCard
+        ? `Dividido ${partner ? `com ${partner}` : "com o grupo"}`
+        : `${payerName} ${isIncome ? "recebeu" : "pagou"}`,
+    selectedCard ? null : accounts.find((account) => account.id === accountId)?.name,
+    moreChosen || null,
+  ]
+    .filter(Boolean)
+    .join(", ");
   // Só a prévia na tela -- a divisão de verdade (com o tratamento exato dos
   // centavos que sobram) é calculada no servidor pelo splitEvenly() quando o
   // lançamento é salvo.
@@ -349,7 +385,17 @@ export function NewTransactionPage() {
     const parsedAmount = parseMoney(amount);
     const parsedMonths = Number(recurringMonths);
     if (!description.trim() || !accountId || !payerId || !occurredAt || !(parsedAmount > 0)) {
-      setError("Preencha descrição, valor, conta e pagador.");
+      setError(
+        !(parsedAmount > 0)
+          ? "Coloque o valor."
+          : !description.trim()
+            ? isIncome
+              ? "Diga de onde veio."
+              : "Diga com o que foi o gasto."
+            : "Confira a data, a conta e quem pagou."
+      );
+      // O que falta pode estar na parte fechada.
+      if (!accountId || !payerId || !occurredAt) setShowDetails(true);
       return;
     }
     if (isRecurring && (!Number.isInteger(parsedMonths) || parsedMonths < 2 || parsedMonths > 36)) {
@@ -439,48 +485,361 @@ export function NewTransactionPage() {
     navigate("/dashboard");
   }
 
+  const typeToggle = (
+    <div className="ui-type-toggle" role="group" aria-label="Tipo">
+      <button
+        type="button"
+        className={`is-expense${!isIncome ? " active" : ""}`}
+        aria-pressed={!isIncome}
+        onClick={() => setTransactionType("expense")}
+      >
+        <span aria-hidden="true">↗</span> Despesa
+      </button>
+      <button
+        type="button"
+        className={`is-income${isIncome ? " active" : ""}`}
+        aria-pressed={isIncome}
+        onClick={() => setTransactionType("income")}
+      >
+        <span aria-hidden="true">↙</span> Receita
+      </button>
+    </div>
+  );
+
+  // Data, conta, quem e como pagou, e as opções que nem todo gasto usa. No
+  // celular ficam atrás da linha de resumo; no PC, na coluna da direita.
+  const details = (
+    <div className="ui-tx-details">
+      <div className="ui-form-row">
+      <div className="field">
+        <label htmlFor="occurredAt">Data</label>
+        <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
+      </div>
+
+      <div className="field">
+        <label htmlFor="account">Conta</label>
+        <select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
+          <option value="" disabled>
+            Selecione a conta
+          </option>
+          {accounts.map((account) => (
+            <option key={account.id} value={account.id}>
+              {account.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      </div>
+
+      {/* Com mais gente no grupo: quem pagou, e "Ambos" divide igual. */}
+      {members.length > 1 && (
+        <div className="field">
+          <span className="field-label" id="payer-label">
+            {isIncome ? "Quem recebeu?" : "Quem pagou?"}
+          </span>
+          <div className="ui-payer-chips" role="group" aria-labelledby="payer-label">
+            {!isIncome && !selectedCard && (
+              <button
+                type="button"
+                className={splitType === "equal" ? "active" : undefined}
+                aria-pressed={splitType === "equal"}
+                aria-label={
+                  members.length === 2
+                    ? `Dividir com ${members.find((m) => m.id !== user?.id)?.displayName ?? "seu par"}`
+                    : "Dividir com o grupo"
+                }
+                onClick={() => {
+                  setSplitType((current) => (current === "equal" ? "none" : "equal"));
+                  if (user) setPayerId(user.id);
+                }}
+              >
+                <Icon name="users" />
+                {members.length === 2 ? "Ambos" : "Todos"}
+                {splitType === "equal" && <Icon name="check" className="icon ui-payer-check" />}
+              </button>
+            )}
+            {members.map((member) => {
+              const active = splitType !== "equal" && payerId === member.id;
+              return (
+                <button
+                  key={member.id}
+                  type="button"
+                  className={active ? "active" : undefined}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSplitType("none");
+                    setPayerId(member.id);
+                  }}
+                >
+                  <Icon name="user" />
+                  {member.id === user?.id ? "Você" : member.displayName}
+                  {active && <Icon name="check" className="icon ui-payer-check" />}
+                </button>
+              );
+            })}
+          </div>
+          {splitType === "equal" && perPersonAmount !== null && (
+            <p className="field-hint">{formatCurrency(perPersonAmount)} pra cada um.</p>
+          )}
+        </div>
+      )}
+
+      <div className="field">
+        <span className="field-label" id="payment-label">
+          {isIncome ? "Como recebeu?" : "Como pagou?"}
+        </span>
+        <div className="ui-pay-chips" role="group" aria-labelledby="payment-label">
+          {PAYMENT_METHOD_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              className={paymentMethod === option.value ? "active" : undefined}
+              aria-pressed={paymentMethod === option.value}
+              // Só marca (tocar de novo não desmarca): a tela abre com a última
+              // forma usada, e desmarcar sem querer tirava a compra do cartão.
+              onClick={() => setPaymentMethod(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        {isCredit && cards.length === 0 && (
+          <p className="field-hint">
+            Cadastre o cartão em <a href="/cards">Cartões</a> pra compra entrar na fatura. Sem cartão, ela conta como gasto hoje.
+          </p>
+        )}
+      </div>
+
+      {selectedCard && (
+        <div className="ui-card-pick">
+          <div className="field">
+            <span className="field-label" id="card-label">Cartão</span>
+            <div className="ui-pay-chips" role="group" aria-labelledby="card-label">
+              {cards.map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  className={selectedCard.id === card.id ? "active" : undefined}
+                  aria-pressed={selectedCard.id === card.id}
+                  onClick={() => chooseCard(card.id)}
+                >
+                  {card.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          {!isRecurring && (
+            <div className="field">
+              <label htmlFor="installments">Parcelas</label>
+              <select id="installments" value={installments} onChange={(e) => setInstallments(e.target.value)}>
+                {INSTALLMENT_OPTIONS.map((count) => (
+                  <option key={count} value={count}>
+                    {count === 1 ? "À vista" : `${count}x`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <p className="field-hint ui-card-pick-hint">
+            Entra na fatura do {selectedCard.name} e já conta como gasto
+            {!isRecurring && Number(installments) > 1 ? " (uma parcela por mês)" : ""}. O dinheiro sai da conta quando você pagar a fatura.
+          </p>
+        </div>
+      )}
+
+      {/* Marcações, repetição, comprovante e privada: nem todo gasto usa.
+          Ficam escondidos pra o lançamento do dia a dia caber numa tela. */}
+      <button
+        type="button"
+        className="more-options-toggle"
+        aria-expanded={showMore}
+        onClick={() => setShowMore((current) => !current)}
+      >
+        <span>
+          <strong>Mais opções</strong>
+          <small>{moreOptionsSummary}</small>
+        </span>
+        <Icon name="chevron" />
+      </button>
+
+      {showMore && (
+        <div className="more-options">
+        <div className="field">
+          <span className="field-label" id="quick-tags-label">
+            Marcação <small className="ui-optional">(opcional)</small>
+          </span>
+          <div className="ui-tag-chips" role="group" aria-labelledby="quick-tags-label">
+            {QUICK_TAGS.slice(0, 1).map((tag) => (
+              <button
+                key={tag.key}
+                type="button"
+                className={quickTags.includes(tag.key) ? "active" : undefined}
+                aria-pressed={quickTags.includes(tag.key)}
+                onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
+              >
+                <Icon name={tag.icon} />
+                {tag.label}
+              </button>
+            ))}
+            {(
+              <button
+                type="button"
+                className={isRecurring ? "active" : undefined}
+                aria-pressed={isRecurring}
+                onClick={() => {
+                  setIsRecurring((current) => !current);
+                  setInstallments("1");
+                }}
+              >
+                <Icon name="repeat" />
+                Recorrente
+              </button>
+            )}
+            {!isIncome && (
+              <button
+                type="button"
+                className={paymentMethod === "credit" && Number(installments) > 1 ? "active" : undefined}
+                aria-pressed={paymentMethod === "credit" && Number(installments) > 1}
+                onClick={() => {
+                  if (paymentMethod === "credit" && Number(installments) > 1) {
+                    setInstallments("1");
+                  } else {
+                    setPaymentMethod("credit");
+                    setIsRecurring(false);
+                    if (Number(installments) < 2) setInstallments("2");
+                  }
+                }}
+              >
+                <Icon name="card" />
+                Parcelado
+              </button>
+            )}
+            {QUICK_TAGS.slice(1).map((tag) => (
+              <button
+                key={tag.key}
+                type="button"
+                className={quickTags.includes(tag.key) ? "active" : undefined}
+                aria-pressed={quickTags.includes(tag.key)}
+                onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
+              >
+                <Icon name={tag.icon} />
+                {tag.label}
+              </button>
+            ))}
+          </div>
+          {!isIncome && paymentMethod === "credit" && Number(installments) > 1 && cards.length === 0 && (
+            <p className="field-hint">
+              Pra parcelar, cadastre o cartão em <a href="/cards">Cartões</a>. Sem cartão, a compra entra inteira hoje.
+            </p>
+          )}
+        </div>
+
+        {isRecurring && (
+          <div className="field">
+            <label htmlFor="recurringMonths">Repetir por quantos meses</label>
+            <input
+              id="recurringMonths"
+              type="number"
+              inputMode="numeric"
+              min={2}
+              max={36}
+              value={recurringMonths}
+              onChange={(e) => setRecurringMonths(e.target.value)}
+            />
+            <p className="field-hint">
+              Já lança todos os meses, a partir de{" "}
+              {occurredAt ? new Date(`${occurredAt}T00:00:00`).toLocaleDateString("pt-BR") : "hoje"}.
+            </p>
+          </div>
+        )}
+
+        {!selectedCard && (
+          <div className="field">
+            <span className="field-label">
+              Foto / Comprovante <small className="ui-optional">(opcional)</small>
+            </span>
+            {receipt ? (
+              <div className="ui-receipt-picked">
+                {receipt.dataUrl.startsWith("data:image/") ? (
+                  <img src={receipt.dataUrl} alt="" />
+                ) : (
+                  <span className="ui-receipt-icon">
+                    <Icon name="file" />
+                  </span>
+                )}
+                <span className="ui-receipt-name">{receipt.name}</span>
+                <button type="button" className="link-button" onClick={() => setReceipt(null)}>
+                  Tirar
+                </button>
+              </div>
+            ) : (
+              <label className="ui-receipt-drop">
+                <input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  aria-label="Adicionar foto ou comprovante"
+                  onChange={(e) => void handleReceipt(e.target.files?.[0])}
+                />
+                <span className="ui-receipt-icon">
+                  <Icon name="file" />
+                </span>
+                <span>
+                  <strong>{isReadingReceipt ? "Preparando…" : "Adicionar foto ou comprovante"}</strong>
+                  <small>JPG, PNG ou PDF (até 5 MB). Fotos são reduzidas sozinhas.</small>
+                </span>
+                <span className="ui-receipt-cam" aria-hidden="true">
+                  <Icon name="upload" />
+                </span>
+              </label>
+            )}
+            {receiptError && <p className="field-hint ui-receipt-error">{receiptError}</p>}
+          </div>
+        )}
+
+        {sheetOn && !selectedCard && (
+          <div className="field">
+            <label htmlFor="tags">Marcações</label>
+            <input
+              id="tags"
+              placeholder="Ex.: remédio, mãe"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+            />
+            <p className="field-hint">Separe por vírgula. Aparecem na Planilha, somadas.</p>
+          </div>
+        )}
+        {!isIncome && !selectedCard && (
+          <label className="checkbox-field">
+            <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
+            Privada (só você vê o nome)
+          </label>
+        )}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <AppLayout>
-      <div className="card form-card sheet-card ui-tx-form" ref={cardRef}>
+    <AppLayout wide>
+      <div className={`card form-card sheet-card ui-tx-form${isDesktop ? " is-pc" : ""}`} ref={cardRef}>
         <span className="sheet-handle" data-swipe-handle aria-hidden="true" />
         <div className="sheet-head ui-tx-form-head" data-swipe-handle>
-          <span className="ui-tx-form-icon" aria-hidden="true">
-            <Icon name="plus" />
-          </span>
-          <div className="ui-tx-form-title">
-            <h1>{isIncome ? "Nova entrada" : "Nova despesa"}</h1>
-            <p>Adicione uma despesa ou receita ao seu controle.</p>
-          </div>
+          <h1 className="ui-tx-form-title">{isIncome ? "Nova entrada" : "Nova despesa"}</h1>
+          {isDesktop && typeToggle}
           <button type="button" className="sheet-close" onClick={close} aria-label="Fechar" title="Fechar (Esc)">
             <Icon name="x" />
           </button>
         </div>
 
-        <div className="ui-type-toggle" role="group" aria-label="Tipo">
-          <button
-            type="button"
-            className={`is-expense${!isIncome ? " active" : ""}`}
-            aria-pressed={!isIncome}
-            onClick={() => setTransactionType("expense")}
-          >
-            <span aria-hidden="true">↗</span> Despesa
-          </button>
-          <button
-            type="button"
-            className={`is-income${isIncome ? " active" : ""}`}
-            aria-pressed={isIncome}
-            onClick={() => setTransactionType("income")}
-          >
-            <span aria-hidden="true">↙</span> Receita
-          </button>
-        </div>
+        {!isDesktop && typeToggle}
 
         <form onSubmit={handleSubmit}>
+          <div className="ui-tx-main-fields">
           <div className="ui-amount-row">
           {/* Valor primeiro, grande e já com o cursor: o lançamento do dia a
               dia é valor, o que foi e salvar. */}
           <div className="field">
-            <label htmlFor="amount">Valor (R$)</label>
+            <label htmlFor="amount" className="visually-hidden">Valor (R$)</label>
             <div className="ui-amount-box">
             <span className="ui-amount-prefix" aria-hidden="true">R$</span>
             <input
@@ -490,6 +849,8 @@ export function NewTransactionPage() {
               placeholder="0,00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
+              // Do tamanho do número, pra ele ficar no meio.
+              style={{ width: `${Math.max(4, amount.length) + 0.5}ch` }}
               autoFocus={!isRepeat}
               required
             />
@@ -515,39 +876,33 @@ export function NewTransactionPage() {
             </datalist>
           </div>
 
-          <div>
           <div className="field">
             <div className="field-label-row">
-              <label htmlFor="category">
+              <span className="field-label" id="category-label">
                 Categoria
                 {categorySuggested && !categoryTouched && <span className="badge suggested-badge">sugerida</span>}
-              </label>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => setIsAddingCategory((current) => !current)}
-              >
-                {isAddingCategory ? "Cancelar" : isIncome ? "+ Nova fonte de receita" : "+ Nova categoria"}
-              </button>
+              </span>
             </div>
-            <select id="category" value={categoryId} onChange={(e) => {
-                setCategoryId(e.target.value);
+            <CategoryPicker
+              categories={typedCategories}
+              value={categoryId}
+              frequent={frequent}
+              isAdding={isAddingCategory}
+              onAdd={() => setIsAddingCategory((current) => !current)}
+              onChange={(id) => {
+                setCategoryId(id);
                 setCategoryTouched(true);
                 setCategorySuggested(false);
-              }}>
-              <option value="">Sem categoria</option>
-              {withSubcategories(typedCategories).map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.label}
-                </option>
-              ))}
-            </select>
+              }}
+            />
             {isAddingCategory && (
               <div className="inline-add-row">
                 <input
-                  placeholder="Nome"
+                  aria-label={isIncome ? "Nome da nova fonte de receita" : "Nome da nova categoria"}
+                  placeholder={isIncome ? "Nova fonte de receita" : "Nova categoria"}
                   value={newCategoryName}
                   onChange={(e) => setNewCategoryName(e.target.value)}
+                  autoFocus
                 />
                 <button
                   type="button"
@@ -560,316 +915,26 @@ export function NewTransactionPage() {
               </div>
             )}
           </div>
-
-          </div>
-
-          <div className="ui-form-row">
-          <div className="field">
-            <label htmlFor="occurredAt">Data</label>
-            <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
-          </div>
-
-          <div className="field">
-            <label htmlFor="account">Conta</label>
-            <select id="account" value={accountId} onChange={(e) => setAccountId(e.target.value)} required>
-              <option value="" disabled>
-                Selecione a conta
-              </option>
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          </div>
-
-          {/* Com mais gente no grupo: quem pagou, e "Ambos" divide igual. */}
-          {members.length > 1 && (
-            <div className="field">
-              <span className="field-label" id="payer-label">
-                {isIncome ? "Quem recebeu?" : "Quem pagou?"}
+          {!isDesktop && (
+            <button
+              type="button"
+              className="ui-tx-summary"
+              aria-expanded={showDetails}
+              onClick={() => setShowDetails((current) => !current)}
+            >
+              <span>
+                <strong>{summaryMain}</strong>
+                {summaryRest && <small>{summaryRest}</small>}
               </span>
-              <div className="ui-payer-chips" role="group" aria-labelledby="payer-label">
-                {!isIncome && !selectedCard && (
-                  <button
-                    type="button"
-                    className={splitType === "equal" ? "active" : undefined}
-                    aria-pressed={splitType === "equal"}
-                    aria-label={
-                      members.length === 2
-                        ? `Dividir com ${members.find((m) => m.id !== user?.id)?.displayName ?? "seu par"}`
-                        : "Dividir com o grupo"
-                    }
-                    onClick={() => {
-                      setSplitType((current) => (current === "equal" ? "none" : "equal"));
-                      if (user) setPayerId(user.id);
-                    }}
-                  >
-                    <Icon name="users" />
-                    {members.length === 2 ? "Ambos" : "Todos"}
-                    {splitType === "equal" && <Icon name="check" className="icon ui-payer-check" />}
-                  </button>
-                )}
-                {members.map((member) => {
-                  const active = splitType !== "equal" && payerId === member.id;
-                  return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      className={active ? "active" : undefined}
-                      aria-pressed={active}
-                      onClick={() => {
-                        setSplitType("none");
-                        setPayerId(member.id);
-                      }}
-                    >
-                      <Icon name="user" />
-                      {member.id === user?.id ? "Você" : member.displayName}
-                      {active && <Icon name="check" className="icon ui-payer-check" />}
-                    </button>
-                  );
-                })}
-              </div>
-              {splitType === "equal" && perPersonAmount !== null && (
-                <p className="field-hint">{formatCurrency(perPersonAmount)} pra cada um.</p>
-              )}
-            </div>
+              <span className="ui-tx-summary-action">
+                {showDetails ? "Fechar" : "Mudar"}
+                <Icon name="chevron" />
+              </span>
+            </button>
           )}
-
-          <div className="field">
-            <span className="field-label" id="payment-label">
-              {isIncome ? "Como recebeu?" : "Como pagou?"}
-            </span>
-            <div className="ui-pay-chips" role="group" aria-labelledby="payment-label">
-              {PAYMENT_METHOD_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={paymentMethod === option.value ? "active" : undefined}
-                  aria-pressed={paymentMethod === option.value}
-                  // Só marca (tocar de novo não desmarca): a tela abre com a última
-                  // forma usada, e desmarcar sem querer tirava a compra do cartão.
-                  onClick={() => setPaymentMethod(option.value)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            {isCredit && cards.length === 0 && (
-              <p className="field-hint">
-                Cadastre o cartão em <a href="/cards">Cartões</a> pra compra entrar na fatura. Sem cartão, ela conta como gasto hoje.
-              </p>
-            )}
           </div>
 
-          {selectedCard && (
-            <div className="ui-card-pick">
-              <div className="field">
-                <span className="field-label" id="card-label">Cartão</span>
-                <div className="ui-pay-chips" role="group" aria-labelledby="card-label">
-                  {cards.map((card) => (
-                    <button
-                      key={card.id}
-                      type="button"
-                      className={selectedCard.id === card.id ? "active" : undefined}
-                      aria-pressed={selectedCard.id === card.id}
-                      onClick={() => chooseCard(card.id)}
-                    >
-                      {card.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {!isRecurring && (
-                <div className="field">
-                  <label htmlFor="installments">Parcelas</label>
-                  <select id="installments" value={installments} onChange={(e) => setInstallments(e.target.value)}>
-                    {INSTALLMENT_OPTIONS.map((count) => (
-                      <option key={count} value={count}>
-                        {count === 1 ? "À vista" : `${count}x`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <p className="field-hint ui-card-pick-hint">
-                Entra na fatura do {selectedCard.name} e já conta como gasto
-                {!isRecurring && Number(installments) > 1 ? " (uma parcela por mês)" : ""}. O dinheiro sai da conta quando você pagar a fatura.
-              </p>
-            </div>
-          )}
-
-          {/* Marcações, repetição, comprovante e privada: nem todo gasto usa.
-              Ficam escondidos pra o lançamento do dia a dia caber numa tela. */}
-          <button
-            type="button"
-            className="more-options-toggle"
-            aria-expanded={showMore}
-            onClick={() => setShowMore((current) => !current)}
-          >
-            <span>
-              <strong>Mais opções</strong>
-              <small>{moreOptionsSummary}</small>
-            </span>
-            <Icon name="chevron" />
-          </button>
-
-          {showMore && (
-            <div className="more-options">
-            <div className="field">
-              <span className="field-label" id="quick-tags-label">
-                Marcação <small className="ui-optional">(opcional)</small>
-              </span>
-              <div className="ui-tag-chips" role="group" aria-labelledby="quick-tags-label">
-                {QUICK_TAGS.slice(0, 1).map((tag) => (
-                  <button
-                    key={tag.key}
-                    type="button"
-                    className={quickTags.includes(tag.key) ? "active" : undefined}
-                    aria-pressed={quickTags.includes(tag.key)}
-                    onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
-                  >
-                    <Icon name={tag.icon} />
-                    {tag.label}
-                  </button>
-                ))}
-                {(
-                  <button
-                    type="button"
-                    className={isRecurring ? "active" : undefined}
-                    aria-pressed={isRecurring}
-                    onClick={() => {
-                      setIsRecurring((current) => !current);
-                      setInstallments("1");
-                    }}
-                  >
-                    <Icon name="repeat" />
-                    Recorrente
-                  </button>
-                )}
-                {!isIncome && (
-                  <button
-                    type="button"
-                    className={paymentMethod === "credit" && Number(installments) > 1 ? "active" : undefined}
-                    aria-pressed={paymentMethod === "credit" && Number(installments) > 1}
-                    onClick={() => {
-                      if (paymentMethod === "credit" && Number(installments) > 1) {
-                        setInstallments("1");
-                      } else {
-                        setPaymentMethod("credit");
-                        setIsRecurring(false);
-                        if (Number(installments) < 2) setInstallments("2");
-                      }
-                    }}
-                  >
-                    <Icon name="card" />
-                    Parcelado
-                  </button>
-                )}
-                {QUICK_TAGS.slice(1).map((tag) => (
-                  <button
-                    key={tag.key}
-                    type="button"
-                    className={quickTags.includes(tag.key) ? "active" : undefined}
-                    aria-pressed={quickTags.includes(tag.key)}
-                    onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
-                  >
-                    <Icon name={tag.icon} />
-                    {tag.label}
-                  </button>
-                ))}
-              </div>
-              {!isIncome && paymentMethod === "credit" && Number(installments) > 1 && cards.length === 0 && (
-                <p className="field-hint">
-                  Pra parcelar, cadastre o cartão em <a href="/cards">Cartões</a>. Sem cartão, a compra entra inteira hoje.
-                </p>
-              )}
-            </div>
-
-            {isRecurring && (
-              <div className="field">
-                <label htmlFor="recurringMonths">Repetir por quantos meses</label>
-                <input
-                  id="recurringMonths"
-                  type="number"
-                  inputMode="numeric"
-                  min={2}
-                  max={36}
-                  value={recurringMonths}
-                  onChange={(e) => setRecurringMonths(e.target.value)}
-                />
-                <p className="field-hint">
-                  Já lança todos os meses, a partir de{" "}
-                  {occurredAt ? new Date(`${occurredAt}T00:00:00`).toLocaleDateString("pt-BR") : "hoje"}.
-                </p>
-              </div>
-            )}
-
-            {!selectedCard && (
-              <div className="field">
-                <span className="field-label">
-                  Foto / Comprovante <small className="ui-optional">(opcional)</small>
-                </span>
-                {receipt ? (
-                  <div className="ui-receipt-picked">
-                    {receipt.dataUrl.startsWith("data:image/") ? (
-                      <img src={receipt.dataUrl} alt="" />
-                    ) : (
-                      <span className="ui-receipt-icon">
-                        <Icon name="file" />
-                      </span>
-                    )}
-                    <span className="ui-receipt-name">{receipt.name}</span>
-                    <button type="button" className="link-button" onClick={() => setReceipt(null)}>
-                      Tirar
-                    </button>
-                  </div>
-                ) : (
-                  <label className="ui-receipt-drop">
-                    <input
-                      type="file"
-                      accept="image/*,application/pdf"
-                      aria-label="Adicionar foto ou comprovante"
-                      onChange={(e) => void handleReceipt(e.target.files?.[0])}
-                    />
-                    <span className="ui-receipt-icon">
-                      <Icon name="file" />
-                    </span>
-                    <span>
-                      <strong>{isReadingReceipt ? "Preparando…" : "Adicionar foto ou comprovante"}</strong>
-                      <small>JPG, PNG ou PDF (até 5 MB). Fotos são reduzidas sozinhas.</small>
-                    </span>
-                    <span className="ui-receipt-cam" aria-hidden="true">
-                      <Icon name="upload" />
-                    </span>
-                  </label>
-                )}
-                {receiptError && <p className="field-hint ui-receipt-error">{receiptError}</p>}
-              </div>
-            )}
-
-            {sheetOn && !selectedCard && (
-              <div className="field">
-                <label htmlFor="tags">Marcações</label>
-                <input
-                  id="tags"
-                  placeholder="Ex.: remédio, mãe"
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                />
-                <p className="field-hint">Separe por vírgula. Aparecem na Planilha, somadas.</p>
-              </div>
-            )}
-            {!isIncome && !selectedCard && (
-              <label className="checkbox-field">
-                <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />
-                Privada (só você vê o nome)
-              </label>
-            )}
-            </div>
-          )}
-
+          {(isDesktop || showDetails) && details}
           {error && (
             <p className="alert" role="alert">
               {error}
@@ -877,11 +942,7 @@ export function NewTransactionPage() {
           )}
 
           <div className="ui-tx-form-footer">
-            <button type="button" className="btn btn-outline" onClick={close}>
-              Cancelar
-            </button>
             <button type="submit" className="btn btn-primary" disabled={isSaving}>
-              <Icon name="check" />
               {isSaving ? "Salvando..." : selectedCard ? "Lançar no cartão" : isIncome ? "Salvar entrada" : "Salvar despesa"}
             </button>
           </div>

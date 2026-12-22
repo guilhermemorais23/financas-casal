@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { callsTo, onApi } from "../test/fakeApi";
 import { members } from "../test/fakeAuth";
-import { renderPage } from "../test/render";
+import { openDetails, renderPage } from "../test/render";
 import { NewTransactionPage } from "./NewTransactionPage";
 
 function setup(cards = [{ id: "card-nu", name: "Nubank" }, { id: "card-itau", name: "Itaú" }]) {
@@ -28,6 +28,7 @@ describe("crédito no Lançar", () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await fill(screen);
+    await openDetails(screen);
     await screen.getByRole("button", { name: "Crédito" }).click();
     await expect.element(screen.getByRole("button", { name: "Nubank" })).toHaveAttribute("aria-pressed", "true");
     await screen.getByRole("button", { name: "Itaú" }).click();
@@ -44,6 +45,7 @@ describe("crédito no Lançar", () => {
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await screen.getByLabelText("Valor (R$)").fill("55,90");
     await screen.getByLabelText("Com o quê").fill("Streaming");
+    await openDetails(screen);
     await screen.getByRole("button", { name: "Crédito" }).click();
     await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByRole("button", { name: "Recorrente" }).click();
@@ -58,6 +60,7 @@ describe("crédito no Lançar", () => {
     setup([]);
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await fill(screen);
+    await openDetails(screen);
     await screen.getByRole("button", { name: "Crédito" }).click();
     await expect.element(screen.getByText(/Cadastre o cartão em/)).toBeVisible();
     await screen.getByRole("button", { name: "Salvar despesa" }).click();
