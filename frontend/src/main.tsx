@@ -32,18 +32,21 @@ import './index.css'
 import './ui-v2.css'
 import App from './App.tsx'
 import { initAppRecovery } from './utils/appRecovery'
+import { initErrorReports } from './utils/reportError'
 import { initServiceWorker } from './utils/swRegister'
 
 initAppRecovery()
+// Erro na tela de alguém vai pro Admin > Logs.
+initErrorReports()
 // App instalado no celular: procura versão nova toda vez que volta pra tela
 // (utils/swUpdate.ts).
 initServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {/* v7_startTransition: ao trocar de tela, a tela atual continua visível
-        até a próxima estar pronta, em vez de piscar o skeleton. */}
-    <BrowserRouter future={{ v7_startTransition: true }}>
+    {/* Ao trocar de tela, a tela atual continua visível até a próxima estar
+        pronta, em vez de piscar o skeleton (é o padrão do react-router 7). */}
+    <BrowserRouter>
       <App />
     </BrowserRouter>
   </StrictMode>,

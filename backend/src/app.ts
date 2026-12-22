@@ -65,6 +65,7 @@ import {
   revokeSessionsHandler,
   updateProfileHandler,
 } from "./modules/users/users.controller";
+import { clientErrorHandler } from "./modules/clientErrors/clientErrors.controller";
 import { asyncHandler } from "./middleware/asyncHandler";
 import { requireAuth } from "./middleware/auth";
 import { errorHandler } from "./middleware/errorHandler";
@@ -105,6 +106,16 @@ const heavyLimiter = rateLimit({
   legacyHeaders: false,
   skip: isLocalEmulator,
   message: { error: "Muitas tentativas seguidas. Espere uns minutos e tente de novo." },
+});
+
+// Erro na tela, sem login: 5 por abertura do app sobram pra uso normal.
+const clientErrorLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: isLocalEmulator,
+  message: { error: "Muitas requisições. Tente novamente em alguns minutos." },
 });
 
 // Webhooks (Telegram, WhatsApp, Asaas) chegam sempre dos mesmos servidores
@@ -179,6 +190,8 @@ export function createApp() {
     void maybeRunOpsChecks();
     res.status(200).json(healthBody());
   });
+
+  app.post("/api/client-errors", clientErrorLimiter, clientErrorHandler);
 
   app.get("/api/me", requireAuth, asyncHandler(meHandler));
   app.post("/api/me/bootstrap", requireAuth, asyncHandler(bootstrapHandler));
