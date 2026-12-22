@@ -4,7 +4,7 @@
 //     <-> do grupo), e todos os guardar/resgatar dele vão junto pra conta nova;
 //   - o resto passa pela edição normal, que já confere a conta de destino e
 //     recusa o que só a tela de origem desfaz (fatura, parcela, reembolso,
-//     lista de compras, empréstimo, meta).
+//     empréstimo, meta).
 import { findAccountForOwner } from "../groups/groups.repository";
 import { requireGroupId } from "../groups/groups.service";
 import { setCardScopeForUser } from "../cards/cards.service";

@@ -401,7 +401,6 @@ const SCREENS: { path: string; label: string }[] = [
   { path: "/loans", label: "Empréstimos" },
   { path: "/goals", label: "Metas" },
   { path: "/investments", label: "Investimentos" },
-  { path: "/shopping", label: "Lista de compras" },
   { path: "/account", label: "Conta e grupo" },
 ];
 

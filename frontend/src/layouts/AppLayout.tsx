@@ -50,7 +50,6 @@ const NAV_ITEMS: (NavItem & { couple?: boolean; solo?: boolean })[] = [
   { to: "/reports", label: "Análises", icon: "chart", module: "reports" },
   { to: "/par", label: "Par", icon: "heart", couple: true },
   { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
-  { to: "/shopping", label: "Lista de compras", icon: "cart", couple: true, module: "shopping" },
   { to: "/account", label: "Conta e grupo", icon: "sliders" },
 ];
 
@@ -62,7 +61,6 @@ const MORE_TILES: (NavItem & { couple?: boolean })[] = [
   { to: "/reports", label: "Análises", icon: "chart", couple: true, module: "reports" },
   { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
   { to: "/goals", label: "Metas", icon: "target", module: "goals" },
-  { to: "/shopping", label: "Compras", icon: "cart", couple: true, module: "shopping" },
 ];
 
 const BILLS_PATHS = [...BILLS_TABS.map((tab) => tab.to), "/debts", "/recurring-bills"];
@@ -70,8 +68,8 @@ const INVITE_PATH = "/account#convite";
 // Cotações (Investimentos) saiu do menu mas a tela continua, pelo link em Metas.
 const MORE_PATHS = [...MORE_TILES.map((tile) => tile.to), "/investments", "/account", "/admin"];
 
-// Par e Lista de compras são coisa de casal: quem usa sozinho não vê no menu
-// (as telas continuam existindo) e vê "Convidar meu par" no lugar. Guarda a
+// Par é coisa de casal: quem usa sozinho não vê no menu
+// (a tela continua existindo) e vê "Convidar meu par" no lugar. Guarda a
 // resposta pra não piscar a cada troca de tela.
 const coupleCache = new Map<string, boolean>();
 

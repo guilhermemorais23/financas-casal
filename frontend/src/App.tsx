@@ -98,7 +98,6 @@ const ReportsPage = namedLazy(() => import("./pages/ReportsPage"), "ReportsPage"
 const AccountPage = namedLazy(() => import("./pages/AccountPage"), "AccountPage");
 const AdminPage = namedLazy(() => import("./pages/AdminPage"), "AdminPage");
 const InvestmentsPage = namedLazy(() => import("./pages/InvestmentsPage"), "InvestmentsPage");
-const ShoppingListPage = namedLazy(() => import("./pages/ShoppingListPage"), "ShoppingListPage");
 const LoansPage = namedLazy(() => import("./pages/LoansPage"), "LoansPage");
 const SheetPage = namedLazy(() => import("./pages/SheetPage"), "SheetPage");
 const TransactionsPage = namedLazy(() => import("./pages/TransactionsPage"), "TransactionsPage");
@@ -277,14 +276,8 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/shopping"
-              element={
-                <ProtectedRoute requireGroup>
-                  <ShoppingListPage />
-                </ProtectedRoute>
-              }
-            />
+            {/* A Lista de compras saiu do app: link ou atalho antigo cai no Painel. */}
+            <Route path="/shopping" element={<Navigate to="/dashboard" replace />} />
           </Routes>
           </GroupScoped>
         </Suspense>

@@ -8,7 +8,7 @@
 // por link.
 export type Usage = "solo" | "couple" | "friends";
 export type Goal = "spending" | "split" | "debts" | "saving";
-export type ModuleKey = "cards" | "payables" | "debts" | "loans" | "goals" | "investments" | "shopping" | "reports" | "sheet";
+export type ModuleKey = "cards" | "payables" | "debts" | "loans" | "goals" | "investments" | "reports" | "sheet";
 
 export interface Preferences {
   usage: Usage | null;
@@ -16,7 +16,7 @@ export interface Preferences {
   modules: Record<ModuleKey, boolean>;
 }
 
-export const MODULE_KEYS: ModuleKey[] = ["cards", "payables", "debts", "loans", "goals", "investments", "shopping", "reports", "sheet"];
+export const MODULE_KEYS: ModuleKey[] = ["cards", "payables", "debts", "loans", "goals", "investments", "reports", "sheet"];
 
 // Nome e uma linha do que cada função faz (tela Conta e grupo).
 export const MODULE_INFO: Record<ModuleKey, { label: string; hint: string }> = {
@@ -26,7 +26,6 @@ export const MODULE_INFO: Record<ModuleKey, { label: string; hint: string }> = {
   loans: { label: "Empréstimos", hint: "Quem te deve e pra quem você deve." },
   goals: { label: "Metas", hint: "Juntar dinheiro pra um objetivo." },
   investments: { label: "Investimentos", hint: "Cotações de moedas e ações." },
-  shopping: { label: "Lista de compras", hint: "A lista do mercado, junto com o grupo." },
   reports: { label: "Relatórios", hint: "Gráficos e o extrato completo." },
   sheet: { label: "Planilha", hint: "Meses lado a lado, subcategorias e marcações. Pra quem vinha de planilha." },
 };

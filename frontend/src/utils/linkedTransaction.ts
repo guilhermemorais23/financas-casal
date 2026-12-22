@@ -1,12 +1,12 @@
-// Lançamento criado por outra tela (fatura paga, parcela de dívida, reembolso,
-// lista de compras): o backend não deixa apagar nem mudar valor/data/conta
+// Lançamento criado por outra tela (fatura paga, parcela de dívida, reembolso):
+// o backend não deixa apagar nem mudar valor/data/conta
 // por aqui -- só desfazendo lá. Antigos sem linkKind: o pagamento de fatura
 // é o único com divisão "custom"; os demais o backend recusa com a mensagem
 // de onde desfazer.
 import { formatCurrency } from "./format";
 import { isPendingTransaction } from "./optimisticTransactions";
 
-export type LinkKind = "card_statement" | "debt_installment" | "settlement" | "shopping" | "card_purchase" | "card_payment";
+export type LinkKind = "card_statement" | "debt_installment" | "settlement" | "card_purchase" | "card_payment";
 
 export function isLinkedTransaction(tx: { linkKind?: LinkKind | null; splitType?: string }): boolean {
   return Boolean(tx.linkKind) || tx.splitType === "custom";
@@ -39,15 +39,13 @@ export function linkedHint(tx: { linkKind?: LinkKind | null; splitType?: string 
       return "Parcela de dívida: valor e data mudam pela página Dívidas.";
     case "settlement":
       return "Reembolso de despesa dividida: desfaça marcando a despesa como em aberto.";
-    case "shopping":
-      return "Veio da lista de compras: desfaça desmarcando o item na lista.";
     default:
       return "";
   }
 }
 
 // Dá pra excluir pelo extrato desfazendo na origem (o backend desmarca a
-// parcela ou reabre a fatura). Reembolso e lista de compras: só lá.
+// parcela ou reabre a fatura). Reembolso: só lá.
 export function canDeleteFromStatement(tx: { linkKind?: LinkKind | null; splitType?: string }): boolean {
   const kind = tx.linkKind ?? (tx.splitType === "custom" ? "card_statement" : null);
   return kind === null || kind === "debt_installment" || kind === "card_statement" || kind === "card_purchase" || kind === "card_payment";
@@ -64,7 +62,7 @@ export function deleteLinkedNote(tx: { linkKind?: LinkKind | null; splitType?: s
 
 // "Passar pra minha conta" (Par) / "Passar pro grupo" (Painel): lançamento
 // comum, ou o guardado de um cartão garantido (o cartão muda junto). Fatura,
-// parcela, reembolso, lista de compras, empréstimo, meta e transferência entre
+// parcela, reembolso, empréstimo, meta e transferência entre
 // contas só mudam pela tela de origem.
 export function canMoveAccount(tx: {
   id: string;

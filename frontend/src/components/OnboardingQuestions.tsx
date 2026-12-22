@@ -37,7 +37,6 @@ const MODULE_ICON: Record<ModuleKey, IconName> = {
   loans: "coin",
   goals: "target",
   investments: "trend",
-  shopping: "cart",
   reports: "chart",
   sheet: "file",
 };

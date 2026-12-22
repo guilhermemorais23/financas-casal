@@ -17,6 +17,7 @@ const GROUP_COLLECTIONS = [
   "debts",
   "goals",
   "recurringBills",
+  // Da antiga Lista de compras, que saiu do app: os itens gravados ainda existem.
   "shoppingItems",
   "invites",
   "categories",

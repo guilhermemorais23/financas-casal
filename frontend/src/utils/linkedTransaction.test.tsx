@@ -5,12 +5,11 @@ import { describe, expect, it } from "vitest";
 import { canDeleteFromStatement, deleteConfirmBody } from "./linkedTransaction";
 
 describe("excluir pelo extrato", () => {
-  it("parcela de dívida e fatura paga dá pra excluir; reembolso e lista de compras não", () => {
+  it("parcela de dívida e fatura paga dá pra excluir; reembolso não", () => {
     expect(canDeleteFromStatement({ linkKind: null })).toBe(true);
     expect(canDeleteFromStatement({ linkKind: "debt_installment" })).toBe(true);
     expect(canDeleteFromStatement({ linkKind: "card_statement" })).toBe(true);
     expect(canDeleteFromStatement({ linkKind: "settlement" })).toBe(false);
-    expect(canDeleteFromStatement({ linkKind: "shopping" })).toBe(false);
   });
 
   it("o aviso diz o valor, o que volta a ficar em aberto e que dá pra desfazer", () => {
