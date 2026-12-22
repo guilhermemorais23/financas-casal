@@ -188,7 +188,7 @@ describe("Painel: primeiros passos", () => {
     await expect.element(card.getByText("1 de 3")).toBeVisible();
     await expect.element(card.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
     await expect.element(card.getByRole("link", { name: "Convidar" })).toHaveAttribute("href", "/account#convite");
-    await expect.element(card.getByRole("link", { name: "Definir" })).toHaveAttribute("href", "/account#orcamento");
+    await expect.element(card.getByRole("link", { name: "Definir" })).toHaveAttribute("href", "/orcamento");
     await expect.element(card.getByRole("link", { name: "Lançar" })).not.toBeInTheDocument();
   });
 

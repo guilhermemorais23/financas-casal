@@ -1,21 +1,26 @@
+// ============================================================================
+// CONTA E GRUPO: ajustes, um assunto por vez
+// ============================================================================
+// No celular é uma lista de assuntos; tocar abre só aquele. No PC a lista fica
+// do lado e o assunto aberto ao lado dela. O orçamento tem tela própria.
+// ============================================================================
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/ToastProvider";
 import { AppLayout } from "../layouts/AppLayout";
 import { personColor, personTint } from "../utils/categoryColor";
-import { currentMonthParam, formatCurrency } from "../utils/format";
-import { Icon } from "../components/Icon";
+import { Icon, type IconName } from "../components/Icon";
 import { DEFAULT_GROUP_EMOJI, DEFAULT_GROUP_NAME, groupLabel, useMyGroups } from "../components/GroupSwitcher";
 import { useConfirm } from "../components/ConfirmDialog";
 import { ImportRulesCard } from "../components/ImportRulesCard";
 import { PushSettingsCard } from "../components/PushSettingsCard";
 import { ImportStatementModal } from "../components/ImportStatementModal";
-import { initialOf } from "../utils/initial";
+import { CategoryIcon } from "../components/CategoryIcon";
 import { categoryTypeOf, withSubcategories, type CategoryType } from "../utils/categories";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { useTheme } from "../hooks/useTheme";
-import { parseMoney } from "../utils/money";
 import { isModuleOn, MODULE_INFO, MODULE_KEYS, reopenOnboarding, type ModuleKey, type Preferences } from "../utils/preferences";
 
 interface AccountRow {
@@ -38,19 +43,6 @@ interface GroupResponse {
   pendingInviteToken: string | null;
 }
 
-interface BudgetResponse {
-  budget: { capAmount: string } | null;
-  spent: number;
-}
-
-interface CategoryBudgetRow {
-  categoryId: string;
-  categoryName: string;
-  categoryEmoji: string | null;
-  capAmount: string | null;
-  spent: number;
-}
-
 interface CategoryRow {
   id: string;
   groupId: string | null;
@@ -61,6 +53,19 @@ interface CategoryRow {
   parentId?: string | null;
 }
 
+type SectionId = "convite" | "categorias" | "extrato" | "avisos" | "assistente" | "funcoes" | "aparencia" | "seguranca";
+
+const SECTIONS: { id: SectionId; block: "grupo" | "app" | "conta"; title: string; icon: IconName }[] = [
+  { id: "convite", block: "grupo", title: "Grupo e convite", icon: "users" },
+  { id: "categorias", block: "grupo", title: "Categorias", icon: "tag" },
+  { id: "extrato", block: "grupo", title: "Banco e extrato", icon: "bank" },
+  { id: "avisos", block: "app", title: "Avisos no celular", icon: "bell" },
+  { id: "assistente", block: "app", title: "Assistente", icon: "chat" },
+  { id: "funcoes", block: "app", title: "Funções do app", icon: "grid" },
+  { id: "aparencia", block: "app", title: "Aparência", icon: "moon" },
+  { id: "seguranca", block: "conta", title: "Segurança", icon: "lock" },
+];
+
 export function AccountPage() {
   const { user, token, logout, refreshUser, revokeAllSessions, deleteAccount, setPreferences } = useAuth();
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
@@ -68,11 +73,6 @@ export function AccountPage() {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [group, setGroup] = useState<GroupResponse | null>(null);
-  const [budget, setBudget] = useState<BudgetResponse | null>(null);
-  const [capInput, setCapInput] = useState("");
-  const [categoryBudgets, setCategoryBudgets] = useState<CategoryBudgetRow[] | null>(null);
-  const [categoryCapInputs, setCategoryCapInputs] = useState<Record<string, string>>({});
-  const [savingCategoryId, setSavingCategoryId] = useState<string | null>(null);
   const [categories, setCategories] = useState<CategoryRow[] | null>(null);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [editCategoryName, setEditCategoryName] = useState("");
@@ -83,7 +83,6 @@ export function AccountPage() {
   const [subName, setSubName] = useState("");
   const [removingMemberId, setRemovingMemberId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isInviting, setIsInviting] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
@@ -101,8 +100,6 @@ export function AccountPage() {
   const [isGeneratingCode, setIsGeneratingCode] = useState(false);
   const [whatsappCode, setWhatsappCode] = useState<string | null>(null);
   const [isGeneratingWhatsappCode, setIsGeneratingWhatsappCode] = useState(false);
-
-  const month = currentMonthParam();
 
   // Funções do app: cada interruptor salva na hora (PATCH) e volta se falhar.
   const modulesFrom = (preferences: Preferences | null | undefined) =>
@@ -129,19 +126,11 @@ export function AccountPage() {
   }
 
   async function load() {
-    const [groupRes, budgetRes, categoryBudgetsRes, categoriesRes] = await Promise.all([
+    const [groupRes, categoriesRes] = await Promise.all([
       apiRequest<GroupResponse>("/groups/me", { token }),
-      apiRequest<BudgetResponse>(`/budgets/current?month=${month}`, { token }),
-      apiRequest<CategoryBudgetRow[]>(`/budgets/categories?month=${month}`, { token }),
       apiRequest<CategoryRow[]>("/categories", { token }),
     ]);
     setGroup(groupRes);
-    setBudget(budgetRes);
-    setCapInput(budgetRes.budget ? budgetRes.budget.capAmount : "");
-    setCategoryBudgets(categoryBudgetsRes);
-    setCategoryCapInputs(
-      Object.fromEntries(categoryBudgetsRes.map((row) => [row.categoryId, row.capAmount ?? ""]))
-    );
     setCategories(categoriesRes);
   }
 
@@ -225,65 +214,20 @@ export function AccountPage() {
       .catch(() => setBankReady(false));
   }, [token]);
 
-  // "Convidar meu par" no menu abre aqui já no convite; os Primeiros passos
-  // do Painel abrem no convite ou no orçamento.
+  // A seção aberta fica no endereço (#categorias): o voltar do celular volta
+  // pra lista, e "Convidar" no menu cai direto em #convite. O orçamento, que
+  // já morou aqui, tem tela própria.
+  const { hash } = useLocation();
+  const isDesktop = useIsDesktop();
+  const asked = SECTIONS.find((section) => section.id === hash.slice(1))?.id ?? null;
+  const open = asked ?? (isDesktop ? "convite" : null);
   useEffect(() => {
-    const target = window.location.hash.slice(1);
-    if (group && (target === "convite" || target === "orcamento")) {
-      document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [group]);
-
-  async function handleSaveBudget(event: FormEvent) {
-    event.preventDefault();
+    if (hash === "#orcamento") navigate("/orcamento", { replace: true });
+  }, [hash, navigate]);
+  useEffect(() => {
     setError(null);
-    const capAmount = parseMoney(capInput);
-    if (!(capAmount > 0)) {
-      setError("Informe um valor válido para o orçamento.");
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      await apiRequest(`/budgets/current?month=${month}`, {
-        method: "PUT",
-        token,
-        body: { capAmount },
-      });
-      showToast("Orçamento salvo");
-      await load();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível salvar o orçamento");
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  async function handleSaveCategoryBudget(categoryId: string) {
-    if (savingCategoryId) return;
-    setError(null);
-    const raw = (categoryCapInputs[categoryId] ?? "").trim();
-    const capAmount = raw === "" ? null : parseMoney(raw);
-    if (capAmount !== null && !(capAmount > 0)) {
-      setError("Informe um valor válido para o teto da categoria, ou deixe em branco pra remover.");
-      return;
-    }
-
-    setSavingCategoryId(categoryId);
-    try {
-      await apiRequest(`/budgets/categories/${categoryId}?month=${month}`, {
-        method: "PUT",
-        token,
-        body: { capAmount },
-      });
-      await load();
-      showToast(capAmount === null ? "Teto da categoria removido" : "Teto da categoria salvo");
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível salvar o teto da categoria");
-    } finally {
-      setSavingCategoryId(null);
-    }
-  }
+    window.scrollTo(0, 0);
+  }, [asked]);
 
   function copyInvite() {
     if (!group?.pendingInviteToken) return;
@@ -459,166 +403,486 @@ export function AccountPage() {
     );
   }
 
-  return (
-    <AppLayout wide>
-      <div className="page-stack account-page">
-        <h1>Conta e grupo</h1>
-
-        {user?.billingEnabled && (
-        <Link to="/plano" className="card plan-link">
-          <span>
-            <span className="card-title">Plano</span>
-            <span className="card-subtitle">Grátis ou Premium, assinatura e cancelamento</span>
-          </span>
-          <Icon name="chevron" className="icon plan-link-chevron" />
-        </Link>
-        )}
-
-        <div className="card" id="convite">
-          {isRenaming ? (
-            <form onSubmit={handleRename} className="group-rename-form">
-              <div className="field">
-                <label htmlFor="group-rename-name">Nome do grupo</label>
-                <input
-                  id="group-rename-name"
-                  value={groupNameInput}
-                  onChange={(e) => setGroupNameInput(e.target.value)}
-                  placeholder={DEFAULT_GROUP_NAME}
-                  maxLength={40}
-                  autoFocus
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="group-rename-emoji">Ícone (emoji)</label>
-                <input
-                  id="group-rename-emoji"
-                  value={groupEmojiInput}
-                  onChange={(e) => setGroupEmojiInput(e.target.value)}
-                  placeholder={DEFAULT_GROUP_EMOJI}
-                  maxLength={8}
-                />
-              </div>
-              <div className="group-rename-actions">
-                <button type="submit" className="btn btn-primary" disabled={isSavingGroup}>
-                  {isSavingGroup ? "Salvando..." : "Salvar"}
+  function sectionBody(id: SectionId, group: GroupResponse) {
+    switch (id) {
+      case "convite":
+        return (
+          <>
+            <div className="card">
+              {isRenaming ? (
+                <form onSubmit={handleRename} className="group-rename-form">
+                  <div className="field">
+                    <label htmlFor="group-rename-name">Nome do grupo</label>
+                    <input
+                      id="group-rename-name"
+                      value={groupNameInput}
+                      onChange={(e) => setGroupNameInput(e.target.value)}
+                      placeholder={DEFAULT_GROUP_NAME}
+                      maxLength={40}
+                      autoFocus
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="group-rename-emoji">Ícone (emoji)</label>
+                    <input
+                      id="group-rename-emoji"
+                      value={groupEmojiInput}
+                      onChange={(e) => setGroupEmojiInput(e.target.value)}
+                      placeholder={DEFAULT_GROUP_EMOJI}
+                      maxLength={8}
+                    />
+                  </div>
+                  <div className="group-rename-actions">
+                    <button type="submit" className="btn btn-primary" disabled={isSavingGroup}>
+                      {isSavingGroup ? "Salvando..." : "Salvar"}
+                    </button>
+                    <button type="button" className="btn btn-ghost" onClick={() => setIsRenaming(false)}>
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="group-card-head">
+                  <p className="card-title">
+                    {group.group.emoji || DEFAULT_GROUP_EMOJI} {groupLabel(group.group)}
+                  </p>
+                  <button type="button" className="btn-icon" title="Renomear grupo" onClick={startRename}>
+                    <Icon name="pencil" />
+                  </button>
+                </div>
+              )}
+              {myGroups.length > 1 && (
+                <p className="card-subtitle">
+                  Você está em {myGroups.length} grupos. Quem está aqui não vê os outros; troque pelo nome do grupo no topo.
+                </p>
+              )}
+              <ul className="member-list">
+                {[...group.members]
+                  .sort((a, b) => (a.id === user?.id ? -1 : b.id === user?.id ? 1 : a.id.localeCompare(b.id)))
+                  .map((member, index) => (
+                    <li key={member.id} className="member-row">
+                      <span
+                        className="identity-avatar"
+                        style={{
+                          ["--identity-avatar-color" as string]: personColor(index),
+                          ["--identity-avatar-bg" as string]: personTint(personColor(index)),
+                        }}
+                      >
+                        {member.displayName.charAt(0).toUpperCase()}
+                      </span>
+                      {member.id === user?.id ? "Você" : member.displayName}
+                      {member.id !== user?.id && (
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          style={{ marginLeft: "auto" }}
+                          title={`Remover ${member.displayName} do grupo`}
+                          disabled={removingMemberId === member.id}
+                          onClick={() => handleRemoveMember(member.id, member.displayName)}
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+              {group.pendingInviteToken ? (
+                <div className="invite-link-row" style={{ marginTop: "1rem" }}>
+                  <input
+                    readOnly
+                    value={`${window.location.origin}/invite/${group.pendingInviteToken}`}
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <button type="button" className="btn btn-outline" onClick={copyInvite}>
+                    {copied ? "Copiado!" : "Copiar convite"}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ marginTop: "1rem" }}
+                  onClick={handleNewInvite}
+                  disabled={isInviting}
+                >
+                  {isInviting ? "Gerando..." : "Gerar link de convite"}
                 </button>
-                <button type="button" className="btn btn-ghost" onClick={() => setIsRenaming(false)}>
-                  Cancelar
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="group-card-head">
-              <p className="card-title">
-                {group.group.emoji || DEFAULT_GROUP_EMOJI} {groupLabel(group.group)}
-              </p>
-              <button type="button" className="btn-icon" title="Renomear grupo" onClick={startRename}>
-                <Icon name="pencil" />
-              </button>
+              )}
             </div>
-          )}
-          {myGroups.length > 1 && (
-            <p className="card-subtitle">
-              Você está em {myGroups.length} grupos. Quem está aqui não vê os outros; troque pelo nome do grupo no topo.
-            </p>
-          )}
-          <ul className="member-list">
-            {[...group.members]
-              .sort((a, b) => (a.id === user?.id ? -1 : b.id === user?.id ? 1 : a.id.localeCompare(b.id)))
-              .map((member, index) => (
-                <li key={member.id} className="member-row">
-                  <span
-                    className="identity-avatar"
-                    style={{
-                      ["--identity-avatar-color" as string]: personColor(index),
-                      ["--identity-avatar-bg" as string]: personTint(personColor(index)),
-                    }}
-                  >
-                    {member.displayName.charAt(0).toUpperCase()}
-                  </span>
-                  {member.id === user?.id ? "Você" : member.displayName}
-                  {member.id !== user?.id && (
+            <button type="button" className="btn btn-ghost danger-text" onClick={handleLeaveGroup} disabled={isLeaving}>
+              {isLeaving ? "Saindo..." : `Sair do grupo ${groupLabel(group.group)}`}
+            </button>
+          </>
+        );
+      case "categorias":
+        return (
+          <div className="card conta-categorias">
+            {modules.sheet && <p className="card-subtitle">Cada categoria pode ter subcategorias, como Casa › Água.</p>}
+            {categories && withSubcategories(categories).map((category) => (
+              <div key={category.id}>
+              <div className="category-budget-row" style={category.parentId ? { paddingLeft: "1.75rem" } : undefined}>
+                {editingCategoryId === category.id ? (
+                  <>
+                    <input
+                      className="category-budget-input"
+                      style={{ flex: 1 }}
+                      value={editCategoryName}
+                      onChange={(e) => setEditCategoryName(e.target.value)}
+                      aria-label="Nome da categoria"
+                    />
                     <button
                       type="button"
                       className="btn-icon"
-                      style={{ marginLeft: "auto" }}
-                      title={`Remover ${member.displayName} do grupo`}
-                      disabled={removingMemberId === member.id}
-                      onClick={() => handleRemoveMember(member.id, member.displayName)}
+                      title="Salvar"
+                      disabled={categoryActionId === category.id}
+                      onClick={() => handleSaveCategoryEdit(category.id)}
                     >
-                      <Icon name="trash" />
+                      ✓
                     </button>
-                  )}
-                </li>
-              ))}
-          </ul>
-          {group.pendingInviteToken ? (
-            <div className="invite-link-row" style={{ marginTop: "1rem" }}>
-              <input
-                readOnly
-                value={`${window.location.origin}/invite/${group.pendingInviteToken}`}
-                onFocus={(e) => e.target.select()}
-              />
-              <button type="button" className="btn btn-outline" onClick={copyInvite}>
-                {copied ? "Copiado!" : "Copiar convite"}
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Cancelar"
+                      onClick={() => setEditingCategoryId(null)}
+                    >
+                      ×
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <CategoryIcon categoryId={category.id} name={category.name} emoji={category.emoji} />
+                    <div className="category-budget-info">
+                      <span className="category-budget-name">
+                        {category.parentId ? `› ${category.name}` : category.name}
+                        {categoryTypeOf(category) === "income" && (
+                          <span className="badge" style={{ marginLeft: "0.4rem" }}>
+                            receita
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    {modules.sheet && !category.parentId && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          setAddingSubFor((current) => (current === category.id ? null : category.id));
+                          setSubName("");
+                        }}
+                      >
+                        {addingSubFor === category.id ? "Cancelar" : "+ Sub"}
+                      </button>
+                    )}
+                    {!category.isDefault && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          title="Editar"
+                          onClick={() => startEditCategory(category)}
+                        >
+                          <Icon name="pencil" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          title="Excluir"
+                          disabled={categoryActionId === category.id}
+                          onClick={() => handleDeleteCategory(category.id)}
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+              {addingSubFor === category.id && (
+                <div className="inline-add-row" style={{ paddingLeft: "1.75rem" }}>
+                  <input
+                    placeholder={`Nova em ${category.name}, ex.: Hipoteca`}
+                    aria-label={`Nova subcategoria em ${category.name}`}
+                    value={subName}
+                    onChange={(e) => setSubName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void handleAddSubcategory(category.id);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    disabled={categoryActionId === category.id || !subName.trim()}
+                    onClick={() => handleAddSubcategory(category.id)}
+                  >
+                    Adicionar
+                  </button>
+                </div>
+              )}
+              </div>
+            ))}
+          </div>
+        );
+      case "extrato":
+        return (
+          <>
+            <div className="card">
+              <p className="card-title">Trazer gastos do banco</p>
+              <div className="connect-actions">
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsImportOpen(true)}>
+                  <Icon name="upload" />
+                  Importar extrato
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setIsImportOpen(true)}
+                >
+                  <Icon name="bank" />
+                  Conectar conta
+                  {!bankReady && <span className="pill-soon">Em breve</span>}
+                </button>
+              </div>
+            </div>
+            <ImportRulesCard categories={categories ?? []} reloadKey={importsDone} />
+          </>
+        );
+      case "avisos":
+        return <PushSettingsCard />;
+      case "assistente":
+        return (
+          <>
+            <div className="card">
+              <p className="card-title">WhatsApp</p>
+              <p className="card-subtitle">Em teste. Gere o código e mande pro nosso número no WhatsApp.</p>
+              {whatsappCode && <p className="conta-codigo">{whatsappCode}</p>}
+              <button type="button" className="btn btn-outline" onClick={handleGenerateWhatsappCode} disabled={isGeneratingWhatsappCode}>
+                {isGeneratingWhatsappCode ? "Gerando..." : whatsappCode ? "Gerar novo código" : "Gerar código"}
               </button>
             </div>
-          ) : (
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ marginTop: "1rem" }}
-              onClick={handleNewInvite}
-              disabled={isInviting}
-            >
-              {isInviting ? "Gerando..." : "Gerar link de convite"}
-            </button>
-          )}
-        </div>
-
-        <div className="card">
-          <p className="card-title">Contas</p>
-          <ul className="account-list">
-            {group.accounts.map((account) => (
-              <li key={account.id} className="account-row">
-                <span>
-                  {account.name}
-                </span>
-                <span className="value">{formatCurrency(account.balance)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="card">
-          <p className="card-title">Contas conectadas</p>
-          <p className="card-subtitle">
-            {bankReady
-              ? "Traga os gastos do banco sem digitar."
-              : "Traga os gastos do banco sem digitar, pelo extrato."}
-          </p>
-          <div className="connect-actions">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsImportOpen(true)}>
-              <Icon name="upload" />
-              Importar extrato
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => setIsImportOpen(true)}
-            >
-              <Icon name="bank" />
-              Conectar conta
-              {!bankReady && <span className="pill-soon">Em breve</span>}
+            <div className="card">
+              <p className="card-title">Telegram</p>
+              <p className="card-subtitle">Lance e pergunte pelo Telegram. Gere o código e mande pro bot.</p>
+              {telegramCode && <p className="conta-codigo">{telegramCode}</p>}
+              <button type="button" className="btn btn-outline" onClick={handleGenerateTelegramCode} disabled={isGeneratingCode}>
+                {isGeneratingCode ? "Gerando..." : telegramCode ? "Gerar novo código" : "Gerar código"}
+              </button>
+            </div>
+          </>
+        );
+      case "funcoes":
+        return (
+          <div className="card">
+            <p className="card-subtitle">O que você desligar sai do menu e do Painel.</p>
+            <ul className="module-list">
+              {MODULE_KEYS.map((key) => (
+                <li key={key} className="module-row">
+                  <span className="module-row-text">
+                    <strong id={`modulo-${key}`}>{MODULE_INFO[key].label}</strong>
+                    <small>{MODULE_INFO[key].hint}</small>
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={modules[key]}
+                    aria-labelledby={`modulo-${key}`}
+                    className={`pref-switch${modules[key] ? " is-on" : ""}`}
+                    onClick={() => void handleToggleModule(key)}
+                  >
+                    <span className="pref-switch-knob" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="link-button" onClick={reopenOnboarding}>
+              Refazer as perguntas do começo
             </button>
           </div>
+        );
+      case "aparencia":
+        return (
+          <div className="card">
+            <p className="card-subtitle">Automático segue o tema do celular ou do computador.</p>
+            <div className="segmented" role="group" aria-label="Tema">
+              {(
+                [
+                  ["system", "Automático"],
+                  ["light", "Claro"],
+                  ["dark", "Escuro"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`segmented-option${themeMode === value ? " active" : ""}`}
+                  aria-pressed={themeMode === value}
+                  onClick={() => setThemeMode(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      case "seguranca":
+        return (
+          <>
+            <div className="card">
+              <p className="card-title">Outros aparelhos</p>
+              <p className="card-subtitle">Desconecta qualquer outro celular ou navegador onde sua conta esteja aberta.</p>
+              <button type="button" className="btn btn-outline" onClick={handleRevokeSessions} disabled={isRevokingSessions}>
+                {isRevokingSessions ? "Encerrando sessões..." : "Sair de todos os dispositivos"}
+              </button>
+            </div>
+            <div className="card danger-zone">
+              <p className="card-title">Excluir conta</p>
+              <p className="card-subtitle">
+                Apaga seu login e seus dados pra sempre. Se você for o último do grupo, o grupo some junto.{" "}
+                <Link to="/privacidade">Saiba mais</Link>.
+              </p>
+              <div className="field">
+                <label htmlFor="delete-account-confirm">Digite EXCLUIR para confirmar</label>
+                <input
+                  id="delete-account-confirm"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={handleDeleteAccount}
+                disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== "EXCLUIR"}
+              >
+                {isDeletingAccount ? "Excluindo..." : "Excluir minha conta"}
+              </button>
+            </div>
+          </>
+        );
+    }
+  }
+
+  const hintOf: Record<SectionId, string> = {
+    convite: `${groupLabel(group.group)}, ${group.members.length} ${group.members.length === 1 ? "pessoa" : "pessoas"}`,
+    categorias: categories ? `${categories.length} categorias` : "",
+    extrato: "Importar e lembrar os nomes",
+    avisos: "Contas perto de vencer",
+    assistente: "WhatsApp e Telegram",
+    funcoes: `${MODULE_KEYS.filter((key) => modules[key]).length} de ${MODULE_KEYS.length} ligadas`,
+    aparencia: { system: "Automático", light: "Claro", dark: "Escuro" }[themeMode],
+    seguranca: "Sair de tudo ou excluir a conta",
+  };
+
+  const menu = (
+    <nav className="ui-stack conta-menu" aria-label="Conta e grupo">
+      <div className="conta-eu">
+        <span className="identity-avatar" aria-hidden="true">
+          {(user?.displayName ?? "?").charAt(0).toUpperCase()}
+        </span>
+        <span className="ui-row-text">
+          <strong>{user?.displayName}</strong>
+          <small>{user?.email}</small>
+        </span>
+      </div>
+      {(["grupo", "app", "conta"] as const).map((block) => (
+        <ul key={block} className="card ui-rows">
+          {SECTIONS.filter((section) => section.block === block).map((section) => (
+            <li key={section.id}>
+              <Link
+                to={`#${section.id}`}
+                className={`ui-row${open === section.id ? " is-active" : ""}`}
+                aria-current={open === section.id ? "true" : undefined}
+                replace={isDesktop}
+              >
+                <span className="ui-chip-icon" aria-hidden="true">
+                  <Icon name={section.icon} />
+                </span>
+                <span className="ui-row-text">
+                  <strong>{section.title}</strong>
+                  {hintOf[section.id] && <small>{hintOf[section.id]}</small>}
+                </span>
+                <Icon name="chevron" className="icon is-right" />
+              </Link>
+            </li>
+          ))}
+          {block === "conta" && user?.billingEnabled && (
+            <li>
+              <Link to="/plano" className="ui-row">
+                <span className="ui-chip-icon" aria-hidden="true">
+                  <Icon name="card" />
+                </span>
+                <span className="ui-row-text">
+                  <strong>Plano</strong>
+                  <small>Grátis ou Premium</small>
+                </span>
+                <Icon name="chevron" className="icon is-right" />
+              </Link>
+            </li>
+          )}
+          {block === "conta" && (
+            <li>
+              <button type="button" className="ui-row" onClick={logout}>
+                <span className="ui-chip-icon" aria-hidden="true">
+                  <Icon name="logout" />
+                </span>
+                <span className="ui-row-text">
+                  <strong>Sair da conta</strong>
+                </span>
+              </button>
+            </li>
+          )}
+        </ul>
+      ))}
+        <p className="app-version-footer">
+          PAR. v{__APP_VERSION__} · <Link to="/termos">Termos</Link> · <Link to="/privacidade">Privacidade</Link>
+        </p>
+    </nav>
+  );
+
+  const section = SECTIONS.find((item) => item.id === open);
+  const panel = section && (
+    <div className="ui-stack conta-painel">
+      {!isDesktop && (
+        <Link to="/account" className="fatura-back" replace>
+          <Icon name="chevron" /> Conta e grupo
+        </Link>
+      )}
+      {isDesktop ? <h2>{section.title}</h2> : <h1 className="tela-titulo">{section.title}</h1>}
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {sectionBody(section.id, group)}
+    </div>
+  );
+
+  return (
+    <AppLayout wide>
+      {isDesktop ? (
+        <div className="page-stack ui-stack tela-pc account-page">
+          <header className="painel-pc-head">
+            <h1>Conta e grupo</h1>
+          </header>
+          <div className="conta-pc">
+            {menu}
+            {panel}
+          </div>
         </div>
-
-        <PushSettingsCard />
-
-        <ImportRulesCard categories={categories ?? []} reloadKey={importsDone} />
-
-        {isImportOpen && (
+      ) : (
+        <div className="page-stack ui-stack account-page">
+          {panel ?? (
+            <>
+              <h1 className="tela-titulo">Conta e grupo</h1>
+              {menu}
+            </>
+          )}
+        </div>
+      )}
+      {isImportOpen && (
           <ImportStatementModal
             onClose={() => setIsImportOpen(false)}
             onImported={() => {
@@ -627,342 +891,6 @@ export function AccountPage() {
             }}
           />
         )}
-
-        <div className="card form-card" id="orcamento">
-          <p className="card-title">Orçamento do mês</p>
-          <p className="card-subtitle">Quanto vocês querem gastar no mês, no máximo.</p>
-          <form onSubmit={handleSaveBudget}>
-            <div className="field">
-              <label htmlFor="budget-cap">Teto (R$)</label>
-              <input
-                id="budget-cap"
-                inputMode="decimal"
-                value={capInput}
-                onChange={(e) => setCapInput(e.target.value)}
-              />
-            </div>
-            {budget && budget.budget && (
-              <p className="card-subtitle">Gasto até agora: {formatCurrency(budget.spent)}</p>
-            )}
-            {error && (
-              <p className="alert" role="alert">
-                {error}
-              </p>
-            )}
-            <button type="submit" className="btn btn-primary" disabled={isSaving}>
-              {isSaving ? "Salvando..." : "Salvar orçamento"}
-            </button>
-          </form>
-        </div>
-
-        <section className="card" aria-labelledby="funcoes-title">
-          <div className="section-header">
-            <p className="card-title" id="funcoes-title">
-              Funções do app
-            </p>
-            <button type="button" className="link-button" onClick={reopenOnboarding}>
-              Refazer as perguntas
-            </button>
-          </div>
-          <p className="card-subtitle">Desligue o que você não usa. Sai do menu e do Painel.</p>
-          <ul className="module-list">
-            {MODULE_KEYS.map((key) => (
-              <li key={key} className="module-row">
-                <span className="module-row-text">
-                  <strong id={`modulo-${key}`}>{MODULE_INFO[key].label}</strong>
-                  <small>{MODULE_INFO[key].hint}</small>
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={modules[key]}
-                  aria-labelledby={`modulo-${key}`}
-                  className={`pref-switch${modules[key] ? " is-on" : ""}`}
-                  onClick={() => void handleToggleModule(key)}
-                >
-                  <span className="pref-switch-knob" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <div className="card">
-          <p className="card-title">Aparência</p>
-          <p className="card-subtitle">Automático segue o tema do celular ou do computador.</p>
-          <div className="segmented" role="group" aria-label="Tema">
-            {(
-              [
-                ["system", "Automático"],
-                ["light", "Claro"],
-                ["dark", "Escuro"],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className={`segmented-option${themeMode === value ? " active" : ""}`}
-                aria-pressed={themeMode === value}
-                onClick={() => setThemeMode(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="card">
-          <p className="card-title">Categorias</p>
-          <p className="card-subtitle">
-            As que vocês criaram dá pra mudar ou excluir.
-            {modules.sheet && " Com a Planilha ligada, cada categoria pode ter subcategorias (Casa › Hipoteca, Água, Luz)."}
-          </p>
-          {categories && withSubcategories(categories).map((category) => (
-            <div key={category.id}>
-            <div className="category-budget-row" style={category.parentId ? { paddingLeft: "1.75rem" } : undefined}>
-              {editingCategoryId === category.id ? (
-                <>
-                  <input
-                    className="category-budget-input"
-                    style={{ flex: 1 }}
-                    value={editCategoryName}
-                    onChange={(e) => setEditCategoryName(e.target.value)}
-                    aria-label="Nome da categoria"
-                  />
-                  <button
-                    type="button"
-                    className="btn-icon"
-                    title="Salvar"
-                    disabled={categoryActionId === category.id}
-                    onClick={() => handleSaveCategoryEdit(category.id)}
-                  >
-                    ✓
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-icon"
-                    title="Cancelar"
-                    onClick={() => setEditingCategoryId(null)}
-                  >
-                    ×
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="category-budget-emoji">{initialOf(category.name)}</span>
-                  <div className="category-budget-info">
-                    <span className="category-budget-name">
-                      {category.parentId ? `› ${category.name}` : category.name}
-                      {categoryTypeOf(category) === "income" && (
-                        <span className="badge" style={{ marginLeft: "0.4rem" }}>
-                          receita
-                        </span>
-                      )}
-                      {category.isDefault && (
-                        <span className="badge private-badge" style={{ marginLeft: "0.4rem" }}>
-                          padrão
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  {modules.sheet && !category.parentId && (
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => {
-                        setAddingSubFor((current) => (current === category.id ? null : category.id));
-                        setSubName("");
-                      }}
-                    >
-                      {addingSubFor === category.id ? "Cancelar" : "+ Sub"}
-                    </button>
-                  )}
-                  {!category.isDefault && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        title="Editar"
-                        onClick={() => startEditCategory(category)}
-                      >
-                        <Icon name="pencil" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        title="Excluir"
-                        disabled={categoryActionId === category.id}
-                        onClick={() => handleDeleteCategory(category.id)}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-            {addingSubFor === category.id && (
-              <div className="inline-add-row" style={{ paddingLeft: "1.75rem" }}>
-                <input
-                  placeholder={`Nova em ${category.name}, ex.: Hipoteca`}
-                  aria-label={`Nova subcategoria em ${category.name}`}
-                  value={subName}
-                  onChange={(e) => setSubName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      void handleAddSubcategory(category.id);
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  disabled={categoryActionId === category.id || !subName.trim()}
-                  onClick={() => handleAddSubcategory(category.id)}
-                >
-                  Adicionar
-                </button>
-              </div>
-            )}
-            </div>
-          ))}
-        </div>
-
-        <div className="card">
-          <p className="card-title">Orçamento por categoria</p>
-          <p className="card-subtitle">Um limite pra cada categoria. Em branco, sem limite.</p>
-          {error && (
-            <p className="alert" role="alert">
-              {error}
-            </p>
-          )}
-          {categoryBudgets && categoryBudgets.length === 0 && (
-            <p className="empty-state">Crie uma categoria ao lançar um gasto.</p>
-          )}
-          {categoryBudgets?.map((row) => (
-            <div key={row.categoryId} className="category-budget-row">
-              <span className="category-budget-emoji">{initialOf(row.categoryName)}</span>
-              <div className="category-budget-info">
-                <span className="category-budget-name">{row.categoryName}</span>
-                <span className="category-budget-spent">gasto: {formatCurrency(row.spent)}</span>
-              </div>
-              <input
-                className="category-budget-input"
-                inputMode="decimal"
-                placeholder="sem teto"
-                aria-label={`Teto de ${row.categoryName}`}
-                value={categoryCapInputs[row.categoryId] ?? ""}
-                onChange={(e) =>
-                  setCategoryCapInputs((prev) => ({ ...prev, [row.categoryId]: e.target.value }))
-                }
-              />
-              <button
-                type="button"
-                className="btn-icon"
-                title={`Salvar teto de ${row.categoryName}`}
-                onClick={() => handleSaveCategoryBudget(row.categoryId)}
-                disabled={savingCategoryId === row.categoryId}
-              >
-                {savingCategoryId === row.categoryId ? "..." : "✓"}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className="card">
-          <p className="card-title">Assistente (WhatsApp)</p>
-          <p className="card-subtitle">Em teste. Gere o código e mande pro nosso número no WhatsApp.</p>
-          {whatsappCode && (
-            <p className="card-subtitle" style={{ color: "var(--color-text)", fontWeight: 700, fontSize: "1.15rem" }}>
-              {whatsappCode}
-            </p>
-          )}
-          {error && (
-            <p className="alert" role="alert">
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={handleGenerateWhatsappCode}
-            disabled={isGeneratingWhatsappCode}
-          >
-            {isGeneratingWhatsappCode ? "Gerando..." : whatsappCode ? "Gerar novo código" : "Gerar código"}
-          </button>
-        </div>
-
-        <div className="card">
-          <p className="card-title">Assistente (Telegram)</p>
-          <p className="card-subtitle">Lance e pergunte pelo Telegram. Gere o código e mande pro bot.</p>
-          {telegramCode && (
-            <p className="card-subtitle" style={{ color: "var(--color-text)", fontWeight: 700, fontSize: "1.15rem" }}>
-              {telegramCode}
-            </p>
-          )}
-          {error && (
-            <p className="alert" role="alert">
-              {error}
-            </p>
-          )}
-          <button
-            type="button"
-            className="btn btn-outline"
-            onClick={handleGenerateTelegramCode}
-            disabled={isGeneratingCode}
-          >
-            {isGeneratingCode ? "Gerando..." : telegramCode ? "Gerar novo código" : "Gerar código"}
-          </button>
-        </div>
-
-        <button type="button" className="btn btn-outline" onClick={logout}>
-          Sair da conta
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={handleRevokeSessions}
-          disabled={isRevokingSessions}
-          title="Desconecta qualquer outro celular ou navegador onde sua conta esteja logada"
-        >
-          {isRevokingSessions ? "Encerrando sessões..." : "Sair de todos os dispositivos"}
-        </button>
-
-        <button type="button" className="btn btn-ghost danger-text" onClick={handleLeaveGroup} disabled={isLeaving}>
-          {isLeaving ? "Saindo..." : `Sair do grupo ${groupLabel(group.group)}`}
-        </button>
-
-        <div className="card danger-zone">
-          <p className="card-title">Excluir conta</p>
-          <p className="card-subtitle">
-            Apaga seu login e seus dados pra sempre. Se você for o último do grupo, o grupo some junto.{" "}
-            <Link to="/privacidade">Saiba mais</Link>.
-          </p>
-          <div className="field">
-            <label htmlFor="delete-account-confirm">Digite EXCLUIR para confirmar</label>
-            <input
-              id="delete-account-confirm"
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              autoComplete="off"
-            />
-          </div>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={handleDeleteAccount}
-            disabled={isDeletingAccount || deleteConfirmText.trim().toUpperCase() !== "EXCLUIR"}
-          >
-            {isDeletingAccount ? "Excluindo..." : "Excluir minha conta"}
-          </button>
-        </div>
-
-        <p className="app-version-footer">
-          PAR. v{__APP_VERSION__} · <Link to="/termos">Termos</Link> · <Link to="/privacidade">Privacidade</Link>
-        </p>
-      </div>
     </AppLayout>
   );
 }

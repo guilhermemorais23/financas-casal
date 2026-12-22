@@ -1,11 +1,20 @@
+// ============================================================================
+// EMPRÉSTIMOS: quem te deve e pra quem você deve
+// ============================================================================
+// Duas abas (Me devem, Eu devo). No topo, o total em aberto daquele lado; em
+// baixo, uma linha por pessoa. Tocar abre a folha com Recebi/Paguei, os
+// recebimentos já feitos e as opções. Os resolvidos ficam recolhidos no fim.
+// ============================================================================
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { ArcHero } from "../components/ArcHero";
 import { BillsTabs } from "../components/BillsTabs";
 import { useConfirm } from "../components/ConfirmDialog";
 import { MoreOptions } from "../components/MoreOptions";
 import { Icon } from "../components/Icon";
 import { useToast } from "../components/ToastProvider";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { AppLayout } from "../layouts/AppLayout";
 import { formatCurrency, parseLocalDate, todayISO } from "../utils/format";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
@@ -120,7 +129,8 @@ export function LoansPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(() => new URLSearchParams(window.location.search).get("novo") === "1");
   const [receiving, setReceiving] = useState<Loan | null>(null);
   const [editing, setEditing] = useState<Loan | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const isDesktop = useIsDesktop();
+  const [openId, setOpenId] = useState<string | null>(null);
   const [showFinished, setShowFinished] = useState(false);
   // Me devem / Eu devo. O atalho do Painel abre "Eu devo" com ?lado=devo.
   const [side, setSide] = useState<Side>(() =>
@@ -260,242 +270,266 @@ export function LoansPage() {
     }
   }
 
-  function renderLoan(loan: Loan) {
+  function renderRow(loan: Loan) {
     const due = dueLabel(loan);
-    const total = Number(loan.totalOwed ?? loan.amount);
-    const received = Number(loan.received);
-    const interest = Number(loan.interest ?? 0);
-    const percent = total > 0 ? Math.min(100, (received / total) * 100) : 0;
-    const isExpanded = expandedId === loan.id;
-    const after = balanceAfter.get(loan.id);
-    const atDue = loan.remainingAtDue ? Number(loan.remainingAtDue) : null;
-    const ownerName = members.find((m) => m.id === loan.ownerUserId)?.displayName?.split(" ")[0] ?? "a outra pessoa";
-    const iOwe = sideOf(loan) === "borrowed";
-    const verb = iOwe ? "Paguei" : "Recebi";
     return (
-      <li key={loan.id} className={`loan-row${loan.isOverdue ? " is-overdue" : ""}${loan.status !== "open" ? " is-done" : ""}`}>
-        <div className="loan-row-head">
-        <button
-          type="button"
-          className="loan-row-main"
-          onClick={() => setExpandedId(isExpanded ? null : loan.id)}
-          aria-expanded={isExpanded}
-        >
-          <span className={`loan-avatar${iOwe ? " is-owe" : ""}`} aria-hidden="true">
+      <li key={loan.id}>
+        <button type="button" className="ui-row" onClick={() => setOpenId(loan.id)}>
+          <span className="ui-chip-icon emprestimo-inicial" aria-hidden="true">
             {loan.personName.charAt(0).toUpperCase()}
           </span>
-          <span className="loan-info">
-            <span className="loan-name text-truncate">{loan.personName}</span>
-            <span className={`loan-due tone-${due.tone}`}>{due.text}</span>
+          <span className="ui-row-text">
+            <strong>{loan.personName}</strong>
+            <small className={due.tone === "bad" ? "is-late" : due.tone === "warn" ? "is-soon" : undefined}>{due.text}</small>
           </span>
-          <span className="loan-amounts">
-            <strong>{formatCurrency(Number(loan.status === "open" ? loan.remaining : loan.amount))}</strong>
-            {loan.status === "open" && (received > 0 || interest > 0) && (
-              <small>
-                {interest > 0 ? `com ${formatCurrency(interest)} de juros` : `de ${formatCurrency(total)}`}
-              </small>
-            )}
-          </span>
+          <b>{formatCurrency(Number(loan.status === "open" ? loan.remaining : loan.amount))}</b>
         </button>
-        {loan.status === "open" && loan.isMine && (
-          <button type="button" className="btn btn-primary btn-sm loan-receive" onClick={() => setReceiving(loan)}>
-            {verb}
-          </button>
-        )}
-        </div>
-        {loan.status === "open" && received > 0 && (
-          <div className="progress-track thin loan-progress">
-            <div className={`progress-fill${iOwe ? " is-owe" : ""}`} style={{ width: `${percent}%` }} />
-          </div>
-        )}
-        {!iOwe && loan.status === "open" && after && accounts.length > 0 && (
-          <p className="loan-projection">
-            <Icon name="trend" />
-            <span>
-              Quando {loan.dueDate ? "pagar" : "receber"}, você fica com <strong>{formatCurrency(after.value)}</strong>
-              {after.paidBefore > 0 && (
-                <span className="loan-projection-note"> já tirando {formatCurrency(after.paidBefore)} de contas até lá</span>
-              )}
-            </span>
-          </p>
-        )}
-        {loan.status === "open" && atDue !== null && loan.dueDate && (
-          <p className="loan-projection loan-projection-note">
-            No prazo ({shortDate(loan.dueDate)}), com juros: <strong>{formatCurrency(atDue)}</strong>
-          </p>
-        )}
-        {!loan.isMine && (
-          <p className="loan-projection loan-projection-note">
-            Registrado por {ownerName}. {iOwe ? "Entrou na Nossa Conta." : "Saiu da Nossa Conta."}
-          </p>
-        )}
-
-        {isExpanded && (
-          <div className="loan-details">
-            <p className="loan-detail-line">
-              {iOwe ? "Pegou emprestado em" : "Emprestado em"} {shortDate(loan.lentAt)}
-              {loan.dueDate ? ` · prazo ${shortDate(loan.dueDate)}` : " · sem prazo"}
-            </p>
-            {loan.interestRateMonthly && (
-              <p className="loan-detail-line">
-                Juros de {String(loan.interestRateMonthly).replace(".", ",")}% ao mês: {formatCurrency(interest)} até hoje
-                ({iOwe ? "pegou" : "emprestou"} {formatCurrency(Number(loan.amount))}).
-              </p>
-            )}
-            {loan.installmentAmount && (
-              <p className="loan-detail-line">
-                Parcela combinada de {formatCurrency(Number(loan.installmentAmount))}
-                {` · ${loan.repayments.length} de ${Math.ceil(Number(loan.totalOwed ?? loan.amount) / Number(loan.installmentAmount))} pagas`}
-              </p>
-            )}
-            {loan.note && <p className="loan-detail-line">{loan.note}</p>}
-            {loan.repayments.length > 0 && (
-              <ul className="loan-repayments">
-                {loan.repayments.map((repayment) => (
-                  <li key={repayment.id}>
-                    <span>
-                      {iOwe ? "Pagou" : "Recebeu"} {formatCurrency(Number(repayment.amount))} · {shortDate(repayment.receivedAt)}
-                    </span>
-                    <button type="button" className="link-button" onClick={() => handleUndoRepayment(loan, repayment)}>
-                      Desfazer
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {loan.isMine && (
-            <div className="loan-actions">
-              {loan.status === "open" ? (
-                <>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={() => setReceiving(loan)}>
-                    {verb}
-                  </button>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(loan)}>
-                    Editar
-                  </button>
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => handleForgive(loan)}>
-                    {iOwe ? "Me perdoou" : "Perdoar"}
-                  </button>
-                </>
-              ) : (
-                loan.status === "forgiven" && (
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => handleReopen(loan)}>
-                    Reabrir
-                  </button>
-                )
-              )}
-              <button type="button" className="btn-icon" title="Excluir" aria-label="Excluir" onClick={() => handleDelete(loan)}>
-                <Icon name="trash" />
-              </button>
-            </div>
-            )}
-          </div>
-        )}
       </li>
     );
   }
 
-  return (
-    <AppLayout>
-      <div className="page-stack">
-        <BillsTabs />
-        <div className="section-header">
-          <div>
-            <h1>Empréstimos</h1>
-            <p className="card-subtitle">
-              {owe ? "Dinheiro que você pegou emprestado e vai devolver." : "Dinheiro que você emprestou e ainda vai voltar."}
-            </p>
-          </div>
-          <button
-            type="button"
-            className={`btn btn-sm ${owe ? "btn-owe" : "btn-primary"}`}
-            style={{ width: "auto" }}
-            onClick={() => setIsCreateOpen(true)}
-          >
-            {owe ? "+ Peguei emprestado" : "+ Emprestei"}
-          </button>
-        </div>
-
-        <div className="segmented loans-sides" role="tablist" aria-label="Lado">
-          {(["lent", "borrowed"] as const).map((which) => (
-            <button
-              key={which}
-              type="button"
-              role="tab"
-              aria-selected={side === which}
-              className={`segmented-option${side === which ? " active" : ""}`}
-              onClick={() => {
-                setSide(which);
-                setExpandedId(null);
-              }}
-            >
-              {which === "lent" ? "Me devem" : "Eu devo"}
-              {data && <span className="loans-side-count">{openCount(which)}</span>}
+  function renderSheet(loan: Loan) {
+    const due = dueLabel(loan);
+    const total = Number(loan.totalOwed ?? loan.amount);
+    const received = Number(loan.received);
+    const interest = Number(loan.interest ?? 0);
+    const after = balanceAfter.get(loan.id);
+    const atDue = loan.remainingAtDue ? Number(loan.remainingAtDue) : null;
+    const ownerName = members.find((m) => m.id === loan.ownerUserId)?.displayName?.split(" ")[0] ?? "outra pessoa";
+    const iOwe = sideOf(loan) === "borrowed";
+    const isOpen = loan.status === "open";
+    // Cada opção fecha a folha antes: a próxima janela abre no lugar dela.
+    const then = (action: () => void) => () => {
+      setOpenId(null);
+      action();
+    };
+    return (
+      <Sheet onClose={() => setOpenId(null)} labelledBy="emprestimo-titulo">
+        <div className="ui-detail">
+          <h2 id="emprestimo-titulo">{loan.personName}</h2>
+          <strong className="ui-detail-value">{formatCurrency(Number(isOpen ? loan.remaining : loan.amount))}</strong>
+          <p className={due.tone === "bad" ? "danger-text" : "ui-muted"}>{due.text}</p>
+          <dl className="tx-facts">
+            <div>
+              <dt>{iOwe ? "Pegou em" : "Emprestou em"}</dt>
+              <dd>{shortDate(loan.lentAt)}</dd>
+            </div>
+            {isOpen && received > 0 && (
+              <div>
+                <dt>{iOwe ? "Já pagou" : "Já recebeu"}</dt>
+                <dd>
+                  {formatCurrency(received)} de {formatCurrency(total)}
+                </dd>
+              </div>
+            )}
+            {loan.interestRateMonthly && (
+              <div>
+                <dt>Juros de {String(loan.interestRateMonthly).replace(".", ",")}% ao mês</dt>
+                <dd>{formatCurrency(interest)} até hoje</dd>
+              </div>
+            )}
+            {isOpen && atDue !== null && loan.dueDate && (
+              <div>
+                <dt>No prazo, com juros</dt>
+                <dd>{formatCurrency(atDue)}</dd>
+              </div>
+            )}
+            {loan.installmentAmount && (
+              <div>
+                <dt>Parcela combinada</dt>
+                <dd>
+                  {formatCurrency(Number(loan.installmentAmount))}, {loan.repayments.length} de {Math.ceil(total / Number(loan.installmentAmount))} pagas
+                </dd>
+              </div>
+            )}
+            {!iOwe && isOpen && after && accounts.length > 0 && (
+              <div>
+                <dt>Depois você fica com</dt>
+                <dd>{formatCurrency(after.value)}</dd>
+              </div>
+            )}
+            {!loan.isMine && (
+              <div>
+                <dt>Registrado por</dt>
+                <dd>{ownerName}, na Nossa Conta</dd>
+              </div>
+            )}
+            {loan.note && (
+              <div>
+                <dt>Observação</dt>
+                <dd>{loan.note}</dd>
+              </div>
+            )}
+          </dl>
+          {!iOwe && isOpen && after && after.paidBefore > 0 && accounts.length > 0 && (
+            <p className="ui-muted">Já tirando {formatCurrency(after.paidBefore)} de contas até lá.</p>
+          )}
+          {isOpen && loan.isMine && (
+            <button type="button" className="btn btn-primary" onClick={then(() => setReceiving(loan))}>
+              {iOwe ? "Paguei" : "Recebi"}
             </button>
-          ))}
-        </div>
-
-        {error && <p className="alert">{error}</p>}
-
-        <div className="card">
-          <p className="card-title">{owe ? "Você deve pra" : "Te devem"}</p>
-          {data && openLoans.length === 0 ? (
-            <div className="loans-empty">
-              <p>{owe ? "Você não deve nada pra ninguém agora." : "Ninguém te deve nada agora."}</p>
-              <p className="field-hint">
-                {owe
-                  ? "Pegou dinheiro emprestado com alguém? Registre aqui: entra na conta sem contar como renda, e cada pagamento sai sem contar como gasto."
-                  : "Emprestou pra alguém? Registre aqui e o PAR. mostra quanto você vai ter quando receber, com ou sem prazo."}
-              </p>
-            </div>
-          ) : (
-            <ul className="loan-list">{openLoans.map(renderLoan)}</ul>
           )}
-        </div>
-
-        <div className="card loans-hero">
-          <div className="loans-hero-row">
-            <span className="loans-hero-label">Seu dinheiro hoje</span>
-            <span className="loans-hero-value">{formatCurrency(inAccounts)}</span>
-          </div>
-          <div className="loans-hero-row">
-            <span className="loans-hero-label">+ Vão te pagar</span>
-            <span className="loans-hero-value accent">{formatCurrency(outstanding)}</span>
-          </div>
-          <div className="loans-hero-row">
-            <span className="loans-hero-label">− Você deve</span>
-            <span className="loans-hero-value owe">{formatCurrency(owed)}</span>
-          </div>
-          <div className="loans-hero-divider" />
-          <div className="loans-hero-row total">
-            <span className="loans-hero-label">Seu de verdade</span>
-            <span className="loans-hero-total">{formatCurrency(inAccounts + outstanding - owed)}</span>
-          </div>
-          {sideSummary && sideSummary.openCount > 0 && (
-            <div className="loans-chips">
-              {sideSummary.overdueCount > 0 && (
-                <span className="loans-chip bad">Atrasado {formatCurrency(Number(sideSummary.overdue))}</span>
+          {loan.repayments.length > 0 && (
+            <ul className="emprestimo-pagos" aria-label={iOwe ? "Pagamentos feitos" : "Recebimentos"}>
+              {loan.repayments.map((repayment) => (
+                <li key={repayment.id}>
+                  <span>
+                    {formatCurrency(Number(repayment.amount))} em {shortDate(repayment.receivedAt)}
+                  </span>
+                  <button type="button" className="link-button" onClick={() => void handleUndoRepayment(loan, repayment)}>
+                    Desfazer
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {loan.isMine && (
+            <div className="ui-actions">
+              {isOpen && (
+                <>
+                  <button type="button" onClick={then(() => setEditing(loan))}>
+                    <Icon name="pencil" /> Editar
+                  </button>
+                  <button type="button" onClick={then(() => void handleForgive(loan))}>
+                    <Icon name="heart" /> {iOwe ? "Me perdoou" : "Perdoar"}
+                  </button>
+                </>
               )}
-              {Number(sideSummary.dueSoon) > 0 && (
-                <span className="loans-chip warn">Próx. 30 dias {formatCurrency(Number(sideSummary.dueSoon))}</span>
+              {loan.status === "forgiven" && (
+                <button type="button" onClick={then(() => void handleReopen(loan))}>
+                  <Icon name="repeat" /> Reabrir
+                </button>
               )}
-              {Number(sideSummary.noDueDate) > 0 && (
-                <span className="loans-chip">Sem prazo {formatCurrency(Number(sideSummary.noDueDate))}</span>
-              )}
+              <button type="button" className="is-danger" onClick={then(() => void handleDelete(loan))}>
+                <Icon name="trash" /> Excluir
+              </button>
             </div>
           )}
         </div>
+      </Sheet>
+    );
+  }
 
+  const opened = data?.loans.find((loan) => loan.id === openId) ?? null;
+  const sideTotal = owe ? owed : outstanding;
+  const sideReceived = openLoans.reduce((sum, loan) => sum + Number(loan.received), 0);
+  const overdue = Number(sideSummary?.overdue ?? 0);
+  const dueSoon = Number(sideSummary?.dueSoon ?? 0);
+  const people = new Set(openLoans.map((loan) => loan.personName.trim().toLowerCase())).size;
+
+  const sides = (
+    <div className="ui-tabs emprestimo-lados" role="tablist" aria-label="Lado">
+      {(["lent", "borrowed"] as const).map((which) => (
+        <button
+          key={which}
+          type="button"
+          role="tab"
+          aria-selected={side === which}
+          onClick={() => {
+            setSide(which);
+            setShowFinished(false);
+          }}
+        >
+          {which === "lent" ? "Me devem" : "Eu devo"}
+          {data && openCount(which) > 0 && ` (${openCount(which)})`}
+        </button>
+      ))}
+    </div>
+  );
+
+  const hero = (
+    <ArcHero
+      title={owe ? "Você deve" : "Te devem"}
+      value={sideTotal}
+      note={
+        people === 0
+          ? "Nada em aberto"
+          : sideReceived > 0
+            ? `${owe ? "Já pagou" : "Já voltaram"} ${formatCurrency(sideReceived)}`
+            : `${people} ${people === 1 ? "pessoa" : "pessoas"}`
+      }
+      share={sideReceived + sideTotal > 0 ? sideReceived / (sideReceived + sideTotal) : 0}
+      figures={[
+        ...(overdue > 0 ? [{ label: "Atrasado", value: overdue }] : []),
+        ...(dueSoon > 0 ? [{ label: "Próximos 30 dias", value: dueSoon }] : []),
+      ]}
+    />
+  );
+
+  const settled = (outstanding > 0 || owed > 0) && (
+    <section className="ui-sec" aria-label="Depois de acertar tudo">
+      <div className="card emprestimo-acerto">
+        <p>
+          <span>Se tudo for acertado, você fica com</span>
+          <strong>{formatCurrency(inAccounts + outstanding - owed)}</strong>
+        </p>
+        <small className="ui-muted">
+          Hoje tem {formatCurrency(inAccounts)}
+          {outstanding > 0 && `, recebe ${formatCurrency(outstanding)}`}
+          {owed > 0 && `, paga ${formatCurrency(owed)}`}.
+        </small>
+      </div>
+    </section>
+  );
+
+  const list = (
+    <section className="ui-sec" aria-label={owe ? "Pra quem você deve" : "Quem te deve"}>
+      <div className="ui-sec-head">
+        <h2>{owe ? "Pra quem você deve" : "Quem te deve"}</h2>
+        <button type="button" onClick={() => setIsCreateOpen(true)}>
+          <Icon name="plus" /> {owe ? "Peguei emprestado" : "Emprestei"}
+        </button>
+      </div>
+      <div className="card">
+        {!data && !error && <p className="ui-muted">Carregando…</p>}
+        {data && openLoans.length === 0 && (
+          <p className="ui-muted">{owe ? "Você não deve nada pra ninguém agora." : "Ninguém te deve nada agora."}</p>
+        )}
+        <ul className="ui-rows">{[...openLoans, ...(showFinished ? finishedLoans : [])].map(renderRow)}</ul>
         {finishedLoans.length > 0 && (
-          <div className="card">
-            <button type="button" className="report-card-toggle loans-finished-toggle" onClick={() => setShowFinished((v) => !v)}>
-              <span className="card-title">Já resolvidos ({finishedLoans.length})</span>
-              <span aria-hidden="true">{showFinished ? "▾" : "▸"}</span>
-            </button>
-            {showFinished && <ul className="loan-list">{finishedLoans.map(renderLoan)}</ul>}
-          </div>
+          <button type="button" className="ui-more" onClick={() => setShowFinished((open) => !open)}>
+            {showFinished ? "Esconder os resolvidos" : `Ver resolvidos (${finishedLoans.length})`}
+          </button>
         )}
       </div>
+    </section>
+  );
+
+  const alert = error && (
+    <p className="alert" role="alert">
+      {error}
+    </p>
+  );
+
+  return (
+    <AppLayout wide={isDesktop}>
+      {isDesktop ? (
+        <div className="page-stack ui-stack tela-pc">
+          <BillsTabs />
+          <header className="painel-pc-head">
+            <h1>Empréstimos</h1>
+            {sides}
+          </header>
+          {alert}
+          <div className="tela-pc-cols">
+            <div>{list}</div>
+            <aside>
+              <div className="pc-hero-coluna">{hero}</div>
+              {settled}
+            </aside>
+          </div>
+        </div>
+      ) : (
+        <div className="page-stack ui-stack">
+          {hero}
+          <BillsTabs />
+          {sides}
+          {alert}
+          {list}
+          {settled}
+        </div>
+      )}
+      {opened && renderSheet(opened)}
 
       {isCreateOpen && (
         <CreateLoanModal

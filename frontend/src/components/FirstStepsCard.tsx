@@ -15,7 +15,7 @@ const STEPS: Record<StepId, { label: string; action: string; to: string }> = {
   first_transaction: { label: "Lance seu primeiro gasto", action: "Lançar", to: "/transactions/new" },
   invite_partner: { label: "Chame alguém pro grupo", action: "Convidar", to: "/account#convite" },
   first_split: { label: "Divida um gasto", action: "Dividir", to: "/transactions/new?dividir=1" },
-  set_budget: { label: "Diga quanto quer gastar no mês", action: "Definir", to: "/account#orcamento" },
+  set_budget: { label: "Diga quanto quer gastar no mês", action: "Definir", to: "/orcamento" },
   first_goal: { label: "Crie uma meta", action: "Criar", to: "/goals" },
 };
 

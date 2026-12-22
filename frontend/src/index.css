@@ -1693,110 +1693,10 @@ input:focus {
    como um segundo "destaque", diferente dos cards principais com degradê
    café ("Nossa conta" / "Você tem no mês") -- o mesmo par quente/frio das
    cores de pessoa terracota e oliva. */
-.budget-card {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(160deg, var(--olive-500), var(--olive-700));
-  color: var(--cream);
-}
-
-.budget-card .budget-amounts,
-.budget-card .empty-state {
-  color: var(--cream);
-  opacity: 0.85;
-}
-
-.budget-card .link {
-  color: var(--cream);
-  text-decoration: underline;
-}
-
-.budget-card .budget-status.good {
-  color: var(--cream);
-}
-
-.budget-header {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-}
-
-.budget-amounts {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.budget-ring-row {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
-
-.budget-card .empty-state {
-  position: relative;
-  z-index: 1;
-  margin: 0;
-}
 
 /* Sem teto definido não há anel pra mostrar, então o card encolhe pra um
    convite compacto, em vez de manter a altura de "card de destaque", que
    só faz sentido quando existe um anel de progresso. */
-.budget-card.is-empty {
-  padding: 1.1rem 1.5rem;
-}
-
-.budget-card.is-empty .budget-header {
-  margin-bottom: 0.35rem;
-}
-
-.budget-ring-percent {
-  font-size: 1.35rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.budget-ring-details {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.budget-ring-details .budget-amounts {
-  font-size: 1rem;
-}
-
-.budget-status {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  margin-top: 0.6rem;
-}
-
-.budget-ring-details .budget-status {
-  margin-top: 0;
-}
-
-.budget-status.good {
-  color: var(--success-text);
-}
-
-.budget-status.warning {
-  color: var(--status-warning);
-}
-
-.budget-status.critical,
-.budget-status.over {
-  color: var(--status-critical);
-}
 
 .goal-amounts {
   display: flex;
@@ -2043,11 +1943,6 @@ input:focus {
   margin: 0 0.15rem;
 }
 
-.report-card-toggle {
-  width: auto;
-  padding: 0;
-}
-
 /* Transaction list ----------------------------------------------------------- */
 
 .transaction-list {
@@ -2180,15 +2075,6 @@ input:focus {
 .split-settle-form .btn-icon {
   font-size: 0.8rem;
   padding: 0.1rem 0.3rem;
-}
-
-.goal-card-cover {
-  display: block;
-  width: calc(100% + 3rem);
-  height: 140px;
-  margin: -1.5rem -1.5rem 1rem;
-  border-radius: var(--radius) var(--radius) 0 0;
-  object-fit: cover;
 }
 
 .btn-icon {
@@ -2508,12 +2394,6 @@ input[type="checkbox"] {
   border-top: none;
 }
 
-.category-budget-emoji {
-  font-size: 1.15rem;
-  width: 1.5rem;
-  text-align: center;
-}
-
 .category-budget-info {
   display: flex;
   flex-direction: column;
@@ -2524,12 +2404,6 @@ input[type="checkbox"] {
 .category-budget-name {
   font-weight: 600;
   font-size: 0.9rem;
-}
-
-.category-budget-spent {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-  font-variant-numeric: tabular-nums;
 }
 
 .category-budget-input {
@@ -2565,8 +2439,7 @@ input[type="checkbox"] {
   font-weight: 600;
 }
 
-.member-list,
-.account-list {
+.member-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2575,18 +2448,12 @@ input[type="checkbox"] {
   gap: 0.6rem;
 }
 
-.member-row,
-.account-row {
+.member-row {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   justify-content: space-between;
   font-size: 0.9rem;
-}
-
-.account-row .value {
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 .member-row {
@@ -3309,15 +3176,6 @@ input[type="checkbox"] {
   color: var(--color-text-muted);
 }
 
-.goal-monthly {
-  margin: 0.5rem 0 0;
-  font-size: 0.9rem;
-}
-
-.goal-monthly strong {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Política de privacidade (public page) ------------------------------------ */
 
 .legal-page {
@@ -3685,27 +3543,11 @@ video {
   white-space: nowrap;
 }
 
-.budget-header {
-  gap: 0.75rem;
-}
-
-.budget-header > *,
 .section-header > .card-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.budget-header > .link,
-.budget-header > .budget-amounts {
-  flex-shrink: 0;
-}
-
-@media (max-width: 380px) {
-  .budget-header .card-title {
-    font-size: 1rem;
-  }
 }
 
 .category-budget-name {
@@ -4100,136 +3942,6 @@ video {
 
 /* Empréstimos / A receber ---------------------------------------------------- */
 
-.loans-hero {
-  max-width: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  background: var(--color-card);
-}
-
-.loans-hero-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.75rem;
-  white-space: nowrap;
-}
-
-.loans-hero-label {
-  color: var(--color-text-muted);
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.loans-hero-value {
-  font-weight: 700;
-  font-size: 1rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.loans-hero-value.accent {
-  color: var(--success-text);
-}
-
-.loans-hero-divider {
-  height: 1px;
-  background: var(--color-border);
-  margin: 0.2rem 0;
-}
-
-.loans-hero-row.total .loans-hero-label {
-  color: var(--color-text);
-  font-weight: 700;
-}
-
-.loans-hero-total {
-  font-family: var(--font-display);
-  font-size: clamp(1.5rem, 7vw, 2rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.loans-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.35rem;
-}
-
-.loans-chip {
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--radius-pill);
-  font-size: 0.8rem;
-  font-weight: 700;
-  white-space: nowrap;
-  background: var(--color-bg-soft);
-  color: var(--color-text-muted);
-}
-
-.loans-chip.bad {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.loans-chip.warn {
-  background: color-mix(in srgb, var(--status-warning) 18%, var(--color-bg));
-  color: color-mix(in srgb, var(--status-warning) 55%, var(--color-text));
-}
-
-.loans-empty {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.25rem 0 0.5rem;
-}
-
-.loan-list {
-  list-style: none;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.loan-row {
-  border-bottom: 1px solid var(--color-border);
-  padding: 0.35rem 0;
-}
-
-.loan-row:last-child {
-  border-bottom: 0;
-}
-
-.loan-row-head {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.loan-row-head .loan-row-main {
-  flex: 1;
-  min-width: 0;
-}
-
-.loan-receive {
-  flex-shrink: 0;
-}
-
-.loan-row-main {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.45rem 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
 .loan-avatar {
   display: grid;
   place-items: center;
@@ -4240,128 +3952,6 @@ video {
   background: var(--color-primary-soft);
   color: var(--color-primary);
   font-weight: 800;
-}
-
-.loan-row.is-overdue .loan-avatar {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-text);
-}
-
-.loan-row.is-done .loan-avatar {
-  background: var(--color-bg-soft);
-  color: var(--color-text-muted);
-}
-
-.loan-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.loan-name {
-  font-weight: 700;
-  font-size: 1rem;
-}
-
-.loan-due {
-  font-size: 0.8rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.loan-due.tone-bad {
-  color: var(--color-danger-text);
-}
-
-.loan-due.tone-warn {
-  color: color-mix(in srgb, var(--status-warning) 60%, var(--color-text));
-}
-
-.loan-due.tone-muted {
-  color: var(--color-text-muted);
-}
-
-.loan-due.tone-good {
-  color: var(--success-text);
-}
-
-.loan-amounts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.loan-amounts small {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.loan-row.is-done .loan-amounts strong {
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-
-.loan-progress {
-  margin: 0 0 0.4rem 3.1rem;
-}
-
-.loan-details {
-  margin: 0.2rem 0 0.5rem 3.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
-.loan-detail-line {
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-}
-
-.loan-repayments {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.9rem;
-}
-
-.loan-repayments li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.loan-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
-.loan-actions .btn + .btn {
-  margin-top: 0;
-}
-
-.loan-actions .btn-icon {
-  margin-left: auto;
-}
-
-.loans-finished-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  cursor: pointer;
 }
 
 .money-card-future {
@@ -4379,61 +3969,15 @@ video {
   .bills-tab .icon {
     display: none;
   }
-
-  .loan-progress,
-  .loan-details {
-    margin-left: 0;
-  }
-}
-
-.loans-hero-row.total {
-  flex-wrap: wrap;
-  row-gap: 0.1rem;
 }
 
 @media (max-width: 480px) {
-  .loans-hero-row.total {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 
   /* Dois campos lado a lado deixam o valor com 5 dígitos de largura no
      celular. */
   .modal-panel .field-row {
     flex-direction: column;
     gap: 0;
-  }
-}
-
-.loan-projection {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0 0 0.45rem 3.1rem;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-  min-width: 0;
-}
-
-.loan-projection .icon {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-  color: var(--success-text);
-}
-
-.loan-projection strong {
-  color: var(--color-text);
-}
-
-.loan-projection-note {
-  color: var(--color-text-muted);
-  font-size: 0.76rem;
-}
-
-@media (max-width: 720px) {
-  .loan-projection {
-    margin-left: 0;
   }
 }
 
@@ -4945,14 +4489,12 @@ video {
 
 .card,
 .stat-box,
-.stat-card,
-.budget-card {
+.stat-card {
   border: 1px solid var(--color-border);
   box-shadow: none;
 }
 
 .stat-card,
-.budget-card,
 :root[data-theme="dark"] .stat-card {
   background: var(--color-card);
   color: var(--color-text);
@@ -4979,29 +4521,13 @@ video {
   background: var(--color-card);
 }
 
-.budget-card .budget-amounts,
-.budget-card .empty-state {
-  color: var(--color-text-muted);
-  opacity: 1;
-}
-
-.budget-card .link {
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-.budget-card .budget-status.good {
-  color: var(--success-text);
-}
-
 .money-card-future {
   background: var(--glyph-bg);
 }
 
 /* Inicial da categoria/meta no lugar do emoji: quadradinho neutro. */
 .transaction-icon,
-.category-bar-icon,
-.category-budget-emoji {
+.category-bar-icon {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
@@ -5662,64 +5188,10 @@ select {
 }
 
 /* Metas: valor guardado em destaque, prazo ao lado do nome. */
-.goal-card .section-header {
-  align-items: baseline;
-}
-
-.goal-card-side {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  flex-shrink: 0;
-}
 
 .goal-deadline {
   font-size: 0.85rem;
   color: var(--color-text-muted);
-}
-
-.goal-achieved-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--success-text);
-}
-
-.goal-achieved-label .icon {
-  width: 16px;
-  height: 16px;
-}
-
-.goal-amount {
-  margin: 0.25rem 0 0.6rem;
-  font-size: 2rem;
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.goal-amount span {
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--color-text-muted);
-}
-
-.goal-track {
-  height: 12px;
-}
-
-.goal-card.is-achieved {
-  background: none;
-  border-style: dashed;
-  border-width: 1.5px;
-}
-
-.goal-card.is-achieved .goal-amount {
-  font-size: 1.15rem;
-  margin-bottom: 0;
 }
 
 /* Relatórios: saldo do ano em destaque e uma coluna por mês. */
@@ -5800,18 +5272,6 @@ select {
     border: 0;
     padding: 0;
   }
-}
-
-.goal-card .section-header {
-  flex-wrap: nowrap;
-}
-
-.goal-card .section-title {
-  min-width: 0;
-}
-
-.goal-track .progress-fill {
-  background: var(--color-primary);
 }
 
 .page-stack > .segmented {
@@ -6388,22 +5848,6 @@ select {
 }
 
 /* Empréstimos: Me devem / Eu devo */
-.loans-sides {
-  margin: 0;
-}
-
-.loans-side-count {
-  margin-left: 0.4rem;
-  padding: 0 0.45rem;
-  border-radius: 999px;
-  background: var(--color-bg-soft);
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.loans-hero-value.owe {
-  color: #b4532a;
-}
 
 .loan-avatar.is-owe {
   background: #fbeae1;
@@ -7613,7 +7057,6 @@ select {
 .goal-item-new { display: grid; grid-template-columns: minmax(0, 1fr) 7rem auto auto; gap: 0.5rem; align-items: center; margin-top: 0.6rem; }
 @media (max-width: 520px) { .goal-item-new { grid-template-columns: minmax(0, 1fr) 6.5rem; } }
 .goal-item-add { margin-top: 0.6rem; justify-self: start; text-align: left; }
-.goal-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.9rem; }
 .goal-history { list-style: none; margin: 0.6rem 0 0; padding: 0; display: grid; }
 .goal-history li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0; border-top: 1px solid var(--color-border); font-size: 0.88rem; }
 .goal-history li span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
