@@ -16,13 +16,14 @@ import { ImportStatementModal } from "../components/ImportStatementModal";
 import { UncategorizedModal } from "../components/UncategorizedModal";
 import { MonthPicker } from "../components/MonthPicker";
 import { MonthCloseCard } from "../components/MonthCloseCard";
-import { MoneySheet, type DayBalance } from "../components/MoneySheet";
+import { DailyPoints, MoneySheet, type DayBalance } from "../components/MoneySheet";
 import { MonthBars } from "../components/MonthBars";
 import { Sheet } from "../components/Sheet";
 import { repeatHref } from "../utils/quickEntry";
 import { SplitStatusPill } from "../components/SplitStatusPill";
 import { AppLayout } from "../layouts/AppLayout";
 import { currentMonthParam, formatCurrency, monthLongName, parseLocalDate } from "../utils/format";
+import { bankName } from "../utils/bankName";
 import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
 import { DATA_CHANGED_EVENT, whenWritesSettled } from "../utils/pendingWrites";
@@ -43,6 +44,7 @@ import { CategoryIcon } from "../components/CategoryIcon";
 import { FirstStepsCard, type Checklist } from "../components/FirstStepsCard";
 import { CARD_COLOR_STYLES, guessColor, type CardColor } from "../components/CardTiles";
 import { CategoryDonutCard, type DonutSlice } from "../components/DashboardV2";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { HiddenValuesContext } from "../hooks/useMoney";
 import { useModules } from "../hooks/useModules";
 import type { ModuleKey } from "../utils/preferences";
@@ -255,8 +257,10 @@ const dayMonth = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR"
 
 const shortDate = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
-// Quantos aparecem no Painel; o resto está em Contas e no extrato.
+// Quantos aparecem no Painel; o resto está em Contas e no extrato. No PC as
+// listas têm mais altura ao lado dos gráficos.
 const SHOWN = 3;
+const SHOWN_DESKTOP = 5;
 
 export function DashboardPage() {
   const navigate = useNavigate();
@@ -314,6 +318,8 @@ export function DashboardPage() {
   const [spendTab, setSpendTab] = useState<"categories" | "months">("categories");
   const [reminders, setReminders] = useState<BillReminder[]>([]);
   const moduleOn = useModules();
+  const isDesktop = useIsDesktop();
+  const shown = isDesktop ? SHOWN_DESKTOP : SHOWN;
   const showBills = moduleOn("cards") || moduleOn("payables") || moduleOn("debts") || moduleOn("loans");
   const [isLoading, setIsLoading] = useState(!group);
   const [error, setError] = useState<string | null>(null);
@@ -748,57 +754,72 @@ export function DashboardPage() {
     );
   }
 
+  const leftTitle = `${month < currentMonthParam() ? "Sobrou" : "Sobra"} em ${monthName}`;
+  const leftShare = cameIn > 0 ? monthLeft / cameIn : 0;
+  const leftNote =
+    cameIn <= 0
+      ? `Nada entrou em ${monthName}`
+      : monthLeft < 0
+        ? "Saiu mais do que entrou"
+        : `${Math.round(leftShare * 100)}% do que entrou`;
+
+  function monthControls() {
+    return (
+      <>
+        <MonthPicker value={month} onChange={setMonth} isLoading={isLoading} />
+        <button
+          type="button"
+          className="painel-eye"
+          aria-pressed={hidden}
+          aria-label={hidden ? "Mostrar valores" : "Esconder valores"}
+          onClick={toggleHidden}
+        >
+          <Icon name={hidden ? "eyeOff" : "eye"} />
+        </button>
+      </>
+    );
+  }
+
+  function dailyPill() {
+    if (!isNow) return null;
+    if (cameIn <= 0) {
+      return (
+        <Link to="/transactions/new?tipo=receita" className="arc-hero-pill">
+          <Icon name="plus" />
+          <span>Lance o que entrou e veja quanto pode gastar</span>
+          <Icon name="chevron" className="icon is-right" />
+        </Link>
+      );
+    }
+    return (
+      <p className="arc-hero-pill">
+        <Icon name="coin" />
+        {monthLeft > 0 ? (
+          <span>
+            Pode gastar <b>{money(dailyAllowance)}</b> {daysLeft === 1 ? "hoje" : `por dia até o dia ${lastDayOfMonth}`}
+          </span>
+        ) : (
+          <span>Você já gastou tudo que entrou este mês</span>
+        )}
+      </p>
+    );
+  }
+
+  // Celular: o topo azul com o arco.
   function hero() {
-    const note =
-      cameIn <= 0
-        ? `Nada entrou em ${monthName}`
-        : monthLeft < 0
-          ? "Saiu mais do que entrou"
-          : `${Math.round((monthLeft / cameIn) * 100)}% do que entrou`;
     return (
       <ArcHero
-        title={`${month < currentMonthParam() ? "Sobrou" : "Sobra"} em ${monthName}`}
+        title={leftTitle}
         value={monthLeft}
-        note={note}
-        share={cameIn > 0 ? monthLeft / cameIn : 0}
+        note={leftNote}
+        share={leftShare}
         figures={[
           { label: "Entrou", value: cameIn },
           { label: "Saiu da conta", value: wentOut },
         ]}
-        top={
-          <>
-            <MonthPicker value={month} onChange={setMonth} isLoading={isLoading} />
-            <button
-              type="button"
-              className="painel-eye"
-              aria-pressed={hidden}
-              aria-label={hidden ? "Mostrar valores" : "Esconder valores"}
-              onClick={toggleHidden}
-            >
-              <Icon name={hidden ? "eyeOff" : "eye"} />
-            </button>
-          </>
-        }
+        top={monthControls()}
       >
-        {isNow &&
-          (cameIn <= 0 ? (
-            <Link to="/transactions/new?tipo=receita" className="arc-hero-pill">
-              <Icon name="plus" />
-              <span>Lance o que entrou e veja quanto pode gastar</span>
-              <Icon name="chevron" className="icon is-right" />
-            </Link>
-          ) : (
-            <p className="arc-hero-pill">
-              <Icon name="coin" />
-              {monthLeft > 0 ? (
-                <span>
-                  Pode gastar <b>{money(dailyAllowance)}</b> {daysLeft === 1 ? "hoje" : `por dia até o dia ${lastDayOfMonth}`}
-                </span>
-              ) : (
-                <span>Você já gastou tudo que entrou este mês</span>
-              )}
-            </p>
-          ))}
+        {dailyPill()}
         {isNow && (
           <button type="button" className="painel-have" onClick={() => setIsMoneyOpen(true)}>
             <span>
@@ -808,6 +829,61 @@ export function DashboardPage() {
           </button>
         )}
       </ArcHero>
+    );
+  }
+
+  // PC: título e mês em cima; o mês num quadro azul e, ao lado, o dinheiro
+  // nas contas dia a dia (num mês passado, os últimos 6 meses).
+  function desktopTop() {
+    return (
+      <>
+        <header className="painel-pc-head">
+          <h1>Painel</h1>
+          <div>{monthControls()}</div>
+        </header>
+        <div className="painel-pc-top">
+          <section className="pc-hero painel-pc-month" aria-label={leftTitle}>
+            <div className="pc-hero-main">
+              <h2>{leftTitle}</h2>
+              <strong>{money(monthLeft)}</strong>
+              <span className="pc-hero-bar" aria-hidden="true">
+                <i style={{ width: `${Math.max(0, Math.min(1, leftShare)) * 100}%` }} />
+              </span>
+              <p>{leftNote}</p>
+            </div>
+            <dl>
+              <div>
+                <dt>Entrou</dt>
+                <dd>{money(cameIn)}</dd>
+              </div>
+              <div>
+                <dt>Saiu da conta</dt>
+                <dd>{money(wentOut)}</dd>
+              </div>
+            </dl>
+            {dailyPill()}
+          </section>
+          {isNow ? (
+            <section className="card painel-pc-money" aria-label="Quanto você tem">
+              <button type="button" className="ui-more" onClick={() => setIsMoneyOpen(true)}>
+                Onde está
+              </button>
+              {painel.accountsDaily.length > 0 ? (
+                <DailyPoints points={painel.accountsDaily} wide />
+              ) : (
+                <p>
+                  <small className="ui-muted">Nas contas hoje</small>
+                  <strong className="ui-detail-value">{money(accountsTotal)}</strong>
+                </p>
+              )}
+            </section>
+          ) : (
+            <section className="card" aria-label="Últimos 6 meses">
+              <MonthBars key={month} points={painel.trend6m} />
+            </section>
+          )}
+        </div>
+      </>
     );
   }
 
@@ -877,11 +953,136 @@ export function DashboardPage() {
   // A conta vencida que já está no aviso não se repete na lista.
   const nextBills = visibleUpcoming.filter((item) => !(item.daysUntil < 0 && item.id === notices[0]?.id));
 
+  function billsBlock() {
+    if (!isNow || !showBills) return null;
+    return (
+      <section className="ui-sec" aria-label="Próximas contas">
+        <div className="ui-sec-head">
+          <h2>Próximas contas</h2>
+          <Link to="/contas">Ver todas</Link>
+        </div>
+        <div className="card">
+          {nextBills.length === 0 ? (
+            <p className="ui-muted">Nada {visibleUpcoming.length > 0 ? "mais " : ""}vence nos próximos 7 dias.</p>
+          ) : (
+            <ul className="ui-rows">{nextBills.slice(0, shown).map(upcomingRow)}</ul>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  function recentBlock() {
+    if (!isNow) return null;
+    return (
+      <section className="ui-sec" aria-label="Últimos lançamentos">
+        <div className="ui-sec-head">
+          <h2>Últimos lançamentos</h2>
+          <Link to="/transacoes">Ver extrato</Link>
+        </div>
+        <div className="card">
+          {recent.length === 0 ? (
+            <EmptyState
+              art="receipt"
+              action={
+                <Link to="/transactions/new" className="btn btn-primary btn-sm">
+                  Lançar um gasto
+                </Link>
+              }
+            >
+              Nada lançado neste mês ainda.
+            </EmptyState>
+          ) : (
+            <ul className="ui-rows">
+              {recent.slice(0, shown).map((tx) => (
+                <li key={tx.id} className={leavingIds.has(tx.id) ? "is-leaving" : undefined}>
+                  <button type="button" className="ui-row" onClick={() => setOpenTxId(tx.id)}>
+                    <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
+                    <span className="ui-row-text">
+                      <strong>{bankName(tx.description)}</strong>
+                      <small>{dayMonth(tx.occurredAt)}</small>
+                    </span>
+                    <b className={tx.transactionType === "income" ? "is-income" : undefined}>{signed(tx)}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  function categoriesChart() {
+    return (
+      <CategoryDonutCard bare rows={categories} total={spentTotal} onPick={setSlice}>
+        {isNow && <BudgetLine cap={cap} spent={spent} />}
+      </CategoryDonutCard>
+    );
+  }
+
+  function phoneBlocks() {
+    return (
+      <div className="painel-blocks">
+        {billsBlock()}
+        <section className="ui-sec painel-spend" aria-label="Seus gastos">
+          <div className="ui-sec-head">
+            <h2>Seus gastos</h2>
+          </div>
+          <div className="card">
+            <div className="painel-tabs">
+              <button type="button" aria-pressed={spendTab === "categories"} onClick={() => setSpendTab("categories")}>
+                Por categoria
+              </button>
+              <button type="button" aria-pressed={spendTab === "months"} onClick={() => setSpendTab("months")}>
+                Últimos 6 meses
+              </button>
+            </div>
+            {spendTab === "categories" ? categoriesChart() : <MonthBars key={month} points={painel.trend6m} />}
+          </div>
+        </section>
+        {recentBlock()}
+      </div>
+    );
+  }
+
+  // PC: gráficos à esquerda, listas à direita, sem abas pra trocar.
+  function desktopBlocks() {
+    return (
+      <div className={`painel-pc-cols${isNow ? "" : " is-past"}`}>
+        <div>
+          <section className="ui-sec" aria-label="Seus gastos">
+            <div className="ui-sec-head">
+              <h2>Seus gastos</h2>
+            </div>
+            <div className="card">{categoriesChart()}</div>
+          </section>
+          {isNow && (
+            <section className="ui-sec" aria-label="Últimos 6 meses">
+              <div className="ui-sec-head">
+                <h2>Últimos 6 meses</h2>
+              </div>
+              <div className="card">
+                <MonthBars key={month} points={painel.trend6m} />
+              </div>
+            </section>
+          )}
+        </div>
+        {isNow && (
+          <div>
+            {billsBlock()}
+            {recentBlock()}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <AppLayout wide>
       <HiddenValuesContext.Provider value={hidden}>
         <div className="page-stack ui-stack painel-novo" aria-busy={isLoading}>
-          {hero()}
+          {isDesktop ? desktopTop() : hero()}
 
           {error && (
             <p className="alert" role="alert">
@@ -914,84 +1115,7 @@ export function DashboardPage() {
           )}
           {isNow && user && <MonthCloseCard token={token} />}
 
-          <div className="painel-blocks">
-            {isNow && showBills && (
-              <section className="ui-sec" aria-label="Próximas contas">
-                <div className="ui-sec-head">
-                  <h2>Próximas contas</h2>
-                  <Link to="/contas">Ver todas</Link>
-                </div>
-                <div className="card">
-                  {nextBills.length === 0 ? (
-                    <p className="ui-muted">Nada {visibleUpcoming.length > 0 ? "mais " : ""}vence nos próximos 7 dias.</p>
-                  ) : (
-                    <ul className="ui-rows">{nextBills.slice(0, SHOWN).map(upcomingRow)}</ul>
-                  )}
-                </div>
-              </section>
-            )}
-
-            <section className="ui-sec painel-spend" aria-label="Seus gastos">
-              <div className="ui-sec-head">
-                <h2>Seus gastos</h2>
-              </div>
-              <div className="card">
-                <div className="painel-tabs">
-                  <button type="button" aria-pressed={spendTab === "categories"} onClick={() => setSpendTab("categories")}>
-                    Por categoria
-                  </button>
-                  <button type="button" aria-pressed={spendTab === "months"} onClick={() => setSpendTab("months")}>
-                    Últimos 6 meses
-                  </button>
-                </div>
-                {spendTab === "categories" ? (
-                  <CategoryDonutCard bare rows={categories} total={spentTotal} onPick={setSlice}>
-                    {isNow && <BudgetLine cap={cap} spent={spent} />}
-                  </CategoryDonutCard>
-                ) : (
-                  <MonthBars key={month} points={painel.trend6m} />
-                )}
-              </div>
-            </section>
-
-            {isNow && (
-              <section className="ui-sec" aria-label="Últimos lançamentos">
-                <div className="ui-sec-head">
-                  <h2>Últimos lançamentos</h2>
-                  <Link to="/transacoes">Ver extrato</Link>
-                </div>
-                <div className="card">
-                  {recent.length === 0 ? (
-                    <EmptyState
-                      art="receipt"
-                      action={
-                        <Link to="/transactions/new" className="btn btn-primary btn-sm">
-                          Lançar um gasto
-                        </Link>
-                      }
-                    >
-                      Nada lançado neste mês ainda.
-                    </EmptyState>
-                  ) : (
-                    <ul className="ui-rows">
-                      {recent.slice(0, SHOWN).map((tx) => (
-                        <li key={tx.id} className={leavingIds.has(tx.id) ? "is-leaving" : undefined}>
-                          <button type="button" className="ui-row" onClick={() => setOpenTxId(tx.id)}>
-                            <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
-                            <span className="ui-row-text">
-                              <strong>{tx.description}</strong>
-                              <small>{dayMonth(tx.occurredAt)}</small>
-                            </span>
-                            <b className={tx.transactionType === "income" ? "is-income" : undefined}>{signed(tx)}</b>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </section>
-            )}
-          </div>
+          {isDesktop ? desktopBlocks() : phoneBlocks()}
         </div>
 
         {isMoneyOpen && (
@@ -1022,7 +1146,7 @@ export function DashboardPage() {
         {openTx && (
           <Sheet onClose={() => setOpenTxId(null)} labelledBy="tx-title">
             <div className="ui-detail">
-              <h2 id="tx-title">{openTx.description}</h2>
+              <h2 id="tx-title">{bankName(openTx.description)}</h2>
               <strong className="ui-detail-value">{signed(openTx)}</strong>
               <p className="ui-muted">
                 {dayMonth(openTx.occurredAt)}, {openTx.categoryName ?? "sem categoria"}

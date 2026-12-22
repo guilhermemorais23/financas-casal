@@ -7,6 +7,7 @@
 // contam como receita nem despesa.
 // Dados: /transactions?month= (até 500 por mês) e /groups/me (nomes).
 // ============================================================================
+import { bankName } from "../utils/bankName";
 import { flowClass } from "../utils/flow";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -248,7 +249,7 @@ export function TransactionsPage() {
                   <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
                   <span className="ui-tx-main">
                     <strong>
-                      {tx.description}
+                      {bankName(tx.description)}
                       {tx.hasReceipt && (
                         <button
                           type="button"

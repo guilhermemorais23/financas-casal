@@ -9,12 +9,12 @@ export interface DayBalance {
   balance: number;
 }
 
-const WIDTH = 320;
-const HEIGHT = 150;
-const BASE = HEIGHT - 22;
-
-// Um ponto por dia do mês, até hoje. Tocar ou arrastar mostra o dia.
-function DailyPoints({ points }: { points: DayBalance[] }) {
+// Um ponto por dia do mês, até hoje. Tocar ou arrastar mostra o dia. `wide`:
+// o desenho deitado do Painel no PC.
+export function DailyPoints({ points, wide = false }: { points: DayBalance[]; wide?: boolean }) {
+  const WIDTH = wide ? 680 : 320;
+  const HEIGHT = wide ? 170 : 150;
+  const BASE = HEIGHT - 22;
   const money = useMoney();
   const last = points.length - 1;
   const [picked, setPicked] = useState(last);

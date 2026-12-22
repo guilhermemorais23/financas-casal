@@ -3,6 +3,7 @@ import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useMoney } from "../hooks/useMoney";
 import { monthLongName } from "../utils/format";
+import { bankName } from "../utils/bankName";
 import { paymentMethodLabel, type PaymentMethod } from "../utils/paymentMethod";
 import type { DonutSlice } from "./DashboardV2";
 import { Sheet } from "./Sheet";
@@ -111,7 +112,7 @@ export function CategorySheet({
                         {Number(row.occurredAt.slice(8, 10))}
                       </span>
                       <span className="ui-row-text">
-                        <strong>{row.description}</strong>
+                        <strong>{bankName(row.description)}</strong>
                         {row.accountType === "joint" && <small>Nossa Conta, {payerName(row.payerId)} pagou</small>}
                       </span>
                       <b>{money(Number(row.amount))}</b>

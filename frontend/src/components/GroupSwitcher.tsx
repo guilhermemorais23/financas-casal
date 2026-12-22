@@ -69,7 +69,7 @@ export function GroupSwitcher({ className = "" }: { className?: string }) {
       >
         <span className="group-switcher-emoji" aria-hidden="true">{active?.emoji || DEFAULT_GROUP_EMOJI}</span>
         <span className="group-switcher-name text-truncate">{groupLabel(active)}</span>
-        <Icon name="chevron" className="group-switcher-chevron" />
+        <Icon name="chevron" className="icon group-switcher-chevron" />
       </button>
 
       {isOpen && (
