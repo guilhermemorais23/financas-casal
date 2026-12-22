@@ -13,8 +13,8 @@ import {
   getRecentDaysSummaryForUser,
   listTransactions,
 } from "../transactions/transactions.service";
-import { addMonths, currentMonthParam, parseMonthRange } from "../../utils/month";
-import { findOwnDocsForRange } from "../transactions/transactions.repository";
+import { addMonths, currentMonthParam, parseMonthRange, todayInBrazil } from "../../utils/month";
+import { getAccountChangesByDay } from "../transactions/transactions.repository";
 import { requireGroupId } from "../groups/groups.service";
 import { listLoans } from "../loans/loans.service";
 import { getUpcomingForUser } from "../upcoming/upcoming.service";
@@ -91,37 +91,29 @@ export function pickNextInvoice(cards: Awaited<ReturnType<typeof listCards>>): N
 
 export { InvalidMonthError } from "../../utils/month";
 
+// "Quanto você tem", dia a dia: o saldo das contas que a pessoa vê no fim de
+// cada dia deste mês, até hoje. Parte do saldo de hoje e desfaz os
+// lançamentos de trás pra frente, então o último ponto é sempre o número que
+// o Painel mostra (inclusive com algo já lançado pra uma data que não chegou).
+async function accountsBalanceByDay(userId: string, month: string, totalCents: number): Promise<{ day: string; balance: number }[]> {
+  const groupId = await requireGroupId(userId);
+  const changes = await getAccountChangesByDay(groupId, userId, `${month}-01`, `${addMonths(month, 1)}-01`);
+  const points: { day: string; balance: number }[] = [];
+  let balance = totalCents;
+  for (let d = Number(todayInBrazil().slice(8, 10)); d >= 1; d--) {
+    const day = `${month}-${String(d).padStart(2, "0")}`;
+    points.unshift({ day, balance: balance / 100 });
+    balance -= changes.get(day) ?? 0;
+  }
+  return points;
+}
+
 // Tudo que a DashboardPage precisa, numa chamada só. O frontend fazia 7
 // pedidos separados (um por card/widget) -- cada um pagava a sua ida e volta
 // E a sua conferência de token do Firebase, o que custa de verdade, mesmo
 // com as leituras do Firestore já rodando em paralelo no navegador. Juntar
 // no servidor transforma "N idas ao mesmo lugar" em 1, e as leituras abaixo
 // continuam rodando ao mesmo tempo via Promise.all, como antes.
-// Saldo do mês dia a dia, com a mesma conta do número grande do Painel
-// (conta pessoal: entrou - saiu - guardado - emprestado). Um ponto por dia do
-// mês, acumulado.
-async function personalDailyBalance(userId: string, month: string): Promise<{ day: string; balance: number }[]> {
-  const groupId = await requireGroupId(userId);
-  const rows = await findOwnDocsForRange(groupId, userId, `${month}-01`, `${addMonths(month, 1)}-01`);
-  const byDay = new Map<string, number>();
-  for (const row of rows) {
-    // Compra no crédito não tira do saldo; pagar a fatura tira.
-    if (row.isAccountsTransfer || row.isCardPurchase) continue;
-    const delta = row.transactionType === "income" ? row.amountCents : -row.amountCents;
-    byDay.set(row.date, (byDay.get(row.date) ?? 0) + delta);
-  }
-  const [year, monthNumber] = month.split("-").map(Number);
-  const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  let running = 0;
-  const points: { day: string; balance: number }[] = [];
-  for (let d = 1; d <= days; d++) {
-    const day = `${month}-${String(d).padStart(2, "0")}`;
-    running += byDay.get(day) ?? 0;
-    points.push({ day, balance: running / 100 });
-  }
-  return points;
-}
-
 export async function getDashboardForUser(userId: string, monthParam?: string) {
   const groupResult = await getGroupForUser(userId);
   if (!groupResult) return null;
@@ -222,7 +214,9 @@ export async function getDashboardForUser(userId: string, monthParam?: string) {
     personalPrevMonthTotals: { income: prevMonthTotals.income, expense: prevMonthTotals.expense },
     goalHighlight: pickGoalHighlight(goals),
     nextInvoice: pickNextInvoice(cards),
-    heroDaily: await personalDailyBalance(userId, month),
+    accountsDaily: isCurrentMonth
+      ? await accountsBalanceByDay(userId, month, groupResult.accounts.reduce((sum, account) => sum + toCents(account.balance), 0))
+      : [],
     // Painel novo: todos os cartões com o limite, as metas (sem a foto) e o
     // total guardado nelas.
     cardsSummary: cards.map((card) => ({

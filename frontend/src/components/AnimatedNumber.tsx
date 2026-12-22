@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { formatCurrency } from "../utils/format";
+import { useMoney } from "../hooks/useMoney";
 
 function prefersReducedMotion(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
@@ -14,6 +14,7 @@ function prefersReducedMotion(): boolean {
 // (uma contagem um pouco mais longa, 600ms). O valor final sempre chega no
 // DOM; sem movimento, ele aparece direto.
 export function AnimatedNumber({ value, countUp = false }: { value: number; countUp?: boolean }) {
+  const money = useMoney();
   const [start] = useState(() => (countUp && !prefersReducedMotion() ? 0 : value));
   const [display, setDisplay] = useState(start);
   const fromRef = useRef(start);
@@ -59,5 +60,5 @@ export function AnimatedNumber({ value, countUp = false }: { value: number; coun
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
-  return <>{formatCurrency(display)}</>;
+  return <>{money(display)}</>;
 }

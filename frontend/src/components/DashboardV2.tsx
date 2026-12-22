@@ -1,9 +1,8 @@
-// Blocos do Painel no visual novo (nov/2026): números do topo, gráfico de
-// entradas e saídas dos últimos meses, rosca de categorias, metas, insights
-// e a faixa "Finanças do casal". Só desenham o que o Painel já calcula --
-// nenhum número novo vem do servidor por aqui.
+// Blocos de números e gráficos usados no Painel, no Par, em Orçamento e em
+// Análises: cartões de número, rosca de categorias e barras por mês. Só
+// desenham o que a tela já calculou.
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useMoney } from "../hooks/useMoney";
 import { formatCurrency } from "../utils/format";
 import { Icon, type IconName } from "./Icon";
 
@@ -52,123 +51,6 @@ export function Kpi({
 const compact = (value: number) =>
   Math.abs(value) >= 1000 ? `R$ ${(value / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil` : `R$ ${Math.round(value)}`;
 
-// Entradas x saídas dos últimos meses (o trend6m que o Painel já recebe).
-// Entrou (verde) e Saiu (laranja): par conferido no validador de cores pra
-// daltonismo, no claro e no escuro. A cor nunca é a única pista: legenda no
-// topo, linha do Saiu tracejada e o quadro do mês escolhido escrito por extenso.
-const FLOW_IN = "#0f9f6e";
-const FLOW_OUT = "#e8590c";
-
-export function CashflowCard({ points }: { points: { month: string; income: number; expense: number }[] }) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const width = 560;
-  const height = 210;
-  const pad = { top: 16, right: 16, bottom: 28, left: 62 };
-  const values = points.flatMap((point) => [point.income, point.expense]);
-  const rawMax = Math.max(1, ...values);
-  const step = Math.pow(10, Math.floor(Math.log10(rawMax))) / 2;
-  const max = Math.ceil(rawMax / step) * step;
-  const x = (i: number) => pad.left + (points.length <= 1 ? 0 : (i * (width - pad.left - pad.right)) / (points.length - 1));
-  const y = (v: number) => pad.top + (1 - v / max) * (height - pad.top - pad.bottom);
-  const path = (key: "income" | "expense") => points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).join(" ");
-  const area = `${path("income")} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max);
-  // Sem tocar em nada, o quadro mostra o mês mais recente.
-  const sel = picked ?? points.length - 1;
-  const current = points[sel];
-  const slot = points.length > 1 ? (width - pad.left - pad.right) / (points.length - 1) : width;
-  const monthName = (month: string) => MONTH_SHORT[Number(month.slice(5, 7)) - 1];
-  return (
-    <section className="card" aria-label="Entradas e saídas">
-      <div className="ui-card-head">
-        <h2>
-          <Icon name="chart" />
-          Entradas e saídas
-        </h2>
-        <span className="ui-chart-legend">
-          <span>
-            <i style={{ background: FLOW_IN }} />
-            Entrou
-          </span>
-          <span>
-            <i className="is-dashed" style={{ background: FLOW_OUT }} />
-            Saiu
-          </span>
-        </span>
-      </div>
-      {points.length < 2 ? (
-        <p className="ui-muted">Aparece quando tiver pelo menos dois meses lançados.</p>
-      ) : (
-        <>
-          {current && (
-            <p className="ui-flow-readout" aria-live="polite">
-              <strong>{monthName(current.month)}</strong>
-              <span>
-                <i style={{ background: FLOW_IN }} />
-                Entrou <b>{formatCurrency(current.income)}</b>
-              </span>
-              <span>
-                <i style={{ background: FLOW_OUT }} />
-                Saiu <b>{formatCurrency(current.expense)}</b>
-              </span>
-              <span className="ui-flow-left">
-                {current.income - current.expense >= 0 ? "Sobrou" : "Faltou"} <b>{formatCurrency(Math.abs(current.income - current.expense))}</b>
-              </span>
-            </p>
-          )}
-          <svg
-            className="ui-chart"
-            viewBox={`0 0 ${width} ${height}`}
-            role="img"
-            aria-label="Entradas e saídas dos últimos meses"
-            onMouseLeave={() => setPicked(null)}
-          >
-            <defs>
-              <linearGradient id="cashflow-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor={FLOW_IN} stopOpacity="0.16" />
-                <stop offset="100%" stopColor={FLOW_IN} stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {ticks.map((tick) => (
-              <g key={tick}>
-                <line className="grid" x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} />
-                <text x={pad.left - 8} y={y(tick) + 4} textAnchor="end">
-                  {compact(tick)}
-                </text>
-              </g>
-            ))}
-            <line className="ui-flow-cross" x1={x(sel)} x2={x(sel)} y1={pad.top} y2={y(0)} />
-            <path d={area} fill="url(#cashflow-fill)" />
-            <path d={path("expense")} fill="none" stroke={FLOW_OUT} strokeWidth="2" strokeDasharray="6 4" strokeLinejoin="round" />
-            <path d={path("income")} fill="none" stroke={FLOW_IN} strokeWidth="2" strokeLinejoin="round" />
-            {points.map((p, i) => (
-              <g key={p.month}>
-                <circle cx={x(i)} cy={y(p.expense)} r={i === sel ? 5 : 4} fill={FLOW_OUT} stroke="var(--color-card)" strokeWidth="2" />
-                <circle cx={x(i)} cy={y(p.income)} r={i === sel ? 5 : 4} fill={FLOW_IN} stroke="var(--color-card)" strokeWidth="2" />
-                <text x={x(i)} y={height - 6} textAnchor="middle" className={i === sel ? "is-picked" : undefined}>
-                  {monthName(p.month)}
-                </text>
-                {/* Área de toque bem maior que a bolinha. */}
-                <rect
-                  x={x(i) - slot / 2}
-                  y={pad.top}
-                  width={slot}
-                  height={height - pad.top}
-                  fill="transparent"
-                  onMouseEnter={() => setPicked(i)}
-                  onClick={() => setPicked(i)}
-                >
-                  <title>{`${monthName(p.month)}: entrou ${formatCurrency(p.income)}, saiu ${formatCurrency(p.expense)}`}</title>
-                </rect>
-              </g>
-            ))}
-          </svg>
-        </>
-      )}
-    </section>
-  );
-}
-
 // Texto escuro ou claro em cima da fatia, pelo que dá mais contraste.
 function inkOn(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
@@ -189,19 +71,29 @@ export interface DonutSlice {
   names: string[];
 }
 
-// onPick: tocar numa fatia ou na legenda abre os gastos dela (Par). Sem ele,
-// tocar só destaca a fatia (Análises).
+// onPick: tocar numa fatia ou na legenda abre os gastos dela (Painel e Par). Sem
+// ele, tocar só destaca a fatia (Análises). bare: sem o quadro nem o título em
+// volta, pra ficar dentro de outro card.
 export function CategoryDonutCard({
   rows,
   total,
   onPick,
+  bare = false,
+  label = "Gastos por categoria",
+  centerLabel = "Total gasto",
+  emptyText = "Nenhum gasto neste mês ainda.",
   children,
 }: {
   rows: { name: string; total: number }[];
   total: number;
   onPick?: (slice: DonutSlice) => void;
+  bare?: boolean;
+  label?: string;
+  centerLabel?: string;
+  emptyText?: string;
   children?: ReactNode;
 }) {
+  const money = useMoney();
   const [active, setActive] = useState<number | null>(null);
   const top = rows.slice(0, 5);
   const rest = rows.slice(5).reduce((sum, row) => sum + row.total, 0);
@@ -227,8 +119,8 @@ export function CategoryDonutCard({
     onPick({ ...slices[i], color: CATEGORY_COLORS[i % CATEGORY_COLORS.length], names });
   }
   return (
-    <section className="card" aria-label="Gastos por categoria">
-      {!onPick && (
+    <section className={bare ? undefined : "card"} aria-label={label}>
+      {!onPick && !bare && (
         <div className="ui-card-head">
           <h2>
             <Icon name="tag" />
@@ -237,7 +129,7 @@ export function CategoryDonutCard({
         </div>
       )}
       {total <= 0 ? (
-        <p className="ui-muted">Nenhum gasto neste mês ainda.</p>
+        <p className="ui-muted">{emptyText}</p>
       ) : (
         <div className="ui-donut-wrap" onMouseLeave={() => setActive(null)}>
           <div className="ui-donut">
@@ -281,12 +173,12 @@ export function CategoryDonutCard({
                 <>
                   <strong>{pct(shown.total, total)}</strong>
                   <small>{shown.name}</small>
-                  <small>{formatCurrency(shown.total)}</small>
+                  <small>{money(shown.total)}</small>
                 </>
               ) : (
                 <>
-                  <strong>{formatCurrency(total)}</strong>
-                  <small>{onPick ? "Toque para abrir" : "Total gasto"}</small>
+                  <strong>{money(total)}</strong>
+                  <small>{onPick ? "Toque para abrir" : centerLabel}</small>
                 </>
               )}
             </div>
@@ -299,7 +191,7 @@ export function CategoryDonutCard({
                     <i style={{ background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }} />
                     <span>
                       <strong>{slice.name}</strong>
-                      <small>{formatCurrency(slice.total)}</small>
+                      <small>{money(slice.total)}</small>
                     </span>
                   </button>
                 </li>
@@ -317,7 +209,7 @@ export function CategoryDonutCard({
                 <i style={{ background: CATEGORY_COLORS[i % CATEGORY_COLORS.length] }} />
                 <span title={slice.name}>{slice.name}</span>
                 <small>{pct(slice.total, total)}</small>
-                <b>{formatCurrency(slice.total)}</b>
+                <b>{money(slice.total)}</b>
               </li>
             ))}
           </ul>
@@ -329,120 +221,12 @@ export function CategoryDonutCard({
   );
 }
 
-export function GoalsMiniCard({ goals, title = "Metas" }: { goals: { id: string; name: string; currentAmount: string; targetAmount: string }[]; title?: string }) {
-  return (
-    <section className="card" aria-label="Suas metas">
-      <div className="ui-card-head">
-        <h2>
-          <Icon name="target" />
-          {title}
-        </h2>
-        <Link to="/goals">Ver todas</Link>
-      </div>
-      {goals.length === 0 ? (
-        <p className="ui-muted">
-          Nenhuma meta ainda. <Link to="/goals">Criar uma meta</Link>
-        </p>
-      ) : (
-        <ul className="ui-list">
-          {goals.slice(0, 3).map((goal, i) => {
-            const current = Number(goal.currentAmount);
-            const target = Number(goal.targetAmount) || 1;
-            const percent = Math.min(100, Math.round((current / target) * 100));
-            return (
-              <li key={goal.id}>
-                <span className="ui-chip-icon" style={{ background: GOAL_GRADIENTS[i % GOAL_GRADIENTS.length], color: "#fff" }}>
-                  <Icon name="target" />
-                </span>
-                <div className="ui-list-text" style={{ gap: "0.3rem" }}>
-                  <span style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
-                    <strong>{goal.name}</strong>
-                    <b>{percent}%</b>
-                  </span>
-                  <small>
-                    {formatCurrency(current)} de {formatCurrency(target)}
-                  </small>
-                  <span className="ui-bar">
-                    <i style={{ width: `${percent}%` }} />
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 export const GOAL_GRADIENTS = [
   "linear-gradient(135deg,#38bdf8,#2563eb)",
   "linear-gradient(135deg,#a78bfa,#7c3aed)",
   "linear-gradient(135deg,#34d399,#059669)",
   "linear-gradient(135deg,#fbbf24,#ea580c)",
 ];
-
-export interface Insight {
-  tone: "good" | "bad" | "warn" | "violet";
-  icon: IconName;
-  title: string;
-  detail?: string;
-}
-
-export function InsightsCard({ insights }: { insights: Insight[] }) {
-  return (
-    <section className="card" aria-label="Insights">
-      <div className="ui-card-head">
-        <h2>
-          <Icon name="spark" />
-          Insights do mês
-        </h2>
-      </div>
-      {insights.length === 0 ? (
-        <p className="ui-muted">Lance alguns gastos e eu conto o que mudou no seu mês.</p>
-      ) : (
-        <ul className="ui-list">
-          {insights.slice(0, 3).map((insight) => (
-            <li key={insight.title} className="ui-insight">
-              <span className={`ui-chip-icon is-${insight.tone}`}>
-                <Icon name={insight.icon} />
-              </span>
-              <div className="ui-list-text">
-                <strong style={{ whiteSpace: "normal" }}>{insight.title}</strong>
-                {insight.detail && <small>{insight.detail}</small>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-export function CoupleBand({ shared, payers }: { shared: number; payers: { id: string; displayName: string; total: number }[] }) {
-  return (
-    <section className="card ui-couple" aria-label="Finanças do casal">
-      <div>
-        <h2>Finanças do grupo</h2>
-        <p className="ui-muted" style={{ margin: 0 }}>
-          O que saiu da conta conjunta neste mês e quanto cada um pagou.
-        </p>
-      </div>
-      <div className="ui-couple-stats">
-        <div>
-          <small>Gastos compartilhados</small>
-          <strong>{formatCurrency(shared)}</strong>
-        </div>
-        {payers.slice(0, 2).map((payer) => (
-          <div key={payer.id}>
-            <small>Pago por {payer.displayName}</small>
-            <strong>{formatCurrency(payer.total)}</strong>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 // Barras de entradas x saídas por mês (Análises).
 export function IncomeExpenseBars({ points, highlight }: { points: { month: string; income: number; expense: number }[]; highlight?: string }) {

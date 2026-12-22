@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatedNumber } from "./AnimatedNumber";
-import { formatCurrency } from "../utils/format";
+import { useMoney } from "../hooks/useMoney";
 
 // Topo azul do Painel novo, usado também em Par e Contas: um arco, um número
 // grande, dois ou três valores embaixo e uma linha branca que se toca. A
@@ -17,6 +17,7 @@ export function ArcHero({
   note,
   share,
   figures,
+  top,
   children,
 }: {
   title: string;
@@ -25,8 +26,11 @@ export function ArcHero({
   // Quanto do arco fica cheio, de 0 a 1.
   share: number;
   figures: HeroFigure[];
+  // Linha acima do arco (mês e esconder valores, no Painel).
+  top?: ReactNode;
   children?: ReactNode;
 }) {
+  const money = useMoney();
   const filled = Math.max(0, Math.min(1, share));
   // Começa vazio e enche ao abrir (a transição está no CSS).
   const [drawn, setDrawn] = useState(0);
@@ -37,6 +41,7 @@ export function ArcHero({
 
   return (
     <section className="arc-hero" aria-label={title}>
+      {top && <div className="arc-hero-top">{top}</div>}
       <div className="arc-hero-arc">
         <svg viewBox="0 0 320 168" aria-hidden="true">
           <path d="M16 158a144 144 0 0 1 288 0" className="is-track" />
@@ -55,7 +60,7 @@ export function ArcHero({
           {figures.map((figure) => (
             <div key={figure.label}>
               <dt>{figure.label}</dt>
-              <dd>{formatCurrency(figure.value)}</dd>
+              <dd>{money(figure.value)}</dd>
             </div>
           ))}
         </dl>

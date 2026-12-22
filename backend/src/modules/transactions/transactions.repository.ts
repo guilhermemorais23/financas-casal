@@ -959,6 +959,27 @@ async function loadDocsForDateRange(
   });
 }
 
+// Quanto o saldo das contas que a pessoa vê (a dela e a conjunta) mudou em cada
+// dia da faixa, com a mesma regra do getAccountBalances: compra no crédito só
+// sai da conta quando a fatura é paga. Usa a mesma leitura do getDailySeries,
+// então não custa nada a mais no Firestore.
+export async function getAccountChangesByDay(
+  groupId: string,
+  requestingUserId: string,
+  monthStart: string,
+  monthEnd: string
+): Promise<Map<string, number>> {
+  const docs = await fetchDocsForDateRange(groupId, requestingUserId, monthStart, monthEnd, "visible");
+  const byDay = new Map<string, number>();
+  for (const doc of docs) {
+    const data = doc.data();
+    if (data.linkKind === "card_purchase") continue;
+    const delta = data.transactionType === "income" ? data.amountCents : -data.amountCents;
+    byDay.set(data.occurredAt, (byDay.get(data.occurredAt) ?? 0) + delta);
+  }
+  return byDay;
+}
+
 export interface OwnRangeDoc {
   month: string;
   date: string;

@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { formatCurrency, parseLocalDate, todayISO } from "../utils/format";
-import { Icon } from "./Icon";
 import { Sheet } from "./Sheet";
 import { useToast } from "./ToastProvider";
 import { parseMoney, toMoneyInput } from "../utils/money";
@@ -35,11 +34,6 @@ export function billDueText(daysUntil: number, dueDate: string): string {
   return `Vence em ${daysUntil} dias (${day})`;
 }
 
-function amountText(reminder: BillReminder): string {
-  if (reminder.amountMode === "estimate" && reminder.expectedAmount !== null) return `≈ ${formatCurrency(reminder.expectedAmount)}`;
-  return "valor ainda não informado";
-}
-
 // ---------------------------------------------------------------------------
 // "Já paguei"
 // ---------------------------------------------------------------------------
@@ -48,10 +42,12 @@ export function PayBillSheet({
   reminder,
   onClose,
   onDone,
+  onSnooze,
 }: {
   reminder: BillReminder;
   onClose: () => void;
   onDone: () => void;
+  onSnooze?: () => void;
 }) {
   const { token } = useAuth();
   const { showToast } = useToast();
@@ -147,6 +143,11 @@ export function PayBillSheet({
             {isSubmitting ? "Salvando..." : "Lançar no extrato"}
           </button>
         </div>
+        {onSnooze && (
+          <button type="button" className="ui-more" onClick={onSnooze}>
+            Me lembre mais tarde
+          </button>
+        )}
       </form>
     </Sheet>
   );
@@ -214,23 +215,24 @@ export function SnoozeBillSheet({
 }
 
 // ---------------------------------------------------------------------------
-// Aviso no Painel
+// No Painel: abre o "Já paguei" e o "Me lembre mais tarde"
 // ---------------------------------------------------------------------------
 
-export function BillRemindersCard({ onChanged }: { onChanged: () => void }) {
+// O aviso em si é a linha "Aviso do dia" do Painel, que recebe daqui as contas
+// que pedem resposta (as adiadas ficam de fora) e abre por ?conta=<id>.
+export function BillReminderSheets({ onChanged, onLoaded }: { onChanged: () => void; onLoaded: (reminders: BillReminder[]) => void }) {
   const { token } = useAuth();
-  const [reminders, setReminders] = useState<BillReminder[]>([]);
   const [paying, setPaying] = useState<BillReminder | null>(null);
   const [snoozing, setSnoozing] = useState<BillReminder | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const load = useCallback(async () => {
     try {
-      setReminders(await apiRequest<BillReminder[]>("/recurring-bills/reminders", { token }));
+      onLoaded(await apiRequest<BillReminder[]>("/recurring-bills/reminders", { token }));
     } catch {
       // Aviso é extra: sem ele o Painel funciona igual.
     }
-  }, [token]);
+  }, [token, onLoaded]);
 
   useEffect(() => {
     void load();
@@ -267,43 +269,17 @@ export function BillRemindersCard({ onChanged }: { onChanged: () => void }) {
 
   return (
     <>
-      {reminders.length > 0 && (
-        <div className="bill-reminders" aria-label="Contas pra pagar">
-          {reminders.map((reminder) => (
-            <div key={reminder.billId} className={`bill-reminder${reminder.daysUntil < 0 ? " late" : ""}`}>
-              <div className="bill-reminder-top">
-                <span className="dashboard-nudge-icon warn" aria-hidden="true">
-                  <Icon name="alert" />
-                </span>
-                <span className="dashboard-nudge-text">
-                  <strong>
-                    {reminder.title}{" "}
-                    {reminder.daysUntil < 0
-                      ? "está atrasada"
-                      : reminder.daysUntil === 0
-                      ? "vence hoje"
-                      : reminder.daysUntil === 1
-                      ? "vence amanhã"
-                      : `vence em ${reminder.daysUntil} dias`}
-                  </strong>
-                  <small>
-                    {parseLocalDate(reminder.dueDate).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric" })} · {amountText(reminder)}
-                  </small>
-                </span>
-              </div>
-              <div className="bill-reminder-actions">
-                <button type="button" className="btn btn-primary" onClick={() => setPaying(reminder)}>
-                  Já paguei
-                </button>
-                <button type="button" className="btn btn-outline" onClick={() => setSnoozing(reminder)}>
-                  Me lembre mais tarde
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+      {paying && (
+        <PayBillSheet
+          reminder={paying}
+          onClose={() => setPaying(null)}
+          onDone={done}
+          onSnooze={() => {
+            setSnoozing(paying);
+            setPaying(null);
+          }}
+        />
       )}
-      {paying && <PayBillSheet reminder={paying} onClose={() => setPaying(null)} onDone={done} />}
       {snoozing && <SnoozeBillSheet reminder={snoozing} onClose={() => setSnoozing(null)} onDone={done} />}
     </>
   );

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { BudgetLine } from "../components/BudgetLine";
 import { CategoryDonutCard, type DonutSlice } from "../components/DashboardV2";
 import { ParGoals, ParHero } from "../components/ParOverview";
 import { Sheet } from "../components/Sheet";
@@ -270,9 +271,6 @@ export function ParPage() {
 
   const cap = budget?.budget ? Number(budget.budget.capAmount) : null;
   const spent = budget?.spent ?? 0;
-  const rawPercent = cap ? Math.round((spent / cap) * 100) : 0;
-  const budgetPercent = Math.min(100, rawPercent);
-  const budgetSeverity = rawPercent >= 100 ? "over" : rawPercent >= 80 ? "warning" : "";
 
   const payers = orderedMembers.map((member, index) => ({
     ...member,
@@ -413,28 +411,7 @@ export function ParPage() {
             <h2>Gastos do mês</h2>
           </div>
           <CategoryDonutCard rows={categories} total={categories.reduce((sum, item) => sum + item.total, 0)} onPick={setSlice}>
-            <div className="ui-budget-line">
-              <p>
-                <span>Orçamento do mês</span>
-                {cap ? (
-                  <b>{budgetSeverity === "over" ? "Passou do limite" : `${rawPercent}% usado`}</b>
-                ) : (
-                  <Link to="/account">Definir teto</Link>
-                )}
-              </p>
-              {cap && (
-                <>
-                  <span className={`ui-bar${budgetSeverity === "over" ? " is-bad" : budgetSeverity === "warning" ? " is-warn" : ""}`}>
-                    <i style={{ width: `${budgetPercent}%` }} />
-                  </span>
-                  <small>
-                    {spent > cap
-                      ? `${formatCurrency(spent - cap)} acima de ${formatCurrency(cap)}`
-                      : `Ainda dá pra gastar ${formatCurrency(cap - spent)}`}
-                  </small>
-                </>
-              )}
-            </div>
+            <BudgetLine cap={cap} spent={spent} />
           </CategoryDonutCard>
         </section>
 
