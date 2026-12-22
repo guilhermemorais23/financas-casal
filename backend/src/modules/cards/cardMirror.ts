@@ -26,6 +26,7 @@ import { findAllPurchasesByCardId, findCardsByGroupId, findStatementsByCardId, s
 
 const transactionsCol = db.collection("transactions");
 export const mirrorId = (purchaseId: string) => `cp_${purchaseId}`;
+export const purchaseIdOf = (transactionId: string) => transactionId.replace(/^cp_/, "");
 const CARD_MODEL_VERSION = 2;
 
 function mirrorInput(groupId: string, card: CardRow, account: { id: string; type: "personal" | "joint"; ownerUserId: string | null }, purchase: PurchaseRow): NewTransactionInput {

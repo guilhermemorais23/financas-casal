@@ -3,6 +3,7 @@ import { ApiError, apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { splitBankName } from "../utils/bankName";
 import { formatCurrency } from "../utils/format";
+import { INBOX_CHANGED_EVENT } from "./NotificationBell";
 import { Sheet } from "./Sheet";
 import { useToast } from "./ToastProvider";
 import { categoriesFor, type CategoryType } from "../utils/categories";
@@ -74,6 +75,7 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
     setSaved(0);
     setError(null);
     let updated = 0;
+    const expected = chosen.reduce((sum, group) => sum + group.transactionIds.length, 0);
     // Todos de uma vez, de 5 em 5: um por um demorava com muitos nomes.
     const queue = [...chosen];
     async function worker() {
@@ -91,6 +93,14 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
       const results = await Promise.allSettled(Array.from({ length: 5 }, worker));
       const failed = results.find((result) => result.status === "rejected");
       if (failed) throw failed.reason;
+      window.dispatchEvent(new Event(INBOX_CHANGED_EVENT));
+      // Nada de dizer que salvou o que o servidor não mudou.
+      if (updated < expected) {
+        const missing = expected - updated;
+        setError(`${missing} ${missing === 1 ? "lançamento não pôde" : "lançamentos não puderam"} ser alterado${missing === 1 ? "" : "s"}. Tente de novo.`);
+        if (updated > 0) onSaved();
+        return;
+      }
       showToast(`${updated} ${updated === 1 ? "lançamento categorizado" : "lançamentos categorizados"}`, {
         description: remember ? "Na próxima importação, esses nomes já vêm com a categoria." : undefined,
       });

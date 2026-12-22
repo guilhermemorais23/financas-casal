@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PAYMENT_METHOD_OPTIONS, type PaymentMethod } from "../utils/paymentMethod";
+import { INBOX_CHANGED_EVENT } from "./NotificationBell";
 import { useToast } from "./ToastProvider";
 import { Sheet } from "./Sheet";
 import { isLinkedTransaction, linkedHint, type LinkKind } from "../utils/linkedTransaction";
@@ -126,6 +127,8 @@ export function EditTransactionModal({
       });
       showToast("Lançamento atualizado");
       onSaved();
+      // Pôs a categoria por aqui: a pergunta do sininho some junto.
+      window.dispatchEvent(new Event(INBOX_CHANGED_EVENT));
       onClose();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível salvar as alterações");

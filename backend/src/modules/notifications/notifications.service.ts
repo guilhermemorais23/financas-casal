@@ -91,9 +91,47 @@ export async function notifyUser(userId: string, message: PushMessage, extra: In
   return { push, inbox };
 }
 
+// Pergunta de categoria já respondida em outra tela (ou lançamento apagado):
+// some do sininho também. Só lê os lançamentos que ainda têm pergunta, e
+// guarda o resultado pra não conferir de novo.
+async function dropAnswered(userId: string, items: InboxItem[]): Promise<InboxItem[]> {
+  const asking = new Set(items.flatMap((item) => (item.lines ?? []).flatMap((line) => (line.ask && line.transactionId ? [line.transactionId] : []))));
+  if (asking.size === 0) return items;
+  try {
+    const docs = await db.getAll(...[...asking].map((id) => db.collection("transactions").doc(id)), { fieldMask: ["categoryId"] });
+    const answered = new Map<string, string | null>();
+    for (const doc of docs) {
+      const categoryId = (doc.get("categoryId") as string | null | undefined) ?? null;
+      if (!doc.exists || categoryId) answered.set(doc.id, categoryId);
+    }
+    if (answered.size === 0) return items;
+    const clean = (list: InboxItem[]) =>
+      list.map((item) => {
+        if (!item.lines?.some((line) => line.ask && line.transactionId && answered.has(line.transactionId))) return item;
+        const lines = item.lines.map((line) =>
+          line.ask && line.transactionId && answered.has(line.transactionId)
+            ? { ...line, ask: false, categoryId: answered.get(line.transactionId)! }
+            : line
+        );
+        return { ...item, lines, read: item.read || lines.every((line) => !line.ask) };
+      });
+    const ref = col.doc(userId);
+    return await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const next = clean((snap.get("items") as InboxItem[] | undefined) ?? []);
+      tx.update(ref, { items: next });
+      return next;
+    });
+  } catch (err) {
+    logError("notifications", err, { userId });
+    return items;
+  }
+}
+
 export async function getInbox(userId: string): Promise<{ unread: number; items: InboxItem[] }> {
   const snap = await col.doc(userId).get();
-  const items = (snap.get("items") as InboxItem[] | undefined) ?? [];
+  const stored = (snap.get("items") as InboxItem[] | undefined) ?? [];
+  const items = await dropAnswered(userId, stored);
   return { unread: items.filter((item) => !item.read).length, items };
 }
 
