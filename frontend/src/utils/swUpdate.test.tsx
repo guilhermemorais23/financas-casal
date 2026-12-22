@@ -1,29 +1,54 @@
-// O app da tela de início procura versão nova ao voltar pra tela e só
-// recarrega quando mudou de verdade e ninguém está digitando.
+// O app da tela de início procura versão nova ao voltar pra tela e mostra um
+// aviso; só recarrega quando a pessoa toca.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import viteConfig from "../../vite.config.ts?raw";
-import { createUpdateWatcher, mainScriptOf } from "./swUpdate";
+import { UpdateToast } from "../components/UpdateToast";
+import { render } from "vitest-browser-react";
+import { createUpdateWatcher, mainScriptOf, setUpdateAvailable } from "./swUpdate";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 function setup(online: () => Promise<string | null> = () => Promise.resolve("/assets/b.js")) {
   let agora = 1_000_000;
   const ask = vi.fn(online);
-  const reload = vi.fn();
+  const onNewVersion = vi.fn();
   const watcher = createUpdateWatcher({
     current: "/assets/a.js",
     online: ask,
     update: () => Promise.resolve(),
-    reload,
+    onNewVersion,
     now: () => agora,
     retryMs: 5,
   });
-  return { watcher, ask, reload, avancar: (ms: number) => (agora += ms) };
+  return { watcher, ask, onNewVersion, avancar: (ms: number) => (agora += ms) };
 }
 
-beforeEach(() => sessionStorage.clear());
-afterEach(() => {
-  document.body.innerHTML = "";
+beforeEach(() => setUpdateAvailable(false));
+afterEach(() => setUpdateAvailable(false));
+
+describe("aviso de versão nova", () => {
+  it("aparece quando sai versão nova, e tocar atualiza", async () => {
+    const reload = vi.fn();
+    const screen = await render(<UpdateToast reload={reload} />);
+    expect(screen.getByText("Versão nova do PAR.").query()).toBeNull();
+    setUpdateAvailable(true);
+    const button = screen.getByRole("button", { name: /Atualizar/ });
+    await expect.element(button).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+    await button.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("fechar some com o aviso sem recarregar; a próxima checagem avisa de novo", async () => {
+    const reload = vi.fn();
+    const screen = await render(<UpdateToast reload={reload} />);
+    setUpdateAvailable(true);
+    await screen.getByRole("button", { name: "Agora não" }).click();
+    await expect.poll(() => screen.getByText("Versão nova do PAR.").query()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    setUpdateAvailable(true);
+    await expect.element(screen.getByText("Versão nova do PAR.")).toBeVisible();
+  });
 });
 
 describe("checagem de versão nova", () => {
@@ -37,45 +62,28 @@ describe("checagem de versão nova", () => {
     expect(ask).toHaveBeenCalledTimes(2);
   });
 
-  it("versão nova no ar: recarrega uma vez só, sem entrar em loop", async () => {
-    const { watcher, reload, avancar } = setup();
+  it("versão nova no ar: avisa", async () => {
+    const { watcher, onNewVersion } = setup();
     watcher.check();
     await settle();
-    expect(reload).toHaveBeenCalledTimes(1);
-    avancar(61_000);
-    watcher.check();
-    await settle();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onNewVersion).toHaveBeenCalledTimes(1);
   });
 
-  it("já está na versão do ar: não recarrega, nem quando o service worker troca", async () => {
-    const { watcher, reload } = setup(() => Promise.resolve("/assets/a.js"));
+  it("já está na versão do ar: não avisa, nem quando o service worker troca", async () => {
+    const { watcher, onNewVersion } = setup(() => Promise.resolve("/assets/a.js"));
     watcher.check();
-    watcher.needReload();
+    watcher.workerChanged();
     await settle();
-    expect(reload).not.toHaveBeenCalled();
+    expect(onNewVersion).not.toHaveBeenCalled();
   });
 
   it("internet ainda acordando: tenta de novo em seguida", async () => {
     let calls = 0;
-    const { watcher, reload } = setup(() => (++calls === 1 ? Promise.reject(new Error("offline")) : Promise.resolve("/assets/b.js")));
+    const { watcher, onNewVersion } = setup(() => (++calls === 1 ? Promise.reject(new Error("offline")) : Promise.resolve("/assets/b.js")));
     watcher.check();
     await settle();
     expect(calls).toBe(2);
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("com alguém digitando: espera sair do campo", async () => {
-    const { watcher, reload } = setup();
-    const input = document.createElement("input");
-    document.body.appendChild(input);
-    input.focus();
-    watcher.needReload();
-    await settle();
-    expect(reload).not.toHaveBeenCalled();
-    input.blur();
-    await settle();
-    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onNewVersion).toHaveBeenCalledTimes(1);
   });
 
   it("acha o arquivo principal no index.html", () => {

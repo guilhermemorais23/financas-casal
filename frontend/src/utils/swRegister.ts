@@ -2,7 +2,7 @@
 // pro app (a lógica e o porquê estão em ./swUpdate.ts). Separado pra os
 // testes não precisarem do módulo virtual do vite-plugin-pwa.
 import { registerSW } from "virtual:pwa-register";
-import { createUpdateWatcher, mainScriptOf } from "./swUpdate";
+import { createUpdateWatcher, mainScriptOf, setUpdateAvailable } from "./swUpdate";
 
 // O "?v=" faz o pedido passar reto pelos arquivos guardados.
 async function onlineVersion(): Promise<string | null> {
@@ -17,7 +17,7 @@ export function initServiceWorker(): void {
     current: document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.getAttribute("src") ?? null,
     online: onlineVersion,
     update: async () => registration?.update(),
-    reload: () => window.location.reload(),
+    onNewVersion: () => setUpdateAvailable(true),
   });
   const check = () => {
     if (document.visibilityState === "visible") watcher.check();
@@ -27,7 +27,8 @@ export function initServiceWorker(): void {
   window.addEventListener("pageshow", check);
   registerSW({
     immediate: true,
-    onNeedReload: () => watcher.needReload(),
+    // Passado aqui pra o plugin não recarregar a página sozinho.
+    onNeedReload: () => watcher.workerChanged(),
     onRegisteredSW(_url, registered) {
       registration = registered;
     },
