@@ -32,9 +32,12 @@ import './index.css'
 import './ui-v2.css'
 import App from './App.tsx'
 import { initAppRecovery } from './utils/appRecovery'
+import { initErrorReports } from './utils/reportError'
 import { initServiceWorker } from './utils/swRegister'
 
 initAppRecovery()
+// Erro na tela de alguém vai pro Admin > Logs.
+initErrorReports()
 // App instalado no celular: procura versão nova toda vez que volta pra tela
 // (utils/swUpdate.ts).
 initServiceWorker()

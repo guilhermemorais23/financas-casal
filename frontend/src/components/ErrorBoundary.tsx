@@ -1,7 +1,8 @@
 import { Component, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { clearCache } from "../utils/pageCache";
-import { canRecover, forceFreshReload, recoverApp } from "../utils/appRecovery";
+import { canRecover, forceFreshReload, isChunkLoadError, recoverApp } from "../utils/appRecovery";
+import { reportError } from "../utils/reportError";
 import { BrandMark } from "./Brand";
 import { LoadingScreen } from "./Spinner";
 
@@ -32,7 +33,9 @@ class ErrorBoundaryInner extends Component<Props, State> {
     return { hasError: true, isReloading: canRecover() };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: Error) {
+    // Aba com versão antiga só conta se nem recarregar resolveu.
+    if (!isChunkLoadError(error) || !this.state.isReloading) reportError(error);
     clearCache();
     if (this.state.isReloading && !recoverApp()) this.setState({ isReloading: false });
   }
