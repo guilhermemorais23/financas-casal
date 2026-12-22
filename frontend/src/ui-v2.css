@@ -904,6 +904,8 @@ button.ui-row { cursor: pointer; }
   .arc-hero { margin: calc(var(--main-pad-top, 1.25rem) * -1) calc(var(--main-pad-x, 1.25rem) * -1) 0; border-radius: 0 0 32px 32px; padding: 0.75rem 1.25rem 1.25rem; }
   .app-shell-nav:has(.arc-hero) .app-mobile-topbar { background: var(--band-bg); border-bottom-color: transparent; color: #fff; --color-text: #fff; --color-text-muted: rgba(255, 255, 255, 0.86); --color-brand-accent: #fff; }
   .app-shell-nav:has(.arc-hero) .app-mobile-topbar .group-switcher { background: rgba(255, 255, 255, 0.16) !important; border-color: transparent !important; color: #fff !important; box-shadow: none; }
+  /* O que abre por cima (avisos, grupos) tem fundo próprio: volta pra cor de texto do tema. */
+  .app-shell-nav:has(.arc-hero) .app-mobile-topbar :is(.notif-panel, .modal-backdrop) { color: var(--ink-primary); --color-text: var(--ink-primary); --color-text-muted: var(--ink-secondary); --color-brand-accent: var(--coffee-500); }
 }
 @media (max-width: 720px) { .app-shell-nav:has(.arc-hero) .topbar-avatar .app-sidebar-avatar { background: #fff; color: #1d4ed8; } }
 @media (prefers-reduced-motion: reduce) { .arc-hero-arc path { transition: none; } }

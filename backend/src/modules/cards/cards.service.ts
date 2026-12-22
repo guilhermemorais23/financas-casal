@@ -535,6 +535,23 @@ export async function updatePurchase(userId: string, cardId: string, purchaseId:
   return (await findPurchaseById(cardId, purchaseId))!;
 }
 
+// Categoria de uma compra pelo "Sem categoria" e pelo sininho. Não mexe em
+// dinheiro, então vale também com a fatura já paga. As outras parcelas que
+// ainda não têm categoria ganham a mesma, pra pergunta não voltar todo mês.
+// Quem chama já conferiu se a pessoa pode mexer no lançamento.
+export async function setPurchaseCategory(groupId: string, cardId: string, purchaseId: string, categoryId: string): Promise<void> {
+  const found = await findCardById(cardId);
+  const card = found?.groupId === groupId ? found : null;
+  const purchases = card ? await findAllPurchasesByCardId(cardId) : [];
+  const purchase = purchases.find((row) => row.id === purchaseId);
+  if (!card || !purchase) throw new PurchaseNotFoundError();
+  const touched = purchases.filter(
+    (row) => row.id === purchase.id || (row.purchaseGroupId === purchase.purchaseGroupId && !row.categoryId)
+  );
+  await updatePurchases(cardId, touched.map((row) => ({ id: row.id, categoryId })));
+  await syncPurchaseMirrors(groupId, card, touched.map((row) => ({ ...row, categoryId })));
+}
+
 // Todas as faturas do cartão que têm compra, mês a mês (da mais nova pra mais
 // antiga): total, vencimento e se já foi paga. A fatura atual entra mesmo
 // vazia, pra lista nunca ficar sem o mês de agora.

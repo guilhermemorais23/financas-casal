@@ -66,6 +66,19 @@ describe("link do e-mail de resposta (?feedback=1)", () => {
 });
 
 describe("sininho de avisos", () => {
+  it("com o topo azul, o texto dos avisos continua na cor do tema (não branco no branco)", async () => {
+    prepare();
+    onApi("GET", "/notifications", { unread: 0, items: [{ id: "n1", title: "Conta vence amanhã", body: "R$ 10,00", url: "/contas", createdAt: Date.now(), read: false }] });
+    const screen = await renderPage(<AppLayout><section className="arc-hero">topo</section></AppLayout>, { width: 390 });
+    await screen.getByRole("button", { name: "Avisos" }).click();
+    const title = screen.getByText("Conta vence amanhã");
+    await expect.element(title).toBeVisible();
+    const color = getComputedStyle(title.element()).color;
+    const background = getComputedStyle(document.querySelector(".notif-panel")!).backgroundColor;
+    expect(color).not.toBe("rgb(255, 255, 255)");
+    expect(color).not.toBe(background);
+  });
+
   const now = Date.now();
   const items = [
     { id: "n1", title: "3 lançamentos novos no Nubank", body: "Toque pra revisar e importar pro PAR.", url: "/transacoes", createdAt: now - 5 * 60000, read: false },

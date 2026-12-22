@@ -1,7 +1,10 @@
 import { categoryIsVisibleTo } from "../categories/categories.repository";
 import { requireGroupId } from "../groups/groups.service";
 import { findRulesByGroup, normalizeStatementName, upsertRules } from "../statements/importRules.repository";
-import { canManageTransaction, listTransactions, updateTransactionForUser } from "./transactions.service";
+import { purchaseIdOf } from "../cards/cardMirror";
+import { setPurchaseCategory } from "../cards/cards.service";
+import { findTransactionById } from "./transactions.repository";
+import { canManageTransaction, listTransactions, TransactionNotFoundError, updateTransactionForUser } from "./transactions.service";
 import { fromCents, toCents } from "../../utils/money";
 
 // "Sem categoria": gastos do mês sem categoria, agrupados pelo nome (como na
@@ -47,6 +50,18 @@ export async function listUncategorized(userId: string, month: string): Promise<
 
 export class InvalidCategorizeError extends Error {}
 
+// Compra no crédito manda no próprio lançamento: a categoria vai na compra do
+// cartão. Antes ela era recusada em silêncio, e o gasto voltava pra lista.
+async function setCategory(userId: string, groupId: string, transactionId: string, categoryId: string): Promise<void> {
+  const tx = await findTransactionById(transactionId);
+  if (tx?.linkKind !== "card_purchase" || !tx.cardId) {
+    await updateTransactionForUser(userId, transactionId, { categoryId });
+    return;
+  }
+  if (tx.groupId !== groupId || !canManageTransaction(userId, tx)) throw new TransactionNotFoundError();
+  await setPurchaseCategory(groupId, tx.cardId, purchaseIdOf(transactionId), categoryId);
+}
+
 // Põe a categoria em vários lançamentos (um nome) e, se pedir, lembra pra
 // próxima importação. Lançamento que a pessoa não pode editar é pulado.
 export async function categorizeTransactions(
@@ -66,7 +81,7 @@ export async function categorizeTransactions(
   // De 20 em 20 em paralelo (antes era um por vez, até 300).
   for (let start = 0; start < unique.length; start += 20) {
     const results = await Promise.allSettled(
-      unique.slice(start, start + 20).map((id) => updateTransactionForUser(userId, id, { categoryId }))
+      unique.slice(start, start + 20).map((id) => setCategory(userId, groupId, id, categoryId))
     );
     // Lançamento que a pessoa não pode editar (ou que sumiu) é pulado.
     updated += results.filter((result) => result.status === "fulfilled").length;

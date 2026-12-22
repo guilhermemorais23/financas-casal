@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Icon } from "./Icon";
+import { notifyDataChanged } from "../utils/pendingWrites";
 import { formatCurrency } from "../utils/format";
 import { categoriesFor, type CategoryType } from "../utils/categories";
 
@@ -277,6 +278,8 @@ export function NotificationBell({ className = "" }: { className?: string }) {
       items: state.items?.map((entry) => (entry.id === item.id ? { ...entry, lines, read: entry.read || done } : entry)) ?? null,
       unread: done && !item.read ? Math.max(0, state.unread - 1) : state.unread,
     });
+    // O Painel atrás ainda contava este gasto como sem categoria.
+    notifyDataChanged();
   }
 
   const label = unread > 0 ? `Avisos: ${unread} ${unread === 1 ? "novo" : "novos"}` : "Avisos";
@@ -336,7 +339,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
                               {line.transactionId && line.ask && <LineQuestion line={line} onSave={(input) => answer(item, index, input)} />}
                               {line.transactionId && !line.ask && (
                                 <small className="notif-line-done">
-                                  <Icon name="check" /> {categoryLabel(line.categoryId, knownCategories)}
+                                  <Icon name="check" /> {line.categoryId ? categoryLabel(line.categoryId, knownCategories) : "lançamento apagado"}
                                 </small>
                               )}
                             </li>

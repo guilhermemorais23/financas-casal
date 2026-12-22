@@ -326,7 +326,7 @@ export function DashboardPage() {
   const [editingTx, setEditingTx] = useState<TransactionListRow | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isUncatOpen, setIsUncatOpen] = useState(false);
-  const nudges = useDashboardNudges(token, month, isImportOpen || isUncatOpen);
+  const nudges = useDashboardNudges(token, month, isImportOpen || isUncatOpen || editingTx !== null);
   // A notificação do Pluggy abre o Painel com ?importar=banco.
   useEffect(() => {
     const importar = searchParams.get("importar");
@@ -1261,9 +1261,21 @@ function useDashboardNudges(token: string | null, month: string, paused: boolean
         }
       })
       .catch(() => setBank({ total: 0, banks: [] }));
-    apiRequest<{ count: number }>(`/transactions/uncategorized?month=${month}`, { token })
-      .then((res) => setUncategorized(res.count))
-      .catch(() => setUncategorized(0));
+  }, [token, paused]);
+  useEffect(() => {
+    if (!token || paused) return;
+    let alive = true;
+    const count = () =>
+      void apiRequest<{ count: number }>(`/transactions/uncategorized?month=${month}`, { token })
+        .then((res) => alive && setUncategorized(res.count))
+        .catch(() => alive && setUncategorized(0));
+    count();
+    // Pôs a categoria pelo sininho: o aviso some na hora.
+    window.addEventListener(DATA_CHANGED_EVENT, count);
+    return () => {
+      alive = false;
+      window.removeEventListener(DATA_CHANGED_EVENT, count);
+    };
   }, [token, month, paused]);
   return { bankTotal: bank.total, banks: bank.banks, uncategorized };
 }
