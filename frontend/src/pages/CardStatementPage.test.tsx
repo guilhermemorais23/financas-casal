@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { callsTo, onApi } from "../test/fakeApi";
 import { ME, members } from "../test/fakeAuth";
-import { isInside, renderPage } from "../test/render";
+import { renderPage } from "../test/render";
 import { CardStatementPage } from "./CardStatementPage";
 
 const CARD = { id: "card-1", name: "Nubank", closingDay: 9, limit: null, limitUsed: null, currentStatement: { month: "2026-11" } };
@@ -73,7 +73,8 @@ describe("editar compra", () => {
   it("compra à vista: abre preenchida e salva nome, valor e data", async () => {
     onApi("PATCH", "/cards/card-1/purchases/p1", {});
     const screen = await openStatement();
-    await screen.getByRole("button", { name: "Editar doce penaforte" }).click();
+    await screen.getByRole("button", { name: /doce penaforte/ }).click();
+    await screen.getByRole("button", { name: "Editar", exact: true }).click();
 
     await expect.element(screen.getByRole("heading", { name: "Editar compra" })).toBeVisible();
     await expect.element(screen.getByLabelText("O que foi")).toHaveValue("doce penaforte");
@@ -96,7 +97,8 @@ describe("editar compra", () => {
 
   it("compra parcelada: avisa o que muda em todas as parcelas, trava a data e o valor é só desta parcela", async () => {
     const screen = await openStatement();
-    await screen.getByRole("button", { name: "Editar Geladeira" }).click();
+    await screen.getByRole("button", { name: /Geladeira/ }).click();
+    await screen.getByRole("button", { name: "Editar", exact: true }).click();
 
     await expect.element(screen.getByText(/Parcela 2\/5\. Nome, categoria e quem comprou mudam em todas as parcelas/)).toBeVisible();
     await expect.element(screen.getByLabelText("Valor desta parcela (R$)")).toHaveValue("57,79");
@@ -104,13 +106,13 @@ describe("editar compra", () => {
     await expect.element(screen.getByLabelText("Parcelas")).not.toBeInTheDocument();
   });
 
-  it("os botões de editar e excluir ficam dentro da linha no celular", async () => {
+  it("tocar na compra mostra quem comprou e a parcela, e nada vaza no celular", async () => {
     const screen = await openStatement(320);
-    const edit = screen.getByRole("button", { name: "Editar doce penaforte" });
-    await expect.element(edit).toBeVisible();
-    const row = edit.element().closest(".fatura-row")!;
-    expect(isInside(edit.element(), row)).toBe(true);
-    expect(isInside(screen.getByRole("button", { name: "Remover doce penaforte" }).element(), row)).toBe(true);
+    await screen.getByRole("button", { name: /Geladeira/ }).click();
+    const sheet = screen.getByRole("dialog");
+    await expect.element(sheet.getByText("2 de 5")).toBeVisible();
+    await expect.element(sheet.getByRole("button", { name: "Excluir" })).toBeVisible();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
   });
 });
 
@@ -132,7 +134,7 @@ describe("trocando de fatura rápido", () => {
     onApi("GET", /^\/cards\/card-1\/statement\?month=2026-10/, statementOf("2026-10", "Compra de outubro"));
 
     const screen = await openStatement();
-    await screen.getByRole("button", { name: "Fatura anterior" }).click();
+    await screen.getByRole("button", { name: /out\/26/ }).click();
     await expect.element(screen.getByText("Compra de outubro")).toBeInTheDocument();
 
     releaseNovember();

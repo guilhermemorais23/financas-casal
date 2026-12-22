@@ -59,14 +59,6 @@ describe("modal", () => {
 });
 
 describe("tema escuro", () => {
-  it("a parcela da fatura não vira bloco claro, e o texto dela fica legível", () => {
-    document.documentElement.setAttribute("data-theme", "dark");
-    const host = mount(`<span class="fatura-parcela" id="a">2/5</span>`);
-    const style = getComputedStyle(host.querySelector("#a")!);
-    expect(luminance(style.backgroundColor), style.backgroundColor).toBeLessThan(0.3);
-    expect(luminance(style.color), style.color).toBeGreaterThan(0.4);
-  });
-
   it("o \"Paga\" da faixa de faturas fica legível no escuro", () => {
     document.documentElement.setAttribute("data-theme", "dark");
     const host = mount(`<span class="fatura-month-chip-status paid" id="a">Paga</span>`);
