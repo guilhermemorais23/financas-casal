@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { splitBankName } from "../utils/bankName";
 import { formatCurrency } from "../utils/format";
 import { Sheet } from "./Sheet";
 import { useToast } from "./ToastProvider";
@@ -33,7 +34,9 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
   const [choice, setChoice] = useState<Record<string, string>>({});
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  // Quantos nomes já foram salvos; null = não está salvando.
+  const [saved, setSaved] = useState<number | null>(null);
+  const isSaving = saved !== null;
   // Criar categoria na hora (grupo novo ainda não tem nenhuma).
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -68,18 +71,26 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
   const chosen = useMemo(() => (groups ?? []).filter((g) => choice[g.key]), [groups, choice]);
 
   async function save() {
-    setIsSaving(true);
+    setSaved(0);
     setError(null);
     let updated = 0;
-    try {
-      for (const group of chosen) {
+    // Todos de uma vez, de 5 em 5: um por um demorava com muitos nomes.
+    const queue = [...chosen];
+    async function worker() {
+      for (let group = queue.shift(); group; group = queue.shift()) {
         const res = await apiRequest<{ updated: number }>("/transactions/categorize", {
           method: "POST",
           token,
           body: { transactionIds: group.transactionIds, categoryId: choice[group.key], remember, label: group.label },
         });
         updated += res.updated;
+        setSaved((count) => (count ?? 0) + 1);
       }
+    }
+    try {
+      const results = await Promise.allSettled(Array.from({ length: 5 }, worker));
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
       showToast(`${updated} ${updated === 1 ? "lançamento categorizado" : "lançamentos categorizados"}`, {
         description: remember ? "Na próxima importação, esses nomes já vêm com a categoria." : undefined,
       });
@@ -89,32 +100,35 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
       setError(err instanceof ApiError ? err.message : "Não deu pra salvar.");
       if (updated > 0) onSaved();
     } finally {
-      setIsSaving(false);
+      setSaved(null);
     }
   }
 
   return (
     <Sheet onClose={onClose} className="uncat-sheet" labelledBy="uncat-title">
-      <h1 id="uncat-title">Gastos sem categoria</h1>
-      <p className="card-subtitle">
-        Sem categoria, o gasto fica de fora dos relatórios por categoria e do orçamento. Escolha uma vez por nome: vale pra todos os lançamentos com ele.
-      </p>
+      <header className="uncat-head">
+        <h1 id="uncat-title">Gastos sem categoria</h1>
+        <p className="ui-muted">Escolha uma vez por nome.</p>
+      </header>
 
       {!groups && !error && <p className="field-hint">Carregando...</p>}
       {groups && groups.length === 0 && <p className="field-hint">Tudo categorizado neste mês.</p>}
 
       {groups && groups.length > 0 && (
         <ul className="uncat-list">
-          {groups.map((group) => (
+          {groups.map((group) => {
+            const { name, via } = splitBankName(group.label);
+            const details = [via, group.count > 1 ? `${group.count} lançamentos` : null].filter(Boolean).join(", ");
+            return (
             <li key={group.key} className="uncat-row">
               <div className="uncat-row-text">
-                <strong>{group.label}</strong>
-                <small>
-                  {group.count} {group.count === 1 ? "lançamento" : "lançamentos"} · {formatCurrency(Number(group.total))}
-                </small>
+                <strong>{name}</strong>
+                {details && <small>{details}</small>}
               </div>
+              <b>{formatCurrency(Number(group.total))}</b>
               <select
-                aria-label={`Categoria de ${group.label}`}
+                aria-label={`Categoria de ${name}`}
+                className={choice[group.key] ? "is-chosen" : undefined}
                 value={choice[group.key] ?? ""}
                 onChange={(e) => {
                   if (e.target.value === "__new") {
@@ -125,7 +139,7 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
                   setChoice((prev) => ({ ...prev, [group.key]: e.target.value }));
                 }}
               >
-                <option value="">Escolher...</option>
+                <option value="">Escolher categoria</option>
                 <option value="__new">+ Criar categoria</option>
                 {categoriesFor(categories, "expense").map((category) => (
                   <option key={category.id} value={category.id}>
@@ -159,15 +173,9 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
                 </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
-      )}
-
-      {groups && groups.length > 0 && (
-        <label className="uncat-remember">
-          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          Lembrar na próxima importação do extrato
-        </label>
       )}
 
       {error && (
@@ -176,14 +184,21 @@ export function UncategorizedModal({ month, onClose, onSaved }: { month: string;
         </p>
       )}
 
-      <div className="modal-actions">
-        <button type="button" className="btn btn-outline" onClick={onClose}>
-          Depois
-        </button>
-        <button type="button" className="btn btn-primary" disabled={isSaving || chosen.length === 0} onClick={() => void save()}>
-          {isSaving ? "Salvando..." : chosen.length > 0 ? `Salvar ${chosen.length} ${chosen.length === 1 ? "nome" : "nomes"}` : "Salvar"}
-        </button>
-      </div>
+      {groups && groups.length > 0 && (
+        <footer className="uncat-foot">
+          <label className="uncat-remember">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            Lembrar nas próximas importações
+          </label>
+          <button type="button" className="btn btn-primary" disabled={isSaving || chosen.length === 0} onClick={() => void save()}>
+            {isSaving
+              ? `Salvando ${saved} de ${chosen.length}`
+              : chosen.length > 0
+                ? `Salvar ${chosen.length} de ${groups.length}`
+                : "Salvar"}
+          </button>
+        </footer>
+      )}
     </Sheet>
   );
 }

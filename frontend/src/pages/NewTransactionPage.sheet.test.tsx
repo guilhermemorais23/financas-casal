@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { callsTo, onApi } from "../test/fakeApi";
 import { fakeAuth, members } from "../test/fakeAuth";
-import { renderPage } from "../test/render";
+import { openDetails, renderPage } from "../test/render";
 import { MODULE_KEYS, type Preferences } from "../utils/preferences";
 import { NewTransactionPage } from "./NewTransactionPage";
 
@@ -33,15 +33,15 @@ describe("lançar com a Planilha ligada", () => {
     setup();
     fakeAuth.user.preferences = allOn();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
-    const category = screen.getByRole("combobox", { name: /Categoria/ });
-    await expect.element(category.getByRole("option", { name: "Casa › Hipoteca" })).toBeInTheDocument();
+    await screen.getByRole("button", { name: "Casa › Hipoteca" }).click();
     await screen.getByLabelText("Valor (R$)").fill("87,40");
     await screen.getByLabelText("Com o quê").fill("Remédio da pressão");
+    await openDetails(screen);
     await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByLabelText("Marcações").fill("#Remédio, mãe");
     await screen.getByRole("button", { name: "Salvar despesa" }).click();
     await expect.poll(() => callsTo("POST", "/transactions").length).toBe(1);
-    expect(callsTo("POST", "/transactions")[0].body).toMatchObject({ description: "Remédio da pressão", tags: ["remédio", "mãe"] });
+    expect(callsTo("POST", "/transactions")[0].body).toMatchObject({ description: "Remédio da pressão", categoryId: "cat-hipoteca", tags: ["remédio", "mãe"] });
   });
 
   it("sem a Planilha não tem campo de marcações nem manda tags", async () => {

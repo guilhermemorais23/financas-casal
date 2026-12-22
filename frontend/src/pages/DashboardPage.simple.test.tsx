@@ -236,3 +236,16 @@ describe("Painel: funções desligadas", () => {
     await expect.element(screen.getByRole("link", { name: /Fatura Nubank/ })).toHaveAttribute("href", "/cards/c1/fatura");
   });
 });
+
+describe("Painel no PC", () => {
+  it("tem desenho próprio: sem arco, gráficos e listas à vista sem abas", async () => {
+    setup({ accountsDaily: [{ day: `${MONTH}-01`, balance: 200 }], trend6m: [{ month: MONTH, income: 3000, expense: 1000, net: 2000 }] });
+    const screen = await renderPage(<DashboardPage />, { width: 1280 });
+    await expect.element(screen.getByRole("heading", { name: "Painel" })).toBeVisible();
+    for (const name of ["Quanto você tem", "Próximas contas", "Seus gastos", "Últimos 6 meses", "Últimos lançamentos"]) expect(region(name)).not.toBeNull();
+    expect(document.querySelector(".arc-hero")).toBeNull();
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1280);
+    await screen.getByRole("button", { name: "Esconder valores" }).click();
+    expect(document.body.textContent).not.toMatch(/R\$\s?\d/);
+  });
+});

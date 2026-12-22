@@ -30,7 +30,7 @@ function NoticeRow({ notice }: { notice: Notice }) {
 export function DayNotice({ notices, isOpen, onToggle }: { notices: Notice[]; isOpen: boolean; onToggle: () => void }) {
   const [first, ...others] = notices;
   return (
-    <section className="painel-notices" aria-label="Aviso do dia">
+    <section className="painel-notices" data-open={isOpen} aria-label="Aviso do dia">
       <NoticeRow notice={first ?? { id: "ok", tone: "good", icon: "check", text: "Tudo em dia. Nada para resolver hoje." }} />
       {isOpen && others.map((notice) => <NoticeRow key={notice.id} notice={notice} />)}
       {others.length > 0 && (

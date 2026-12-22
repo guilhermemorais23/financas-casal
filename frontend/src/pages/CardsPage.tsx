@@ -3,25 +3,20 @@ import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { AppLayout } from "../layouts/AppLayout";
-import { formatCurrency, monthYearLabel, parseLocalDate } from "../utils/format";
+import { formatCurrency, monthLongName, monthYearLabel, parseLocalDate } from "../utils/format";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
 import { useConfirm } from "../components/ConfirmDialog";
 import { useToast } from "../components/ToastProvider";
 import { BillsTabs } from "../components/BillsTabs";
-import { SplitSummary } from "../components/SplitSummary";
-import { personColor } from "../utils/categoryColor";
+import { Icon, type IconName } from "../components/Icon";
+import { Sheet } from "../components/Sheet";
 import { readCreditCardPreference, saveCreditCardPreference } from "../utils/creditCardPreference";
 import { parseMoney } from "../utils/money";
-import { CardColorPicker, guessColor, type CardColor } from "../components/CardTiles";
+import { CARD_COLOR_STYLES, CardColorPicker, guessColor, type CardColor } from "../components/CardTiles";
 
 interface MemberRow {
   id: string;
   displayName: string;
-}
-
-interface PersonTotal {
-  userId: string;
-  total: string;
 }
 
 interface StatementSummary {
@@ -29,7 +24,10 @@ interface StatementSummary {
   dueDate: string;
   total: string;
   isPaid: boolean;
-  byPerson: PersonTotal[];
+  byPerson: { userId: string; total: string }[];
+  // Quanto falta pagar e quanto já foi (opcionais: cache antigo não tem).
+  remaining?: string;
+  paid?: string;
 }
 
 interface CardRow {
@@ -54,6 +52,11 @@ interface LimitRelease {
   availableAfter: string;
 }
 
+// O que a folha "Opções" do cartão está mostrando.
+type OptionsView = "menu" | "details" | "limit" | "deposit" | "withdraw" | "secured";
+
+const dayMonth = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
 const COMMON_CARDS = ["Nubank", "Itaú", "Inter", "Bradesco", "Santander", "C6 Bank"];
 
 // A fatura costuma fechar uns 7 dias antes de vencer. É só a sugestão que já
@@ -62,6 +65,10 @@ function usualClosingDay(dueDay: string): string {
   const due = Number(dueDay);
   if (!(due >= 1 && due <= 31)) return "";
   return String(due > 7 ? due - 7 : due + 23);
+}
+
+function freeLimit(card: CardRow): number {
+  return card.limit === null ? 0 : Math.max(0, Number(card.limit) - Number(card.limitUsed ?? 0));
 }
 
 export function CardsPage() {
@@ -93,11 +100,9 @@ export function CardsPage() {
   const [scope, setScope] = useState<"personal" | "joint">("joint");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // "Guardar mais" / "Resgatar" num cartão com limite garantido -- um
-  // formulário na linha por vez, ligado ao cartão que abriu.
-  const [limitAdjust, setLimitAdjust] = useState<{ cardId: string; direction: "deposit" | "withdraw" } | null>(null);
+  // A folha de opções: um cartão por vez, e o que está aberto nela.
+  const [options, setOptions] = useState<{ cardId: string; view: OptionsView } | null>(null);
   const [limitAdjustAmount, setLimitAdjustAmount] = useState("");
-  const [limitAdjustError, setLimitAdjustError] = useState<string | null>(null);
 
   async function loadCards() {
     try {
@@ -116,7 +121,9 @@ export function CardsPage() {
 
   useEffect(() => {
     loadCards();
-    apiRequest<{ members: MemberRow[] }>("/groups/me", { token }).then((res) => setMembers(res.members));
+    apiRequest<{ members: MemberRow[] }>("/groups/me", { token })
+      .then((res) => setMembers(res.members))
+      .catch(() => undefined);
   }, [token]);
 
   async function handleCreate(event: FormEvent) {
@@ -134,7 +141,7 @@ export function CardsPage() {
       return;
     }
     if (limitType === "secured" && parsedLimit === null) {
-      setError("Informe quanto você guardou no cartão -- é esse valor que vira o limite.");
+      setError("Informe quanto você guardou no cartão: é esse valor que vira o limite.");
       return;
     }
     if (limitType === "secured" && securedFromAccount === null) {
@@ -184,6 +191,7 @@ export function CardsPage() {
     if (!confirmed) return;
     try {
       await apiRequest(`/cards/${cardId}`, { method: "DELETE", token });
+      setOptions(null);
       showToast("Cartão excluído");
       await loadCards();
     } catch (err) {
@@ -192,6 +200,7 @@ export function CardsPage() {
   }
 
   function toggleDefaultCreditCard(cardId: string) {
+    setOptions(null);
     const next = defaultCreditCardId === cardId ? null : cardId;
     saveCreditCardPreference(user?.id ?? "", next);
     setDefaultCreditCardId(next);
@@ -209,6 +218,7 @@ export function CardsPage() {
     if (!confirmed) return;
     try {
       await apiRequest(`/cards/${card.id}/secured-source`, { method: "PATCH", token, body: { fromAccount } });
+      setOptions(null);
       showToast(fromAccount ? "Tirado da conta" : "Conta corrigida");
       await loadCards();
     } catch (err) {
@@ -232,6 +242,7 @@ export function CardsPage() {
     if (!confirmed) return;
     try {
       await apiRequest(`/cards/${card.id}/scope`, { method: "PATCH", token, body: { scope: toPersonal ? "personal" : "joint" } });
+      setOptions(null);
       showToast(toPersonal ? "Cartão agora é pessoal" : "Cartão agora é do grupo");
       await loadCards();
     } catch (err) {
@@ -239,24 +250,29 @@ export function CardsPage() {
     }
   }
 
-  function openLimitAdjust(cardId: string, direction: "deposit" | "withdraw") {
-    const isSameForm = limitAdjust?.cardId === cardId && limitAdjust.direction === direction;
-    setLimitAdjust(isSameForm ? null : { cardId, direction });
+  function show(card: CardRow, view: OptionsView) {
+    setError(null);
     setLimitAdjustAmount("");
-    setLimitAdjustError(null);
+    setLimitEditValue(card.limit !== null ? String(Number(card.limit)).replace(".", ",") : "");
+    setDetailsEdit({ name: card.name, closingDay: String(card.closingDay), dueDay: String(card.dueDay) });
+    setOptions({ cardId: card.id, view });
   }
 
-  async function handleLimitAdjust(event: FormEvent, card: CardRow, available: number) {
+  function closeOptions() {
+    setOptions(null);
+    setError(null);
+  }
+
+  async function handleLimitAdjust(event: FormEvent, card: CardRow, direction: "deposit" | "withdraw", available: number) {
     event.preventDefault();
-    if (!limitAdjust) return;
-    setLimitAdjustError(null);
+    setError(null);
     const parsedAmount = parseMoney(limitAdjustAmount);
     if (!(parsedAmount > 0)) {
-      setLimitAdjustError("Informe um valor maior que zero.");
+      setError("Informe um valor maior que zero.");
       return;
     }
-    if (limitAdjust.direction === "withdraw" && parsedAmount > available) {
-      setLimitAdjustError(`Dá pra resgatar até ${formatCurrency(available)} agora -- o resto está preso em faturas não pagas.`);
+    if (direction === "withdraw" && parsedAmount > available) {
+      setError(`Dá pra resgatar até ${formatCurrency(available)} agora . O resto está preso em faturas não pagas.`);
       return;
     }
 
@@ -265,34 +281,34 @@ export function CardsPage() {
       await apiRequest(`/cards/${card.id}/secured-limit`, {
         method: "POST",
         token,
-        body: { direction: limitAdjust.direction, amount: parsedAmount },
+        body: { direction, amount: parsedAmount },
       });
-      showToast(limitAdjust.direction === "deposit" ? "Guardado no limite" : "Resgatado do limite");
-      setLimitAdjust(null);
-      setLimitAdjustAmount("");
+      showToast(direction === "deposit" ? "Guardado no limite" : "Resgatado do limite");
+      setOptions(null);
       await loadCards();
     } catch (err) {
-      setLimitAdjustError(err instanceof ApiError ? err.message : "Não foi possível atualizar o limite");
+      setError(err instanceof ApiError ? err.message : "Não foi possível atualizar o limite");
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  function memberName(userId: string) {
-    if (userId === user?.id) return "Você";
-    return members.find((m) => m.id === userId)?.displayName ?? "Alguém do grupo";
+  // Cartão usado pelos dois: quanto da fatura é de cada um.
+  function whoBought(card: CardRow): string | null {
+    const people = card.currentStatement.byPerson;
+    if (people.length < 2) return null;
+    return people
+      .map((person) => {
+        const name = person.userId === user?.id ? "Você" : (members.find((m) => m.id === person.userId)?.displayName ?? "Outra pessoa");
+        return `${name} ${formatCurrency(Number(person.total))}`;
+      })
+      .join(", ");
   }
 
   // Cadastrar / mudar o limite de um cartão normal (o garantido muda por
   // Guardar mais / Resgatar).
-  const [limitEditId, setLimitEditId] = useState<string | null>(null);
   const [limitEditValue, setLimitEditValue] = useState("");
   const [isSavingLimit, setIsSavingLimit] = useState(false);
-
-  function startLimitEdit(card: CardRow) {
-    setLimitEditId(card.id);
-    setLimitEditValue(card.limit !== null ? String(Number(card.limit)).replace(".", ",") : "");
-  }
 
   async function saveLimit(event: FormEvent, card: CardRow) {
     event.preventDefault();
@@ -309,7 +325,7 @@ export function CardsPage() {
         token,
         body: { name: card.name, closingDay: card.closingDay, dueDay: card.dueDay, limit: value },
       });
-      setLimitEditId(null);
+      setOptions(null);
       showToast(value === null ? "Limite removido" : "Limite salvo");
       await loadCards();
     } catch (err) {
@@ -320,12 +336,11 @@ export function CardsPage() {
   }
 
   // Editar nome, dia de fechamento e dia de vencimento.
-  const [detailsEdit, setDetailsEdit] = useState<{ cardId: string; name: string; closingDay: string; dueDay: string } | null>(null);
+  const [detailsEdit, setDetailsEdit] = useState({ name: "", closingDay: "", dueDay: "" });
   const [isSavingDetails, setIsSavingDetails] = useState(false);
 
   async function saveDetails(event: FormEvent, card: CardRow) {
     event.preventDefault();
-    if (!detailsEdit) return;
     const parsedClosing = Number(detailsEdit.closingDay);
     const parsedDue = Number(detailsEdit.dueDay);
     if (
@@ -354,7 +369,7 @@ export function CardsPage() {
         token,
         body: { name: detailsEdit.name.trim(), closingDay: parsedClosing, dueDay: parsedDue },
       });
-      setDetailsEdit(null);
+      setOptions(null);
       showToast("Cartão atualizado");
       await loadCards();
     } catch (err) {
@@ -377,7 +392,6 @@ export function CardsPage() {
   }
 
   function renderDetailsForm(card: CardRow) {
-    if (!detailsEdit) return null;
     return (
       <form className="limit-adjust-form" onSubmit={(e) => void saveDetails(e, card)}>
         <div className="field">
@@ -417,14 +431,9 @@ export function CardsPage() {
             />
           </div>
         </div>
-        <div className="limit-adjust-actions">
-          <button type="button" className="btn btn-outline" onClick={() => setDetailsEdit(null)}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={isSavingDetails}>
-            {isSavingDetails ? "Salvando..." : "Salvar"}
-          </button>
-        </div>
+        <button type="submit" className="btn btn-primary" disabled={isSavingDetails}>
+          {isSavingDetails ? "Salvando..." : "Salvar"}
+        </button>
       </form>
     );
   }
@@ -443,475 +452,428 @@ export function CardsPage() {
             autoFocus
           />
         </div>
-        <div className="limit-adjust-actions">
-          <button type="button" className="btn btn-outline" onClick={() => setLimitEditId(null)}>
-            Cancelar
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={isSavingLimit}>
-            {isSavingLimit ? "Salvando..." : "Salvar limite"}
-          </button>
-        </div>
+        <button type="submit" className="btn btn-primary" disabled={isSavingLimit}>
+          {isSavingLimit ? "Salvando..." : "Salvar limite"}
+        </button>
       </form>
     );
   }
 
-  function renderCard(card: CardRow) {
-    const s = card.currentStatement;
-    const limitCents = card.limit !== null ? Number(card.limit) : null;
-    const limitUsedCents = card.limitUsed !== null ? Number(card.limitUsed) : null;
-    const limitRawPercent = limitCents && limitUsedCents !== null ? (limitUsedCents / limitCents) * 100 : 0;
-    const limitPercent = Math.min(100, limitRawPercent);
-    const limitTone = limitRawPercent >= 100 ? "over" : limitRawPercent >= 80 ? "warning" : "";
-    const isSecured = card.limitType === "secured";
-    const available = limitCents !== null && limitUsedCents !== null ? Math.max(0, limitCents - limitUsedCents) : 0;
+  function renderAdjustForm(card: CardRow, direction: "deposit" | "withdraw") {
+    const available = freeLimit(card);
+    const hint =
+      direction === "deposit"
+        ? card.securedFromAccount
+          ? "Sai da sua conta hoje e vira limite na hora."
+          : "Vira limite na hora, sem mexer no saldo da conta."
+        : `${card.securedFromAccount ? "Volta pra sua conta. " : ""}Dá pra resgatar até ${formatCurrency(available)}; o resto está preso em compras até a fatura ser paga.`;
     return (
-      <div key={card.id} className="card debt-card">
-        <div className="section-header">
-          <p className="card-title">
-            {card.name}
-            {defaultCreditCardId === card.id && <span className="card-default-badge">Padrão no crédito</span>}
-          </p>
-          <div className="transaction-row-actions">
-            <button type="button" className="btn-icon" title="Remover cartão" onClick={() => handleDeleteCard(card.id)}>
-              ✕
-            </button>
-          </div>
-        </div>
-        <div className="card-hero">
-          <span className="card-hero-label">
-            {s.isPaid ? `Fatura de ${monthYearLabel(s.month)}, paga` : `Fatura de ${monthYearLabel(s.month)}, vence dia ${card.dueDay}`}
-          </span>
-          <span className="card-hero-amount">{formatCurrency(Number(s.total))}</span>
-        </div>
-
-        {limitCents === null && !isSecured && (
-          limitEditId === card.id ? (
-            renderLimitForm(card)
-          ) : (
-            <button type="button" className="btn btn-outline card-limit-add" onClick={() => startLimitEdit(card)}>
-              Cadastrar limite
-            </button>
-          )
-        )}
-
-        {limitCents !== null && limitUsedCents !== null && (
-          <>
-            <div className="progress-track card-limit-track">
-              <div className={`progress-fill ${limitTone}`} style={{ width: `${limitPercent}%` }} />
-            </div>
-            <div className="card-limit-legend">
-              <span className={`card-limit-percent ${limitTone}`}>
-                {isSecured ? "Guardado usado" : "Limite usado"} · {Math.round(limitRawPercent)}%
-              </span>
-              <span>
-                {formatCurrency(available)} livres de {formatCurrency(limitCents)}
-              </span>
-            </div>
-            {!isSecured &&
-              (limitEditId === card.id ? (
-                renderLimitForm(card)
-              ) : (
-                <button type="button" className="link-button card-limit-edit" onClick={() => startLimitEdit(card)}>
-                  Mudar limite
-                </button>
-              ))}
-
-            {isSecured && (
-              <p className="field-hint">
-                {card.securedFromAccount
-                  ? "Saiu da sua conta e continua seu, só fica parado como garantia."
-                  : "Já estava guardado fora do app, então é limite a mais: não mexe no saldo da conta."}{" "}
-                A fatura você paga com o dinheiro da conta, e pagar devolve o limite.{" "}
-                <button
-                  type="button"
-                  className="link-button"
-                  onClick={() => handleSecuredSource(card, !card.securedFromAccount)}
-                >
-                  {card.securedFromAccount ? "Não saiu da conta?" : "Saiu da conta?"}
-                </button>
-              </p>
-            )}
-
-            {isSecured && (
-              <div className="limit-adjust-actions">
-                <button type="button" className="btn btn-outline" onClick={() => openLimitAdjust(card.id, "deposit")}>
-                  Guardar mais
-                </button>
-                <button type="button" className="btn btn-outline" onClick={() => openLimitAdjust(card.id, "withdraw")}>
-                  Resgatar
-                </button>
-              </div>
-            )}
-
-            {limitAdjust?.cardId === card.id && (
-              <form className="limit-adjust-form" onSubmit={(e) => handleLimitAdjust(e, card, available)}>
-                <div className="field">
-                  <label htmlFor={`limit-adjust-${card.id}`}>
-                    {limitAdjust.direction === "deposit" ? "Quanto vai guardar (R$)" : "Quanto vai resgatar (R$)"}
-                  </label>
-                  <input
-                    id={`limit-adjust-${card.id}`}
-                    inputMode="decimal"
-                    placeholder="0,00"
-                    value={limitAdjustAmount}
-                    onChange={(e) => setLimitAdjustAmount(e.target.value)}
-                    autoFocus
-                    required
-                  />
-                  <p className="field-hint">
-                    {limitAdjust.direction === "deposit"
-                      ? card.securedFromAccount
-                        ? "Sai da sua conta hoje e vira limite na hora."
-                        : "Vira limite na hora, sem mexer no saldo da conta."
-                      : `${card.securedFromAccount ? "Volta pra sua conta." : "Sai do limite."} Você pode resgatar até ${formatCurrency(available)}: o que está em compras fica preso até a fatura ser paga.`}
-                  </p>
-                </div>
-                {limitAdjustError && (
-                  <p className="alert" role="alert">
-                    {limitAdjustError}
-                  </p>
-                )}
-                <div style={{ display: "flex", gap: "0.5rem" }}>
-                  <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-                    {isSubmitting ? "Salvando..." : limitAdjust.direction === "deposit" ? "Guardar" : "Resgatar"}
-                  </button>
-                  <button type="button" className="btn btn-ghost" onClick={() => setLimitAdjust(null)}>
-                    Cancelar
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {isSecured && card.limitReleases?.length > 0 && (
-              <div className="secured-outlook">
-                <p className="secured-outlook-title">Como fica na próxima fatura</p>
-                <ul>
-                  <li>
-                    <span>Guardado no cartão (continua seu)</span>
-                    <strong>{formatCurrency(limitCents ?? 0)}</strong>
-                  </li>
-                  <li>
-                    <span>
-                      Fatura de {monthYearLabel(card.limitReleases[0].month)}, vence{" "}
-                      {parseLocalDate(card.limitReleases[0].dueDate).toLocaleDateString("pt-BR", {
-                        day: "2-digit",
-                        month: "2-digit",
-                      })}
-                    </span>
-                    <strong className="owe-text">−{formatCurrency(Number(card.limitReleases[0].amount))}</strong>
-                  </li>
-                </ul>
-                <p className="field-hint">
-                  <strong>Pagando com o dinheiro da conta:</strong> o limite volta pra{" "}
-                  {formatCurrency(Math.max(0, Number(card.limitReleases[0].availableAfter)))} e o guardado continua inteiro.
-                </p>
-                <p className="field-hint">
-                  <strong>Sem pagar:</strong> o banco tira{" "}
-                  {formatCurrency(Number(card.limitReleases[0].amount))} do guardado pra quitar e sobram{" "}
-                  {formatCurrency(Math.max(0, (limitCents ?? 0) - Number(card.limitReleases[0].amount)))} de limite.
-                </p>
-              </div>
-            )}
-
-            {card.limitReleases?.length > 0 && (
-              <details className="limit-releases">
-                <summary className="limit-releases-title">Quando o limite volta</summary>
-                <ul>
-                  {card.limitReleases.map((release) => (
-                    <li key={release.month}>
-                      <span>
-                        Pagando a fatura de {monthYearLabel(release.month)}
-                        <span className="limit-releases-meta">
-                          vence{" "}
-                          {parseLocalDate(release.dueDate).toLocaleDateString("pt-BR", {
-                            day: "2-digit",
-                            month: "2-digit",
-                          })}{" "}
-                          · volta {formatCurrency(Number(release.amount))}
-                        </span>
-                      </span>
-                      <strong>{formatCurrency(Math.max(0, Number(release.availableAfter)))}</strong>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </>
-        )}
-
-        <p className="card-subtitle card-closing-note">
-          Fecha dia {card.closingDay} e vence dia {card.dueDay}.{" "}
-          <button
-            type="button"
-            className="link-button"
-            onClick={() =>
-              setDetailsEdit(
-                detailsEdit?.cardId === card.id
-                  ? null
-                  : { cardId: card.id, name: card.name, closingDay: String(card.closingDay), dueDay: String(card.dueDay) }
-              )
-            }
-          >
-            Editar cartão
-          </button>
-          {" · "}
-          <button type="button" className="link-button" onClick={() => toggleDefaultCreditCard(card.id)}>
-            {defaultCreditCardId === card.id ? "Deixar de ser o padrão no crédito" : "Usar nas compras no crédito"}
-          </button>
-          {" · "}
-          <button type="button" className="link-button" onClick={() => void handleScopeChange(card)}>
-            {card.scope === "joint" ? "É só meu (passar pra pessoal)" : "Passar pro grupo"}
-          </button>
-        </p>
-        {detailsEdit?.cardId === card.id && renderDetailsForm(card)}
-
-        {s.byPerson.length > 1 && (
-          <SplitSummary
-            title="Quem comprou o quê"
-            totalSuffix="na fatura"
-            payers={[...s.byPerson]
-              .sort((a, b) => (a.userId === user?.id ? -1 : b.userId === user?.id ? 1 : a.userId.localeCompare(b.userId)))
-              .map((person, index) => ({
-                id: person.userId,
-                displayName: memberName(person.userId),
-                total: Number(person.total),
-                color: personColor(index),
-              }))}
-            accountName="fatura"
-            currentUserId={user?.id}
-            memberName={memberName}
+      <form className="limit-adjust-form" onSubmit={(e) => void handleLimitAdjust(e, card, direction, available)}>
+        <div className="field">
+          <label htmlFor={`limit-adjust-${card.id}`}>{direction === "deposit" ? "Quanto vai guardar (R$)" : "Quanto vai resgatar (R$)"}</label>
+          <input
+            id={`limit-adjust-${card.id}`}
+            inputMode="decimal"
+            placeholder="0,00"
+            value={limitAdjustAmount}
+            onChange={(e) => setLimitAdjustAmount(e.target.value)}
+            autoFocus
+            required
           />
-        )}
-
-        {/* A fatura agora tem tela própria (CardStatementPage): compras por
-            dia, vencimento, limite e as faturas anteriores e seguintes. */}
-        <Link to={`/cards/${card.id}/fatura`} className="btn btn-ghost" style={{ marginTop: "0.9rem", width: "100%" }}>
-          Ver fatura
-        </Link>
-      </div>
+          <p className="field-hint">{hint}</p>
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+          {isSubmitting ? "Salvando..." : direction === "deposit" ? "Guardar" : "Resgatar"}
+        </button>
+      </form>
     );
   }
 
-  const jointCards = cards?.filter((c) => c.scope === "joint") ?? [];
-  const personalCards = cards?.filter((c) => c.scope === "personal") ?? [];
-  // Sem nenhum cartão ainda, o formulário É a tela; quando já existe um, os
-  // cartões vêm primeiro (no celular o formulário empurrava eles uma tela
-  // inteira pra baixo) e o formulário abre pelo botão.
-  const showCreateForm = isCreateOpen || cards?.length === 0;
-
-  return (
-    <AppLayout>
-      <div className="page-stack">
-        <BillsTabs />
-        <div className="section-header">
-          <div>
-            <h1>Cartões</h1>
-            <p className="card-subtitle">Faturas, limite e quem comprou o quê.</p>
-          </div>
-          {cards !== null && cards.length > 0 && !isCreateOpen && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsCreateOpen(true)}>
-              + Novo cartão
-            </button>
-          )}
-        </div>
-
-        {showCreateForm && (
-        <div className="card form-card">
-          <div className="section-header">
-            <p className="card-title">Novo cartão</p>
-            {cards !== null && cards.length > 0 && (
-              <button type="button" className="btn btn-ghost" onClick={() => setIsCreateOpen(false)}>
-                Cancelar
-              </button>
-            )}
-          </div>
-          <form onSubmit={handleCreate}>
-            <div className="field">
-              <label htmlFor="card-name">Qual cartão?</label>
-              <input
-                id="card-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ex.: Nubank"
-                required
-              />
-              <div className="chip-row quick-picks" role="group" aria-label="Bancos mais usados">
-                {COMMON_CARDS.map((bank) => (
-                  <button
-                    key={bank}
-                    type="button"
-                    className={`filter-chip${name === bank ? " active" : ""}`}
-                    aria-pressed={name === bank}
-                    onClick={() => setName(bank)}
-                  >
-                    {bank}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field-row">
-              <div className="field">
-                <label htmlFor="card-due">Vence no dia</label>
-                <input
-                  id="card-due"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={31}
-                  value={dueDay}
-                  onChange={(e) => {
-                    setDueDay(e.target.value);
-                    if (!closingTouched) setClosingDay(usualClosingDay(e.target.value));
-                  }}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="card-closing">Fecha no dia</label>
-                <input
-                  id="card-closing"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={31}
-                  value={closingDay}
-                  onChange={(e) => {
-                    setClosingDay(e.target.value);
-                    setClosingTouched(true);
-                  }}
-                />
-              </div>
-            </div>
-            <p className="field-hint card-days-hint">
-              {closingTouched
-                ? "Compras depois do fechamento caem na próxima fatura."
-                : "O fechamento foi sugerido, uns 7 dias antes de vencer. Confira na sua fatura."}
-            </p>
-
-            <div className="field">
-              <span className="field-label" id="card-scope-label">De quem é?</span>
-            <div className="segmented" role="group" aria-labelledby="card-scope-label">
-              <button
-                type="button"
-                className={`segmented-option${scope === "joint" ? " active" : ""}`}
-                onClick={() => setScope("joint")}
-              >
-                Do grupo
-              </button>
-              <button
-                type="button"
-                className={`segmented-option${scope === "personal" ? " active" : ""}`}
-                onClick={() => setScope("personal")}
-              >
-                Pessoal
-              </button>
-            </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="card-limit">
-                {limitType === "secured" ? "Quanto você guardou no cartão (R$)" : "Limite (opcional)"}
-              </label>
-              <input
-                id="card-limit"
-                inputMode="decimal"
-                placeholder="0,00"
-                value={limit}
-                onChange={(e) => setLimit(e.target.value)}
-              />
-              <p className="field-hint">
-                {limitType === "secured"
-                  ? securedFromAccount === null
-                    ? "O dinheiro que você deixou guardado pra virar o limite."
-                    : securedFromAccount
-                      ? `Sai ${scope === "joint" ? "da Nossa Conta" : "da sua conta"} hoje. Continua sendo seu.`
-                      : "Não mexe no saldo da conta."
-                  : "Com o limite, a gente mostra quanto ainda dá pra usar."}
-              </p>
-            </div>
-
-            {!showSecured && (
-              <button type="button" className="link-button" onClick={() => setShowSecured(true)}>
-                Meu limite é dinheiro guardado
-              </button>
-            )}
-
-            {showSecured && (
-            <div className="segmented">
-              <button
-                type="button"
-                className={`segmented-option${limitType === "normal" ? " active" : ""}`}
-                onClick={() => setLimitType("normal")}
-              >
-                Limite normal
-              </button>
-              <button
-                type="button"
-                className={`segmented-option${limitType === "secured" ? " active" : ""}`}
-                onClick={() => setLimitType("secured")}
-              >
-                Com limite guardado
-              </button>
-            </div>
-            )}
-
-            {limitType === "secured" && (
-              <div className="field">
-                <label>De onde veio esse dinheiro?</label>
-                <div className="segmented">
-                  <button
-                    type="button"
-                    className={`segmented-option${securedFromAccount === true ? " active" : ""}`}
-                    onClick={() => setSecuredFromAccount(true)}
-                  >
-                    {scope === "joint" ? "Tirei da Nossa Conta" : "Tirei da minha conta"}
-                  </button>
-                  <button
-                    type="button"
-                    className={`segmented-option${securedFromAccount === false ? " active" : ""}`}
-                    onClick={() => setSecuredFromAccount(false)}
-                  >
-                    Já estava guardado fora
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {error && (
-              <p className="alert" role="alert">
-                {error}
-              </p>
-            )}
-
-            <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
-              {isSubmitting ? "Salvando..." : "Adicionar cartão"}
-            </button>
-          </form>
-        </div>
+  // Limite garantido: de onde veio o dinheiro, o que acontece com ele e
+  // quando o limite volta. Fica aqui, e não no cartão, porque só se lê uma vez.
+  function renderSecured(card: CardRow) {
+    const next = card.limitReleases?.[0];
+    const saved = Number(card.limit ?? 0);
+    return (
+      <>
+        <p className="ui-muted">
+          {card.securedFromAccount
+            ? "Você tirou esse dinheiro da conta. Ele continua seu, só fica parado como garantia."
+            : "Esse dinheiro já estava guardado fora do app, então não mexe no saldo da conta."}
+        </p>
+        {next && (
+          <ul className="ui-rows cartao-secured">
+            <li>
+              <span>Pagando a fatura com o dinheiro da conta</span>
+              <b>{formatCurrency(saved)} continuam guardados</b>
+            </li>
+            <li>
+              <span>Se não pagar, o banco usa o guardado</span>
+              <b>Sobram {formatCurrency(Math.max(0, saved - Number(next.amount)))}</b>
+            </li>
+          </ul>
         )}
+        <button type="button" className="btn btn-outline" onClick={() => void handleSecuredSource(card, !card.securedFromAccount)}>
+          {card.securedFromAccount ? "Esse dinheiro não saiu da conta" : "Esse dinheiro saiu da conta"}
+        </button>
+      </>
+    );
+  }
 
-        <div>
-          <p className="card-title" style={{ marginBottom: "0.75rem" }}>
-            Cartões do grupo
-          </p>
-          {cards === null ? null : jointCards.length === 0 ? (
-            <p className="ui-muted">Nenhum cartão do grupo ainda.</p>
-          ) : (
-            <div className="page-stack">{jointCards.map(renderCard)}</div>
+  function renderMenu(card: CardRow) {
+    const isSecured = card.limitType === "secured";
+    const isDefault = defaultCreditCardId === card.id;
+    const items: { label: string; icon: IconName; danger?: boolean; run: () => void }[] = [
+      { label: "Editar nome, cor e dias", icon: "pencil", run: () => show(card, "details") },
+      ...(isSecured
+        ? [
+            { label: "Guardar mais", icon: "plus" as const, run: () => show(card, "deposit") },
+            { label: "Resgatar", icon: "download" as const, run: () => show(card, "withdraw") },
+            { label: "Como funciona o guardado", icon: "info" as const, run: () => show(card, "secured") },
+          ]
+        : [{ label: card.limit === null ? "Cadastrar limite" : "Mudar limite", icon: "sliders" as const, run: () => show(card, "limit") }]),
+      { label: isDefault ? "Deixar de ser o padrão no crédito" : "Usar sempre nas compras no crédito", icon: "check", run: () => toggleDefaultCreditCard(card.id) },
+      { label: card.scope === "joint" ? "Passar pra pessoal" : "Passar pro grupo", icon: card.scope === "joint" ? "user" : "users", run: () => void handleScopeChange(card) },
+      { label: "Excluir cartão", icon: "trash", danger: true, run: () => void handleDeleteCard(card.id) },
+    ];
+    return (
+      <>
+        <p className="ui-muted">
+          Fecha dia {card.closingDay} e vence dia {card.dueDay}.
+        </p>
+        {card.limitReleases?.length > 0 && (
+          <details className="limit-releases">
+            <summary className="limit-releases-title">Quando o limite volta</summary>
+            <ul>
+              {card.limitReleases.map((release) => (
+                <li key={release.month}>
+                  <span>
+                    Pagando a fatura de {monthYearLabel(release.month)}
+                    <span className="limit-releases-meta">
+                      vence {dayMonth(release.dueDate)}, volta {formatCurrency(Number(release.amount))}
+                    </span>
+                  </span>
+                  <strong>{formatCurrency(Math.max(0, Number(release.availableAfter)))}</strong>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <div className="ui-actions">
+          {items.map((item) => (
+            <button key={item.label} type="button" className={item.danger ? "is-danger" : undefined} onClick={item.run}>
+              <Icon name={item.icon} /> {item.label}
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  const OPTIONS_TITLE: Record<OptionsView, string> = {
+    menu: "",
+    details: "Editar cartão",
+    limit: "Limite do cartão",
+    deposit: "Guardar mais",
+    withdraw: "Resgatar",
+    secured: "Como funciona o guardado",
+  };
+
+  function renderOptions(card: CardRow, view: OptionsView) {
+    return (
+      <Sheet onClose={closeOptions} labelledBy="card-options-title">
+        <div className="ui-detail">
+          <h2 id="card-options-title">{view === "menu" ? card.name : OPTIONS_TITLE[view]}</h2>
+          {view === "menu" && renderMenu(card)}
+          {view === "details" && renderDetailsForm(card)}
+          {view === "limit" && renderLimitForm(card)}
+          {(view === "deposit" || view === "withdraw") && renderAdjustForm(card, view)}
+          {view === "secured" && renderSecured(card)}
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
           )}
         </div>
+      </Sheet>
+    );
+  }
 
-        <div>
-          <p className="card-title" style={{ marginBottom: "0.75rem" }}>
-            Seus cartões pessoais
-          </p>
-          {cards === null ? null : personalCards.length === 0 ? (
-            <p className="ui-muted">Nenhum cartão só seu ainda.</p>
+  // Cada cartão: o cartãozinho com o que falta pagar, quanto ainda dá pra usar
+  // e dois botões. O resto fica em "Opções".
+  function renderCard(card: CardRow) {
+    const s = card.currentStatement;
+    const look = CARD_COLOR_STYLES[card.color ?? guessColor(card.name)];
+    const paid = Number(s.paid ?? 0);
+    const owed = s.isPaid ? 0 : Number(s.remaining ?? s.total);
+    const limit = card.limit !== null ? Number(card.limit) : null;
+    const percent = limit ? (Number(card.limitUsed ?? 0) / limit) * 100 : 0;
+    const people = whoBought(card);
+    return (
+      <article key={card.id} className="cartao" aria-label={card.name}>
+        <Link
+          to={`/cards/${card.id}/fatura`}
+          className="ui-card-tile"
+          style={{ background: look.background, color: look.ink }}
+          aria-label={`${card.name}: abrir a fatura`}
+        >
+          <span className="ui-card-tile-top">
+            <strong>{card.name}</strong>
+            <span>{card.scope === "joint" ? "Do grupo" : "Só seu"}</span>
+          </span>
+          <span className="cartao-month">Fatura de {monthLongName(s.month).toLowerCase()}</span>
+          <strong className="cartao-owed">{s.isPaid ? "Paga" : formatCurrency(owed)}</strong>
+          <span className="cartao-due">
+            {s.isPaid ? "Vencimento" : "Vence"} {dayMonth(s.dueDate)}
+            {!s.isPaid && paid > 0 && `, já pagou ${formatCurrency(paid)}`}
+          </span>
+        </Link>
+        <div className="cartao-limit">
+          {limit !== null ? (
+            <>
+              <p>
+                <span>Ainda dá pra usar</span>
+                <b>{formatCurrency(freeLimit(card))}</b>
+              </p>
+              <span className={`ui-bar${percent >= 100 ? " is-bad" : percent >= 80 ? " is-warn" : ""}`}>
+                <i style={{ width: `${Math.min(100, percent)}%` }} />
+              </span>
+              <small>
+                {Math.round(percent)}% de {formatCurrency(limit)}
+                {card.limitType === "secured" ? " guardados" : " de limite"}
+              </small>
+            </>
           ) : (
-            <div className="page-stack">{personalCards.map(renderCard)}</div>
+            <button type="button" className="ui-more" onClick={() => show(card, "limit")}>
+              Cadastrar limite
+            </button>
           )}
+        </div>
+        {people && <p className="cartao-people">Nesta fatura: {people}</p>}
+        <div className="cartao-actions">
+          <Link to={`/cards/${card.id}/fatura`} className="btn btn-primary">
+            Ver fatura
+          </Link>
+          <button type="button" className="btn btn-outline" onClick={() => show(card, "menu")}>
+            Opções
+          </button>
+        </div>
+      </article>
+    );
+  }
+
+  const createForm = (
+    <form onSubmit={handleCreate}>
+      <div className="field">
+        <label htmlFor="card-name">Qual cartão?</label>
+        <input
+          id="card-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Ex.: Nubank"
+          required
+        />
+        <div className="chip-row quick-picks" role="group" aria-label="Bancos mais usados">
+          {COMMON_CARDS.map((bank) => (
+            <button
+              key={bank}
+              type="button"
+              className={`filter-chip${name === bank ? " active" : ""}`}
+              aria-pressed={name === bank}
+              onClick={() => setName(bank)}
+            >
+              {bank}
+            </button>
+          ))}
         </div>
       </div>
+
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="card-due">Vence no dia</label>
+          <input
+            id="card-due"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={31}
+            value={dueDay}
+            onChange={(e) => {
+              setDueDay(e.target.value);
+              if (!closingTouched) setClosingDay(usualClosingDay(e.target.value));
+            }}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="card-closing">Fecha no dia</label>
+          <input
+            id="card-closing"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={31}
+            value={closingDay}
+            onChange={(e) => {
+              setClosingDay(e.target.value);
+              setClosingTouched(true);
+            }}
+          />
+        </div>
+      </div>
+      <p className="field-hint card-days-hint">
+        {closingTouched
+          ? "Compras depois do fechamento caem na próxima fatura."
+          : "O fechamento foi sugerido, uns 7 dias antes de vencer. Confira na sua fatura."}
+      </p>
+
+      <div className="field">
+        <span className="field-label" id="card-scope-label">De quem é?</span>
+      <div className="segmented" role="group" aria-labelledby="card-scope-label">
+        <button
+          type="button"
+          className={`segmented-option${scope === "joint" ? " active" : ""}`}
+          onClick={() => setScope("joint")}
+        >
+          Do grupo
+        </button>
+        <button
+          type="button"
+          className={`segmented-option${scope === "personal" ? " active" : ""}`}
+          onClick={() => setScope("personal")}
+        >
+          Pessoal
+        </button>
+      </div>
+      </div>
+
+      <div className="field">
+        <label htmlFor="card-limit">
+          {limitType === "secured" ? "Quanto você guardou no cartão (R$)" : "Limite (opcional)"}
+        </label>
+        <input
+          id="card-limit"
+          inputMode="decimal"
+          placeholder="0,00"
+          value={limit}
+          onChange={(e) => setLimit(e.target.value)}
+        />
+        <p className="field-hint">
+          {limitType === "secured"
+            ? securedFromAccount === null
+              ? "O dinheiro que você deixou guardado pra virar o limite."
+              : securedFromAccount
+                ? `Sai ${scope === "joint" ? "da Nossa Conta" : "da sua conta"} hoje. Continua sendo seu.`
+                : "Não mexe no saldo da conta."
+            : "Com o limite, a gente mostra quanto ainda dá pra usar."}
+        </p>
+      </div>
+
+      {!showSecured && (
+        <button type="button" className="link-button" onClick={() => setShowSecured(true)}>
+          Meu limite é dinheiro guardado
+        </button>
+      )}
+
+      {showSecured && (
+      <div className="segmented">
+        <button
+          type="button"
+          className={`segmented-option${limitType === "normal" ? " active" : ""}`}
+          onClick={() => setLimitType("normal")}
+        >
+          Limite normal
+        </button>
+        <button
+          type="button"
+          className={`segmented-option${limitType === "secured" ? " active" : ""}`}
+          onClick={() => setLimitType("secured")}
+        >
+          Com limite guardado
+        </button>
+      </div>
+      )}
+
+      {limitType === "secured" && (
+        <div className="field">
+          <label>De onde veio esse dinheiro?</label>
+          <div className="segmented">
+            <button
+              type="button"
+              className={`segmented-option${securedFromAccount === true ? " active" : ""}`}
+              onClick={() => setSecuredFromAccount(true)}
+            >
+              {scope === "joint" ? "Tirei da Nossa Conta" : "Tirei da minha conta"}
+            </button>
+            <button
+              type="button"
+              className={`segmented-option${securedFromAccount === false ? " active" : ""}`}
+              onClick={() => setSecuredFromAccount(false)}
+            >
+              Já estava guardado fora
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+
+      <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
+        {isSubmitting ? "Salvando..." : "Adicionar cartão"}
+      </button>
+    </form>
+  );
+
+  const hasCards = cards !== null && cards.length > 0;
+  const optionsCard = options && cards?.find((card) => card.id === options.cardId);
+
+  return (
+    <AppLayout wide>
+      <div className="page-stack ui-stack cartoes">
+        <BillsTabs />
+        <div className="ui-page-head">
+          <h1>Cartões</h1>
+          {hasCards && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setError(null);
+                setIsCreateOpen(true);
+              }}
+            >
+              <Icon name="plus" /> Novo cartão
+            </button>
+          )}
+        </div>
+
+        {error && cards?.length !== 0 && !isCreateOpen && !options && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+
+        {hasCards && <div className="cartoes-grid">{cards.map(renderCard)}</div>}
+
+        {/* Sem nenhum cartão, o formulário é a tela. */}
+        {cards?.length === 0 && (
+          <div className="card form-card">
+            <p className="card-title">Seu primeiro cartão</p>
+            {createForm}
+          </div>
+        )}
+      </div>
+
+      {isCreateOpen && hasCards && (
+        <Sheet onClose={() => setIsCreateOpen(false)} labelledBy="new-card-title">
+          <h1 id="new-card-title">Novo cartão</h1>
+          {createForm}
+        </Sheet>
+      )}
+      {options && optionsCard && renderOptions(optionsCard, options.view)}
     </AppLayout>
   );
 }

@@ -41,16 +41,33 @@ interface NavItem {
 // Contas é uma entrada só -- Cartões, A pagar e Empréstimos ficam nas abas
 // dentro dela. couple = só aparece pra quem está com o par no grupo; solo =
 // só pra quem está sozinho.
-const NAV_ITEMS: (NavItem & { couple?: boolean; solo?: boolean })[] = [
-  { to: "/dashboard", label: "Painel", icon: "home" },
-  { to: "/transacoes", label: "Transações", icon: "repeat" },
-  { to: "/orcamento", label: "Orçamento", icon: "coin" },
-  { to: "/goals", label: "Metas", icon: "target", module: "goals" },
-  { to: "/contas", label: "Contas", icon: "card", module: "bills" },
-  { to: "/reports", label: "Análises", icon: "chart", module: "reports" },
-  { to: "/par", label: "Par", icon: "heart", couple: true },
-  { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
-  { to: "/account", label: "Conta e grupo", icon: "sliders" },
+type MenuItem = NavItem & { couple?: boolean; solo?: boolean };
+// PC: o menu lateral em três grupos, pra achar pelo assunto.
+const NAV_GROUPS: { title: string; items: MenuItem[] }[] = [
+  {
+    title: "Dia a dia",
+    items: [
+      { to: "/dashboard", label: "Painel", icon: "home" },
+      { to: "/transacoes", label: "Transações", icon: "repeat" },
+      { to: "/contas", label: "Contas", icon: "card", module: "bills" },
+    ],
+  },
+  {
+    title: "Planejar",
+    items: [
+      { to: "/orcamento", label: "Orçamento", icon: "coin" },
+      { to: "/goals", label: "Metas", icon: "target", module: "goals" },
+      { to: "/reports", label: "Análises", icon: "chart", module: "reports" },
+      { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
+    ],
+  },
+  {
+    title: "Grupo",
+    items: [
+      { to: "/par", label: "Par", icon: "heart", couple: true },
+      { to: "/account", label: "Conta e grupo", icon: "sliders" },
+    ],
+  },
 ];
 
 // Celular: Painel · Par · [+] · Contas · Mais. Todo o resto fica na folha
@@ -231,31 +248,48 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
         <Brand />
         <AppVersion />
         <GroupSwitcher className="group-switcher-topnav" />
+        {/* O mesmo menu do + no celular (Despesa, Receita, Importar extrato,
+            Guardar na meta); no PC ele abre embaixo deste botão. */}
+        <button
+          type="button"
+          data-launch-toggle
+          className="app-topnav-launch"
+          aria-expanded={isLaunchOpen}
+          onClick={() => setIsLaunchOpen((open) => !open)}
+        >
+          <Icon name="plus" />
+          Lançar
+        </button>
         <nav className="app-topnav-links" aria-label="Menu principal">
-          {NAV_ITEMS.filter(showItem).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                `app-topnav-link${isActive || (item.to === "/contas" && isOnBills) ? " active" : ""}`
-              }
-            >
-              <Icon name={item.icon} />
-              <span>{item.label}</span>
-            </NavLink>
+          {NAV_GROUPS.map((group, index) => (
+            <div key={group.title} className="app-topnav-group">
+              <span>{group.title}</span>
+              {group.items.filter(showItem).map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `app-topnav-link${isActive || (item.to === "/contas" && isOnBills) ? " active" : ""}`
+                  }
+                >
+                  <Icon name={item.icon} />
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+              {index === NAV_GROUPS.length - 1 && isSolo && (
+                <Link to={INVITE_PATH} className="app-topnav-link">
+                  <Icon name="user" />
+                  <span>Convidar meu par</span>
+                </Link>
+              )}
+              {index === NAV_GROUPS.length - 1 && user?.isAdmin && (
+                <NavLink to="/admin" className={({ isActive }) => `app-topnav-link${isActive ? " active" : ""}`}>
+                  <Icon name="wrench" />
+                  <span>Admin</span>
+                </NavLink>
+              )}
+            </div>
           ))}
-          {isSolo && (
-            <Link to={INVITE_PATH} className="app-topnav-link">
-              <Icon name="user" />
-              <span>Convidar meu par</span>
-            </Link>
-          )}
-          {user?.isAdmin && (
-            <NavLink to="/admin" className={({ isActive }) => `app-topnav-link${isActive ? " active" : ""}`}>
-              <Icon name="wrench" />
-              <span>Admin</span>
-            </NavLink>
-          )}
         </nav>
         {user?.billingEnabled && (
           <Link to="/plano" className="app-side-premium">
@@ -266,18 +300,6 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
         )}
         <div className="app-topnav-right">
           <NotificationBell className="topnav-bell" />
-          {/* O mesmo menu de hoje (Despesa, Receita, Importar extrato,
-              Guardar na meta); no PC ele abre embaixo deste botão. */}
-          <button
-            type="button"
-            data-launch-toggle
-            className="app-topnav-launch"
-            aria-expanded={isLaunchOpen}
-            onClick={() => setIsLaunchOpen((open) => !open)}
-          >
-            <Icon name="plus" />
-            Lançar
-          </button>
           <div className="user-menu-wrap" ref={userMenuRef}>
             <button
               type="button"
@@ -289,6 +311,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
               title={user?.displayName ?? "Menu da conta"}
             >
               <Avatar photoDataUrl={user?.photoDataUrl} name={user?.displayName} />
+              <span className="app-topnav-person">{user?.displayName}</span>
               {feedbackUnread > 0 && <span className="nav-dot" aria-label="Nova resposta" />}
             </button>
             {isUserMenuOpen && (
