@@ -247,7 +247,7 @@ export function AdminPage() {
                         <span className="transaction-desc admin-log-message">{entry.message}</span>
                         <span className="transaction-meta">
                           {entry.source}
-                          {entry.method && entry.path ? ` · ${entry.method} ${entry.path}` : ""} ·{" "}
+                          {entry.path ? ` · ${entry.method ? `${entry.method} ` : ""}${entry.path}` : ""} ·{" "}
                           {relativeTime(entry.createdAt)}
                         </span>
                       </div>

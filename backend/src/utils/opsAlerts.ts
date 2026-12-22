@@ -46,6 +46,20 @@ const IGNORED_SOURCES = new Set(["email", "ops-alert"]);
 export function noteError(entry: ErrorLogEntry, isQuota: boolean): void {
   if (IGNORED_SOURCES.has(entry.source)) return;
   const now = entry.createdAt;
+  // Um erro na tela já vale o aviso: a pessoa ficou sem usar. Vem sem login,
+  // então não soma na conta de "muitos erros seguidos" do servidor.
+  if (entry.source === "tela") {
+    void alertOwnerOnce(
+      "client-error",
+      6 * HOUR,
+      "O app deu erro na tela de alguém",
+      `<p><code>${escapeHtml(entry.message)}</code></p>
+       <p>Tela: ${escapeHtml(entry.path ?? "não informada")}</p>
+       <p>Se vierem outros nas próximas 6 horas, eles aparecem só em Admin &gt; Logs.</p>`,
+      now
+    );
+    return;
+  }
   if (isQuota) {
     void alertOwnerOnce(
       "firestore-quota",
