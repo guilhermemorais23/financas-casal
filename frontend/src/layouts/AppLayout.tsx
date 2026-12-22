@@ -55,12 +55,12 @@ const NAV_ITEMS: (NavItem & { couple?: boolean; solo?: boolean })[] = [
 
 // Celular: Painel · Par · [+] · Contas · Mais. Todo o resto fica na folha
 // "Mais", então qualquer tela está a no máximo dois toques.
-const MORE_TILES: (NavItem & { couple?: boolean })[] = [
+const MORE_TILES: (NavItem & { couple?: boolean; tone?: "good" | "warn" | "violet" })[] = [
   { to: "/transacoes", label: "Transações", icon: "repeat" },
-  { to: "/orcamento", label: "Orçamento", icon: "coin" },
-  { to: "/reports", label: "Análises", icon: "chart", couple: true, module: "reports" },
+  { to: "/orcamento", label: "Orçamento", icon: "coin", tone: "good" },
+  { to: "/reports", label: "Análises", icon: "chart", couple: true, module: "reports", tone: "violet" },
   { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
-  { to: "/goals", label: "Metas", icon: "target", module: "goals" },
+  { to: "/goals", label: "Metas", icon: "target", module: "goals", tone: "warn" },
 ];
 
 const BILLS_PATHS = [...BILLS_TABS.map((tab) => tab.to), "/debts", "/recurring-bills"];
@@ -405,7 +405,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
           aria-expanded={isMoreOpen}
         >
           <span className="app-bottom-nav-icon">
-            <Icon name="more" />
+            <Icon name="grid" />
             {feedbackUnread > 0 && <span className="nav-dot" aria-label="Nova resposta" />}
           </span>
           Mais
@@ -423,13 +423,14 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
             onClick={(event) => event.stopPropagation()}
           >
             <span className="more-sheet-handle" data-swipe-handle aria-hidden="true" />
-            <div className="more-sheet-user">
+            <button type="button" className="more-sheet-user" onClick={() => fromSheet(() => setIsProfileOpen(true))}>
               <Avatar photoDataUrl={user?.photoDataUrl} name={user?.displayName} />
-              <div className="more-sheet-user-text">
+              <span className="more-sheet-user-text">
                 <strong className="text-truncate">{user?.displayName}</strong>
-                <span className="text-truncate">{user?.email}</span>
-              </div>
-            </div>
+                <span>Editar perfil</span>
+              </span>
+              <Icon name="chevron" className="icon is-right" />
+            </button>
 
             <div className="more-sheet-tiles">
               {MORE_TILES.filter(showItem).map((tile) => (
@@ -438,13 +439,13 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
                   to={tile.to}
                   className={`more-sheet-tile${location.pathname === tile.to ? " active" : ""}`}
                 >
-                  <span className="more-sheet-tile-icon"><Icon name={tile.icon} /></span>
+                  <span className={`more-sheet-tile-icon ui-chip-icon${tile.tone ? ` is-${tile.tone}` : ""}`}><Icon name={tile.icon} /></span>
                   {tile.label}
                 </Link>
               ))}
               {isSolo && (
                 <Link to={INVITE_PATH} className="more-sheet-tile">
-                  <span className="more-sheet-tile-icon"><Icon name="user" /></span>
+                  <span className="more-sheet-tile-icon ui-chip-icon is-violet"><Icon name="user" /></span>
                   Convidar par
                 </Link>
               )}
@@ -455,10 +456,6 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
                 <Icon name="sliders" />
                 <span>Conta e grupo</span>
               </Link>
-              <button type="button" className="more-sheet-row" onClick={() => fromSheet(() => setIsProfileOpen(true))}>
-                <Icon name="user" />
-                <span>Editar perfil</span>
-              </button>
               <button type="button" className="more-sheet-row" onClick={() => fromSheet(() => setIsAssistantOpen(true))}>
                 <Icon name="spark" />
                 <span>Assistente do mês</span>

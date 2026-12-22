@@ -24,6 +24,7 @@ const PATHS = {
   file: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
   bank: "M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   pencil: "M4 20h4L19 9l-4-4L4 16z",
   search: "M11 17a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM20 20l-4-4",
   x: "M6 6l12 12M18 6L6 18",

@@ -782,10 +782,8 @@ a.btn { text-decoration: none; }
   border-top-color: transparent;
 }
 .ui-tx + .ui-tx, .transaction-row + .transaction-row { margin-top: 4px; }
-.ui-tx.is-flow-in, .transaction-row.is-flow-in { background: #effaf4; }
-.ui-tx.is-flow-out, .transaction-row.is-flow-out { background: #fdf3f1; }
-:root[data-theme="dark"] .ui-tx.is-flow-in, :root[data-theme="dark"] .transaction-row.is-flow-in { background: rgba(15, 159, 110, 0.1); }
-:root[data-theme="dark"] .ui-tx.is-flow-out, :root[data-theme="dark"] .transaction-row.is-flow-out { background: rgba(232, 89, 12, 0.09); }
+.ui-tx.is-flow-in, .transaction-row.is-flow-in { background: color-mix(in srgb, #0f9f6e 7%, var(--color-card)); }
+.ui-tx.is-flow-out, .transaction-row.is-flow-out { background: color-mix(in srgb, #e8590c 7%, var(--color-card)); }
 
 /* ---- Celular: organização e praticidade (dez/2026) ------------------------ */
 /* Par: o mês em uma linha dentro do card azul. */
@@ -886,6 +884,9 @@ a.btn { text-decoration: none; }
   .ui-tx-main strong, .ui-tx-amount { font-size: 0.84rem; }
   .ui-tx-main small { white-space: normal; overflow: visible; }
 }
+
+.ui-period dt { font-size: 0.75rem; }
+.ui-period dd { margin: 0.1rem 0 0; font-weight: 700; font-size: clamp(0.82rem, 3.9vw, 1.1rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---- Desenho do Painel: topo azul com arco, blocos e linhas de tocar ------ */
 .arc-hero { background: var(--band-bg); color: #fff; border-radius: 26px; padding: 1.5rem 1.35rem 1.35rem; }
@@ -1080,4 +1081,51 @@ button.ui-row { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .login-main, .onboarding-screen .brand-icon, .loading-page .brand-icon, .more-options, .bill-row-more, .loan-details, .goal-history { animation: none; }
+}
+
+/* ---- Menu do celular: barra solta com cantos redondos e folha "Mais" ------ */
+@media (max-width: 720px) {
+  .app-bottom-nav {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    align-items: center;
+    max-width: 440px;
+    margin-inline: auto;
+    padding: 6px;
+    border: var(--card-border);
+    border-radius: 28px;
+    background: var(--color-card);
+    box-shadow: 0 14px 34px -10px rgba(15, 23, 42, 0.32), 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+  /* O conteúdo some aos poucos atrás da barra, em vez de cortar no meio. */
+  .app-shell-nav::after { content: ""; position: fixed; inset: auto 0 0; height: calc(96px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--color-bg) 25%, transparent); pointer-events: none; z-index: 44; }
+  .app-bottom-nav-link { min-width: 0; min-height: 54px; justify-content: center; gap: 0.2rem; padding: 0.3rem 0.1rem; border-radius: 22px; font-size: 0.74rem; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s, color 0.22s; }
+  .app-bottom-nav-link.active { background: var(--coffee-100); color: var(--coffee-500); font-weight: 700; }
+  .app-bottom-nav-link.active .icon path { fill: color-mix(in srgb, currentColor 22%, transparent); }
+  .app-bottom-nav-add { width: 54px; height: 54px; margin: 0 6px; border-radius: 20px; background: #2563eb; box-shadow: 0 8px 18px -8px rgba(37, 99, 235, 0.9); }
+  .app-bottom-nav-add.active { box-shadow: 0 0 0 4px var(--coffee-100); }
+  .app-bottom-nav-add .icon { transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .app-bottom-nav-add[aria-expanded="true"] .icon { transform: rotate(45deg); }
+  .app-main { padding-bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px)); }
+
+  .launch-menu { left: 50%; right: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); translate: -50% 0; width: 230px; align-items: stretch; }
+  .launch-menu .launch-option { width: 100%; justify-content: flex-start; }
+
+  .more-sheet { border-radius: 28px 28px 0 0; background: var(--page-plane); padding-inline: 1rem; }
+  .more-sheet-handle { background: var(--baseline); }
+  .more-sheet-user { width: 100%; margin-bottom: 0.9rem; padding: 0.8rem 0.9rem; border: var(--card-border); border-radius: 20px; background: var(--color-card); color: var(--color-text); font: inherit; text-align: left; cursor: pointer; }
+  .more-sheet-user-text { flex: 1; }
+  .more-sheet-user .icon { width: 18px; height: 18px; color: var(--color-text-muted); }
+  .more-sheet-tiles { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.9rem; padding: 0; border: 0; }
+  .more-sheet-tile, .more-sheet-tile.active { flex: 1 1 28%; min-width: 0; gap: 0.5rem; padding: 0.95rem 0.25rem 0.85rem; border: var(--card-border); border-radius: 20px; background: var(--color-card); font-size: 0.84rem; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .more-sheet-tile.active { border-color: var(--coffee-500); }
+  .more-sheet-tile-icon.ui-chip-icon, .more-sheet-tile.active .more-sheet-tile-icon.ui-chip-icon { width: 46px; height: 46px; border-radius: 16px; background: var(--coffee-100); color: var(--coffee-500); }
+  .more-sheet-tile .ui-chip-icon.is-good { background: var(--good-bg); color: var(--good-ink); }
+  .more-sheet-tile .ui-chip-icon.is-warn { background: var(--warn-bg); color: var(--warn-ink); }
+  .more-sheet-tile .ui-chip-icon.is-violet { background: var(--violet-bg); color: var(--violet-ink); }
+  .more-sheet-list { border: var(--card-border); border-radius: 20px; background: var(--color-card); padding: 0 1rem; }
+  .more-sheet-row { min-height: 54px; padding: 0; font-size: 0.95rem; font-weight: 600; }
+  .more-sheet-row + .more-sheet-row { border-top: 1px solid var(--color-border); }
+  .more-sheet-tile:active, .more-sheet-user:active { transform: scale(0.96); }
 }
