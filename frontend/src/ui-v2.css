@@ -337,24 +337,8 @@ body { background: var(--page-plane); font-family: var(--font-sans); }
 .ui-filters input[type="search"] { flex: 1 1 240px; }
 
 /* Metas em cards. */
-.ui-goals { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
-.ui-goal { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 1rem; }
-.ui-goal-art { border-radius: 14px; display: grid; place-items: center; min-height: 112px; color: #fff; }
-.ui-goal-art .icon { width: 40px; height: 40px; }
-.ui-goal h3 { margin: 0; font-size: 1.05rem; }
-.ui-goal-amount { display: flex; justify-content: space-between; align-items: baseline; margin: 0.5rem 0 0.4rem; }
-.ui-goal-amount strong { font-size: 1.2rem; color: var(--good-ink); font-variant-numeric: tabular-nums; }
-@media (max-width: 420px) { .ui-goal { grid-template-columns: 72px minmax(0, 1fr); } .ui-goal-art { min-height: 72px; } }
 
 /* Orçamento por categoria. */
-.ui-budget-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
-.ui-budget-card { display: grid; gap: 0.6rem; }
-.ui-budget-card.is-warn { border-color: #fcd9a0; }
-.ui-budget-card.is-bad { border-color: #fca5a5; }
-.ui-budget-top { display: flex; align-items: center; gap: 0.6rem; }
-.ui-budget-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ui-budget-note { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 600; padding: 0.45rem 0.6rem; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); }
-.ui-budget-note.is-bad { background: var(--bad-bg); color: var(--bad-ink); }
 
 /* "Pode gastar hoje" dentro do card azul do saldo. */
 .ui-hero-daily { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; margin-top: 0.35rem; padding: 0.4rem 0.75rem; border-radius: 12px; background: rgba(255, 255, 255, 0.16); font-size: 0.85rem; width: fit-content; max-width: 100%; }
@@ -380,24 +364,6 @@ body { background: var(--page-plane); font-family: var(--font-sans); }
 
 /* Orçamento. */
 .ui-section-title { margin: 0.4rem 0 0; font-size: 1.15rem; }
-.ui-budget-hero { max-width: none; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.25rem; align-items: center; padding: 1.4rem !important; }
-.ui-budget-hero-main { display: flex; gap: 1rem; align-items: flex-start; min-width: 0; }
-.ui-budget-hero-main .ui-bar { margin: 0.6rem 0 0.35rem; display: block; height: 10px; }
-.ui-budget-hero-value { margin: 0.15rem 0 0; font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.ui-budget-hero-value small { font-size: 0.95rem; font-weight: 600; color: var(--color-text-muted); }
-.ui-budget-left { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.6rem; align-items: center; padding: 1rem 1.25rem; border-radius: 14px; background: var(--good-bg); color: var(--good-ink); min-width: 220px; }
-.ui-budget-left .icon { grid-row: span 2; width: 26px; height: 26px; }
-.ui-budget-left span { font-size: 0.82rem; font-weight: 600; }
-.ui-budget-left strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
-.ui-budget-left.is-bad { background: var(--bad-bg); color: var(--bad-ink); }
-@media (max-width: 760px) { .ui-budget-hero { grid-template-columns: minmax(0, 1fr); } .ui-budget-left { min-width: 0; } }
-.ui-budget-card { max-width: none; margin: 0; padding: 1.1rem !important; }
-.ui-budget-card .ui-bar { display: block; }
-.ui-budget-card.is-empty { border-style: dashed; box-shadow: none; }
-.ui-budget-card .link-button { justify-self: start; font-size: 0.85rem; }
-.ui-budget-note .icon { width: 15px; height: 15px; }
-.ui-budget-edit { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
-.ui-budget-edit input { flex: 1 1 110px; min-width: 0; font: inherit; padding: 0.45rem 0.6rem; border-radius: 10px; border: var(--card-border); background: var(--tan-input); color: var(--color-text); }
 .ui-stack > .card { max-width: none; margin: 0; width: 100%; }
 .ui-filters > input, .ui-filters > select { width: auto; flex: 0 1 200px; margin: 0; }
 .ui-filters > input[type="search"] { flex: 1 1 260px; }
@@ -407,27 +373,10 @@ a.btn { text-decoration: none; }
 @media (max-width: 699px) { .ui-kpis.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ui-kpis.cols-3 > :last-child { grid-column: 1 / -1; } }
 
 /* Metas: cards lado a lado, com a foto (ou um ícone colorido) à esquerda. */
-.ui-goals { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
-.ui-goal-card { max-width: none !important; margin: 0 !important; display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 0.85rem; row-gap: 0.5rem; padding: 1.1rem !important; }
 /* Foto, nome e botões em cima; o resto usa a largura toda do card. */
-.ui-goal-card > * { grid-column: 1 / -1; min-width: 0; }
-.ui-goal-card > .ui-goal-art { grid-column: 1; height: 56px; min-height: 0; border-radius: 14px; overflow: hidden; display: grid; place-items: center; color: #fff; }
-.ui-goal-card > .section-header { grid-column: 2; margin: 0; align-items: center; }
-.ui-goal-title { display: grid; gap: 0.1rem; min-width: 0; flex: 1; }
-.ui-goal-title .section-title { margin: 0; overflow-wrap: anywhere; }
-.ui-goal-art img { width: 100%; height: 100%; object-fit: cover; }
-.ui-goal-art .icon { width: 28px; height: 28px; }
-.ui-goal-card .goal-amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.4rem; margin: 0.2rem 0 0; font-size: 1.5rem; color: var(--good-ink); font-weight: 800; }
-.ui-goal-card .goal-amount span { color: var(--color-text-muted); font-weight: 500; }
-.ui-goal-pct { margin-left: auto; font-size: 1.05rem; color: var(--color-text); }
-.ui-goal-card .progress-fill { background: #16a34a; }
 .ui-stackbar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--tan-track); }
 .ui-stackbar i { display: block; height: 100%; }
 .ui-avatar { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-size: 0.75rem; font-weight: 700; flex: none; }
-.ui-goal-card .goal-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; align-items: center; margin-top: 0.4rem; }
-.ui-goal-card .goal-actions .btn { width: 100%; min-width: 0; margin: 0; min-height: 44px; padding: 0.5rem 0.75rem; }
-.ui-goal-card .goal-actions .link-button { padding: 0.6rem 0.25rem; }
-.ui-goal-card .goal-item-add, .ui-goal-card .goal-monthly { margin: 0; }
 @media (max-width: 699px) { .ui-filters > select { flex: 1 1 calc(50% - 0.5rem); } .ui-filters > input[type="search"] { flex-basis: 100%; } }
 
 /* ---- Par: card azul do saldo do casal ------------------------------------- */
@@ -768,13 +717,12 @@ a.btn { text-decoration: none; }
 
 /* Textos que sumiam em "..." agora quebram a linha. */
 @media (max-width: 720px) {
-  .category-budget-name, .category-bar-name, .budget-header .card-title, .section-header > .card-title, .transaction-meta > .text-truncate, .ui-list-text strong, .bill-list .bill-meta { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .category-budget-name, .category-bar-name, .section-header > .card-title, .transaction-meta > .text-truncate, .ui-list-text strong, .bill-list .bill-meta { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   .segmented-option { white-space: normal; line-height: 1.2; overflow: visible; }
   .ui-tabs { width: 100%; }
   .ui-tabs button { flex: 1 0 auto; padding-inline: 0.6rem; font-size: 0.82rem; }
 }
 @media (max-width: 350px) {
-  .ui-goal-card .goal-actions { grid-template-columns: 1fr 1fr; }
   .ui-tabs button { padding-inline: 0.4rem; font-size: 0.76rem; }
 }
 
@@ -894,10 +842,7 @@ button.ui-row { cursor: pointer; }
 
 /* ---- Toque e movimento ---------------------------------------------------- */
 /* Tudo que se toca afunda um pouco e volta; no mouse, sobe de leve. */
-.btn, .btn-icon, .link-button, .segmented-option, .filter-chip, .bills-tab, .bills-filter, .bills-add-link, .bill-pay,
-.ui-tabs button, .ui-type-toggle button, .ui-pay-chips button, .ui-payer-chips button, .ui-tag-chips button, .ui-filter-toggle,
-.more-options-toggle, .onboarding-choice, .ui-card-tile, .group-switcher, .topbar-avatar, .notif-bell, .app-bottom-nav-link, .app-bottom-nav-add,
-.bill-row-main, .ui-row, .ui-cats button, .arc-hero-pill, .loan-row-main, .more-tile, .launch-menu button, .launch-menu a, a.card {
+.btn, .btn-icon, .link-button, .segmented-option, .filter-chip, .bills-tab, .bills-filter, .bills-add-link, .bill-pay, .ui-tabs button, .ui-type-toggle button, .ui-pay-chips button, .ui-payer-chips button, .ui-tag-chips button, .ui-filter-toggle, .more-options-toggle, .onboarding-choice, .ui-card-tile, .group-switcher, .topbar-avatar, .notif-bell, .app-bottom-nav-link, .app-bottom-nav-add, .bill-row-main, .ui-row, .ui-cats button, .arc-hero-pill, .more-tile, .launch-menu button, .launch-menu a, a.card {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
@@ -906,14 +851,14 @@ button.ui-row { cursor: pointer; }
 .ui-tabs button:active, .ui-type-toggle button:active, .ui-pay-chips button:active, .ui-payer-chips button:active, .ui-tag-chips button:active,
 .ui-filter-toggle:active, .group-switcher:active, .launch-menu button:active, .launch-menu a:active { transform: scale(0.94); transition-duration: 0.08s; }
 .btn-icon:active, .topbar-avatar:active, .notif-bell:active, .app-bottom-nav-link:active { transform: scale(0.86); transition-duration: 0.08s; }
-.more-options-toggle:active, .onboarding-choice:active, .ui-card-tile:active, .bill-row-main:active, button.ui-row:active, a.ui-row:active, .ui-cats button:active, button.arc-hero-pill:active, .loan-row-main:active, a.card:active { transform: scale(0.98); transition-duration: 0.08s; }
+.more-options-toggle:active, .onboarding-choice:active, .ui-card-tile:active, .bill-row-main:active, button.ui-row:active, a.ui-row:active, .ui-cats button:active, button.arc-hero-pill:active, a.card:active { transform: scale(0.98); transition-duration: 0.08s; }
 @media (hover: hover) {
   .btn:hover:not(:disabled):not(:active), .bill-pay:hover:not(:active), .ui-card-tile:hover:not(:active) { transform: translateY(-2px); }
   .btn-primary:hover:not(:disabled) { box-shadow: 0 10px 22px -12px rgba(37, 99, 235, 0.9); }
-  .bill-row:hover, .loan-row:hover, .ui-list > li:hover { background: color-mix(in srgb, var(--glyph-bg) 60%, transparent); }
+  .bill-row:hover, .ui-list > li:hover { background: color-mix(in srgb, var(--glyph-bg) 60%, transparent); }
 }
 /* O que abre desce no lugar, em vez de aparecer de uma vez. */
-.more-options, .ui-tx-details, .bill-row-more, .loan-details, .goal-history { animation: ui-open 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+.more-options, .ui-tx-details, .bill-row-more, .goal-history { animation: ui-open 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes ui-open { from { opacity: 0; transform: translateY(-8px); } }
 
 /* ---- Tela de entrada ------------------------------------------------------ */
@@ -976,7 +921,7 @@ button.ui-row { cursor: pointer; }
 /* abertura:fim */
 
 @media (prefers-reduced-motion: reduce) {
-  .login-main, .onboarding-screen .brand-icon, .loading-page .brand-icon, .more-options, .ui-tx-details, .bill-row-more, .loan-details, .goal-history { animation: none; }
+  .login-main, .onboarding-screen .brand-icon, .loading-page .brand-icon, .more-options, .ui-tx-details, .bill-row-more, .goal-history { animation: none; }
 }
 
 /* ---- Menu do celular: barra solta com cantos redondos e folha "Mais" ------ */
@@ -1354,3 +1299,52 @@ button.painel-notice:active, .painel-have:active { transform: scale(0.98); }
 .tx-list.is-selecting h2 { align-items: center; }
 .tx-list h2 .link-button { min-height: 32px; margin: 0; font-size: inherit; }
 @media (min-width: 1024px) { .tx-pc .tx-list.is-selecting .ui-row { grid-template-columns: 24px minmax(0, 1.7fr) minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(7.5rem, auto); } }
+
+/* ---- Orçamento, Metas, Empréstimos ------------------------------------------ */
+.tela-titulo { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+.uso-cartao-bar i { background: #2563eb; }
+.uso-cartao-bar.is-warn i { background: #e08600; }
+.uso-cartao-bar.is-bad i { background: #dc2626; }
+.uso-cartao small.is-late { color: var(--bad-ink); }
+.meta-foto { overflow: hidden; }
+.meta-foto img { width: 100%; height: 100%; object-fit: cover; }
+.emprestimo-inicial { font-size: 1.05rem; font-weight: 700; }
+.emprestimo-acerto p { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 0.75rem; margin: 0 0 0.25rem; }
+.emprestimo-acerto strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.emprestimo-pagos { list-style: none; margin: 0.6rem 0 0; padding: 0; }
+.emprestimo-pagos li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 44px; border-top: 1px solid var(--color-border); font-size: 0.92rem; }
+.ui-detail .field { margin: 0.4rem 0 0; }
+.ui-actions .goal-history button { width: auto; min-height: 40px; border: 0; }
+.pc-hero-coluna > .pc-hero { flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 1.1rem; }
+.pc-hero-coluna .pc-hero-main { flex: none; }
+.pc-hero-coluna .pc-hero > dl { grid-template-columns: 1fr 1fr; grid-auto-flow: row; }
+@media (min-width: 1200px) {
+  /* Duas colunas de linhas no PC: menos rolagem e barras de um tamanho lido de uma vez. */
+  .tela-pc .orcamento-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; }
+  .tela-pc .orcamento-lista > li:nth-child(2) { border-top: 0; }
+  .tela-pc .orcamento-lista > li > .ui-row { padding-block: 0.65rem; }
+}
+@media (max-width: 359px) {
+  .ui-row { gap: 0.6rem; }
+  .ui-row-text strong, .ui-row > b, .uso-cartao-top strong { font-size: 0.86rem; }
+}
+
+/* ---- Conta e grupo ------------------------------------------------------------ */
+.conta-menu { gap: 1rem; }
+.conta-menu > .card { margin: 0; padding-block: 0.4rem; }
+.conta-menu .ui-row { min-height: 58px; }
+.conta-menu .ui-row > .icon { flex: none; width: 16px; height: 16px; color: var(--color-text-muted); transform: rotate(-90deg); }
+.conta-eu { display: flex; align-items: center; gap: 0.85rem; padding-inline: 0.2rem; }
+.conta-eu .identity-avatar { flex: none; width: 46px; height: 46px; margin: 0; background: var(--band-bg); color: #fff; font-size: 1.1rem; }
+.conta-eu small { overflow-wrap: anywhere; }
+.conta-painel { min-width: 0; }
+.conta-painel > h2 { margin: 0; font-size: 1.2rem; }
+.conta-painel > .card { margin: 0; }
+.conta-codigo { margin: 0.4rem 0; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.04em; }
+.conta-categorias .transaction-icon { flex: none; width: 36px; height: 36px; margin: 0; }
+@media (min-width: 1024px) {
+  .conta-pc { display: grid; grid-template-columns: 320px minmax(0, 640px); gap: 2rem; align-items: start; }
+  .conta-menu .ui-row { border-radius: 12px; }
+  .conta-menu .ui-row.is-active strong { color: var(--coffee-500); }
+  .conta-menu .ui-row.is-active .ui-chip-icon { background: #2563eb; color: #fff; }
+}

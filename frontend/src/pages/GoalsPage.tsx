@@ -1,3 +1,10 @@
+// ============================================================================
+// METAS: quanto já foi guardado e quanto falta
+// ============================================================================
+// No topo, a soma das metas abertas. Embaixo, uma linha por meta; tocar abre a
+// folha com Guardar, submetas, histórico e o resto das opções. As concluídas
+// ficam recolhidas no fim. O Par mostra essas mesmas metas (ParGoals.tsx).
+// ============================================================================
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
@@ -16,7 +23,9 @@ import { whenWritesSettled } from "../utils/pendingWrites";
 import { parseMoney, toMoneyInput } from "../utils/money";
 import { useModules } from "../hooks/useModules";
 import { EmptyState } from "../components/EmptyState";
-import { GOAL_GRADIENTS } from "../components/DashboardV2";
+import { ArcHero } from "../components/ArcHero";
+import { Sheet } from "../components/Sheet";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 
 interface GoalItemRow {
   id: string;
@@ -75,7 +84,9 @@ export function GoalsPage() {
   const [history, setHistory] = useState<ContributionRow[] | null>(null);
   const [editingContribution, setEditingContribution] = useState<{ id: string; value: string } | null>(null);
   const [editingGoal, setEditingGoal] = useState<GoalRow | null>(null);
-  const [goalFilter, setGoalFilter] = useState<"all" | "open" | "done">("all");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const isDesktop = useIsDesktop();
 
   async function loadGoals() {
     await whenWritesSettled();
@@ -352,210 +363,284 @@ export function GoalsPage() {
               setNewItemPrice("");
             }}
           >
-            + Submeta {items.length === 0 && <span className="field-hint">(dividir em partes, cada uma com o preço)</span>}
+            {items.length === 0 ? "Dividir em partes" : "Adicionar parte"}
           </button>
         )}
       </>
     );
   }
 
+  // Fecha tudo o que estava aberto dentro da folha junto com ela.
+  function closeGoal() {
+    setOpenId(null);
+    setHistoryFor(null);
+    setNewItemFor(null);
+    setEditingItem(null);
+    setEditingContribution(null);
+    setError(null);
+  }
+
+  const openGoals = (goals ?? []).filter((goal) => !goal.achievedAt);
+  const doneGoals = (goals ?? []).filter((goal) => goal.achievedAt);
+  const active = goals?.find((goal) => goal.id === openId) ?? null;
+  const progressOf = (goal: GoalRow) => {
+    const current = Number(goal.currentAmount);
+    const target = Number(goal.targetAmount);
+    // Pra baixo: 99,6% ainda não é 100%.
+    const percent = target > 0 ? Math.min(100, Math.floor((current / target) * 100)) : 0;
+    const monthly = goal.achievedAt ? null : minimumMonthlySaving(target, current, goal.deadline);
+    // Com prazo, sem terminar e sem mínimo por mês: o prazo já passou.
+    const isOverdue = !goal.achievedAt && goal.deadline !== null && monthly === null && current < target;
+    return { current, target, percent, monthly, isOverdue, missing: Math.max(0, target - current) };
+  };
+  const deadlineText = (goal: GoalRow) =>
+    goal.deadline && parseLocalDate(goal.deadline).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+  const saved = openGoals.reduce((sum, goal) => sum + progressOf(goal).current, 0);
+  const target = openGoals.reduce((sum, goal) => sum + progressOf(goal).target, 0);
+  const missing = openGoals.reduce((sum, goal) => sum + progressOf(goal).missing, 0);
+  const perMonth = openGoals.reduce((sum, goal) => sum + (progressOf(goal).monthly?.perMonth ?? 0), 0);
+
+  const hero = openGoals.length > 0 && (
+    <ArcHero
+      title="Guardado nas metas"
+      value={saved}
+      note={`${target > 0 ? Math.floor((saved / target) * 100) : 0}% de ${formatCurrency(target)}`}
+      share={target > 0 ? saved / target : 0}
+      figures={[{ label: "Ainda falta", value: missing }, ...(perMonth > 0 ? [{ label: "Guardar por mês", value: perMonth }] : [])]}
+    />
+  );
+
+  function renderGoal(goal: GoalRow) {
+    const { current, target, percent, isOverdue, missing } = progressOf(goal);
+    return (
+      <li key={goal.id}>
+        <button type="button" className="ui-row" onClick={() => setOpenId(goal.id)}>
+          <span className={`ui-chip-icon meta-foto${goal.achievedAt ? " is-good" : ""}`}>
+            {goal.photoDataUrl ? <img src={goal.photoDataUrl} alt="" /> : <Icon name={goal.achievedAt ? "check" : "target"} />}
+          </span>
+          {goal.achievedAt ? (
+            <>
+              <span className="ui-row-text">
+                <strong>{goal.name}</strong>
+                <small>Concluída</small>
+              </span>
+              <b>{formatCurrency(current)}</b>
+            </>
+          ) : (
+            <span className="uso-cartao">
+              <span className="uso-cartao-top">
+                <strong>{goal.name}</strong>
+                <b>{percent}%</b>
+              </span>
+              <span className="uso-cartao-bar" aria-hidden="true">
+                <i style={{ width: `${percent}%` }} />
+              </span>
+              <small className={isOverdue ? "is-late" : undefined}>
+                {isOverdue ? `O prazo passou, faltam ${formatCurrency(missing)}` : `${formatCurrency(current)} de ${formatCurrency(target)}`}
+              </small>
+            </span>
+          )}
+        </button>
+      </li>
+    );
+  }
+
+  const list = goals && goals.length > 0 && (
+    <section className="ui-sec" aria-label="Suas metas">
+      <div className="ui-sec-head">
+        <h2>{openGoals.length > 0 ? "Em andamento" : "Metas"}</h2>
+        <button type="button" onClick={() => setIsCreating(true)}>
+          <Icon name="plus" /> Nova meta
+        </button>
+      </div>
+      <div className="card">
+        <ul className="ui-rows orcamento-lista">{[...openGoals, ...(showDone || openGoals.length === 0 ? doneGoals : [])].map(renderGoal)}</ul>
+        {doneGoals.length > 0 && openGoals.length > 0 && (
+          <button type="button" className="ui-more" onClick={() => setShowDone((open) => !open)}>
+            {showDone ? "Esconder as concluídas" : `Ver concluídas (${doneGoals.length})`}
+          </button>
+        )}
+      </div>
+    </section>
+  );
+
+  function renderSheet(goal: GoalRow) {
+    const { current, target, percent, monthly, missing } = progressOf(goal);
+    const deadline = deadlineText(goal);
+    return (
+      <Sheet onClose={closeGoal} labelledBy="meta-titulo">
+        <div className="ui-detail">
+          <h2 id="meta-titulo">{goal.name}</h2>
+          <strong className="ui-detail-value">{formatCurrency(current)}</strong>
+          <p className="ui-muted">
+            {goal.achievedAt
+              ? "Meta concluída."
+              : `${percent}% de ${formatCurrency(target)}. Faltam ${formatCurrency(missing)}${deadline ? `, até ${deadline}` : ""}.`}
+          </p>
+          {monthly && (
+            <p>
+              Guarde <strong>{formatCurrency(monthly.perMonth)} por mês</strong> pra chegar no prazo.
+            </p>
+          )}
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              closeGoal();
+              setMoving({ goal: goalForMoney(goal), direction: "deposit" });
+            }}
+          >
+            Guardar
+          </button>
+          {renderItems(goal)}
+          <div className="ui-actions">
+            {current > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeGoal();
+                  setMoving({ goal: goalForMoney(goal), direction: "withdraw" });
+                }}
+              >
+                <Icon name="upload" /> Retirar
+              </button>
+            )}
+            <button type="button" onClick={() => void toggleHistory(goal)} aria-expanded={historyFor === goal.id}>
+              <Icon name="file" /> Histórico
+            </button>
+            {historyFor === goal.id && (
+              <ul className="goal-history">
+          {history === null && <li className="field-hint">Carregando...</li>}
+          {history?.length === 0 && <li className="field-hint">Nada guardado ainda.</li>}
+          {history?.map((row) => {
+            const amount = Number(row.amount);
+            const isEditingRow = editingContribution?.id === row.id;
+            return (
+              <li key={row.id}>
+                <span>
+                  {memberName(row.userId)} {amount >= 0 ? "guardou" : "retirou"}
+                  {row.itemName && <> · {row.itemName}</>}
+                </span>
+                {isEditingRow ? (
+                  <form className="goal-item-price-form" onSubmit={(e) => void saveContribution(e, goal, row)}>
+                    <input
+                      aria-label="Valor certo"
+                      inputMode="decimal"
+                      value={editingContribution.value}
+                      onChange={(e) => setEditingContribution({ id: row.id, value: e.target.value })}
+                      autoFocus
+                    />
+                    <button type="submit" className="btn-icon" title="Salvar" disabled={busy}>
+                      ✓
+                    </button>
+                    <button type="button" className="btn-icon" title="Cancelar" onClick={() => setEditingContribution(null)}>
+                      ×
+                    </button>
+                  </form>
+                ) : (
+                  <span className={amount >= 0 ? "" : "goal-history-out"}>
+                    {formatCurrency(Math.abs(amount))} ·{" "}
+                    {new Date(row.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Corrigir valor"
+                      aria-label="Corrigir valor"
+                      onClick={() =>
+                        setEditingContribution({ id: row.id, value: toMoneyInput(Math.abs(amount)) })
+                      }
+                    >
+                      <Icon name="pencil" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon"
+                      title="Apagar do histórico"
+                      aria-label="Apagar do histórico"
+                      onClick={() => void deleteContribution(goal, row)}
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                closeGoal();
+                setEditingGoal(goal);
+              }}
+            >
+              <Icon name="pencil" /> Editar meta
+            </button>
+            <button
+              type="button"
+              className="is-danger"
+              onClick={() => {
+                closeGoal();
+                void handleDelete(goal);
+              }}
+            >
+              <Icon name="trash" /> Excluir meta
+            </button>
+          </div>
+        </div>
+      </Sheet>
+    );
+  }
+
+  const alert = error && !active && (
+    <p className="alert" role="alert">
+      {error}
+    </p>
+  );
+  const empty = goals?.length === 0 && (
+    <div className="card">
+      <EmptyState
+        art="target"
+        action={
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsCreating(true)}>
+            Criar meta
+          </button>
+        }
+      >
+        Junte dinheiro pra uma viagem, uma reserva ou o que quiser.
+      </EmptyState>
+    </div>
+  );
+
   return (
     <AppLayout wide>
-      <div className="page-stack ui-stack">
-        <div className="ui-page-head">
-          <div>
+      {isDesktop ? (
+        <div className="page-stack ui-stack tela-pc">
+          <header className="painel-pc-head">
             <h1>Metas</h1>
-            <p>Os objetivos que vocês estão juntando dinheiro pra alcançar.</p>
-          </div>
-          <button type="button" className="btn btn-primary btn-compact" onClick={() => setIsCreating(true)}>
-            <Icon name="plus" />
-            Nova meta
-          </button>
+          </header>
+          {hero}
+          {alert}
+          {empty}
+          {list}
         </div>
-
-        {goals && goals.length > 0 && (
-          <div className="ui-tabs" role="tablist" aria-label="Filtrar metas">
-            {(
-              [
-                ["all", `Todas (${goals.length})`],
-                ["open", `Em andamento (${goals.filter((g) => !g.achievedAt).length})`],
-                ["done", `Concluídas (${goals.filter((g) => g.achievedAt).length})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={goalFilter === key} onClick={() => setGoalFilter(key)}>
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-
-        {goals && goals.length === 0 && (
-          <EmptyState
-            art="target"
-            action={
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsCreating(true)}>
-                Criar meta
-              </button>
-            }
-          >
-            Junte dinheiro pra uma viagem, uma reserva ou o que quiser.
-          </EmptyState>
-        )}
-
-        <div className="ui-goals">
-        {goals?.filter((goal) => (goalFilter === "all" ? true : goalFilter === "done" ? Boolean(goal.achievedAt) : !goal.achievedAt)).map((goal, goalIndex) => {
-          const current = Number(goal.currentAmount);
-          const target = Number(goal.targetAmount);
-          const percent = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
-          const monthly = goal.achievedAt ? null : minimumMonthlySaving(target, current, goal.deadline);
-          // O minimumMonthlySaving só devolve null numa meta com prazo e não terminada
-          // quando o prazo já passou.
-          const isOverdue = !goal.achievedAt && goal.deadline !== null && monthly === null && current < target;
-          const forMoney = goalForMoney(goal);
-          return (
-            <div key={goal.id} className={`card goal-card ui-goal-card${goal.achievedAt ? " is-achieved" : ""}`}>
-              <div className="ui-goal-art" style={goal.photoDataUrl ? undefined : { background: GOAL_GRADIENTS[goalIndex % GOAL_GRADIENTS.length] }}>
-                {goal.photoDataUrl ? <img src={goal.photoDataUrl} alt="" /> : <Icon name="target" />}
-              </div>
-              <div className="section-header">
-                <div className="ui-goal-title">
-                  <h2 className="section-title">{goal.name}</h2>
-                  {goal.achievedAt ? (
-                    <span className="goal-achieved-label">
-                      <Icon name="check" />
-                      Concluída
-                    </span>
-                  ) : (
-                    goal.deadline && (
-                      <span className="goal-deadline">
-                        até{" "}
-                        {parseLocalDate(goal.deadline).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
-                      </span>
-                    )
-                  )}
-                </div>
-                <div className="goal-card-side">
-                  <button type="button" className="btn-icon" onClick={() => setEditingGoal(goal)} title="Editar meta">
-                    <Icon name="pencil" />
-                  </button>
-                  <button type="button" className="btn-icon" onClick={() => handleDelete(goal)} title="Remover meta">
-                    <Icon name="trash" />
-                  </button>
-                </div>
-              </div>
-              <p className="goal-amount">
-                <strong>{formatCurrency(current)}</strong> <span>de {formatCurrency(target)}</span>
-                <b className="ui-goal-pct">{percent}%</b>
-              </p>
-              {!goal.achievedAt && (
-                <div className="progress-track goal-track">
-                  <div className="progress-fill" style={{ width: `${percent}%` }} />
-                </div>
-              )}
-              {monthly && (
-                <p className="goal-monthly">
-                  Guarde no mínimo <strong>{formatCurrency(monthly.perMonth)}/mês</strong>{" "}
-                  <span className="field-hint">
-                    por {monthly.months} {monthly.months === 1 ? "mês" : "meses"} pra chegar no prazo
-                  </span>
-                </p>
-              )}
-              {isOverdue && (
-                <p className="goal-monthly field-hint">
-                  O prazo passou e faltam {formatCurrency(target - current)}.
-                </p>
-              )}
-
-              {renderItems(goal)}
-
-              <div className="goal-actions">
-                <button type="button" className="btn btn-primary" onClick={() => setMoving({ goal: forMoney, direction: "deposit" })}>
-                  Guardar
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  disabled={current <= 0}
-                  onClick={() => setMoving({ goal: forMoney, direction: "withdraw" })}
-                >
-                  Retirar
-                </button>
-                <button type="button" className="link-button" onClick={() => void toggleHistory(goal)} aria-expanded={historyFor === goal.id}>
-                  {historyFor === goal.id ? "Fechar histórico" : "Histórico"}
-                </button>
-              </div>
-
-              {historyFor === goal.id && (
-                <ul className="goal-history">
-                  {history === null && <li className="field-hint">Carregando...</li>}
-                  {history?.length === 0 && <li className="field-hint">Nada guardado ainda.</li>}
-                  {history?.map((row) => {
-                    const amount = Number(row.amount);
-                    const isEditingRow = editingContribution?.id === row.id;
-                    return (
-                      <li key={row.id}>
-                        <span>
-                          {memberName(row.userId)} {amount >= 0 ? "guardou" : "retirou"}
-                          {row.itemName && <> · {row.itemName}</>}
-                        </span>
-                        {isEditingRow ? (
-                          <form className="goal-item-price-form" onSubmit={(e) => void saveContribution(e, goal, row)}>
-                            <input
-                              aria-label="Valor certo"
-                              inputMode="decimal"
-                              value={editingContribution.value}
-                              onChange={(e) => setEditingContribution({ id: row.id, value: e.target.value })}
-                              autoFocus
-                            />
-                            <button type="submit" className="btn-icon" title="Salvar" disabled={busy}>
-                              ✓
-                            </button>
-                            <button type="button" className="btn-icon" title="Cancelar" onClick={() => setEditingContribution(null)}>
-                              ×
-                            </button>
-                          </form>
-                        ) : (
-                          <span className={amount >= 0 ? "" : "goal-history-out"}>
-                            {formatCurrency(Math.abs(amount))} ·{" "}
-                            {new Date(row.createdAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              title="Corrigir valor"
-                              aria-label="Corrigir valor"
-                              onClick={() =>
-                                setEditingContribution({ id: row.id, value: toMoneyInput(Math.abs(amount)) })
-                              }
-                            >
-                              <Icon name="pencil" />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              title="Apagar do histórico"
-                              aria-label="Apagar do histórico"
-                              onClick={() => void deleteContribution(goal, row)}
-                            >
-                              <Icon name="trash" />
-                            </button>
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          );
-        })}
+      ) : (
+        <div className="page-stack ui-stack">
+          {!hero && <h1 className="tela-titulo">Metas</h1>}
+          {hero}
+          {alert}
+          {empty}
+          {list}
         </div>
-      </div>
+      )}
+      {active && renderSheet(active)}
 
       {/* Cotações saíram do menu (não é o dinheiro do casal), mas a tela continua. */}
       {moduleOn("investments") && (
@@ -570,7 +655,6 @@ export function GoalsPage() {
           onClose={() => setEditingGoal(null)}
           onSaved={(updated) => {
             replaceGoal(updated as GoalRow);
-            if (historyFor === editingGoal.id) void reloadHistory(editingGoal.id);
           }}
         />
       )}

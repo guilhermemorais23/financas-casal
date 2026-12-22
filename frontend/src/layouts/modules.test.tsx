@@ -81,8 +81,6 @@ describe("abas de Contas", () => {
 describe("Conta e grupo: Funções do app", () => {
   function prepareAccount() {
     prepareLayout();
-    onApi("GET", /^\/budgets\/current/, { budget: null, spent: 0 });
-    onApi("GET", /^\/budgets\/categories/, []);
     onApi("GET", "/categories", []);
     onApi("GET", "/open-finance/status", { configured: false, allowed: false });
     onApi("GET", "/push", { publicKey: null });
@@ -93,7 +91,7 @@ describe("Conta e grupo: Funções do app", () => {
     prepareAccount();
     const after = prefsWithout("cards");
     onApi("PATCH", "/me/preferences/modules", () => after);
-    const screen = await renderPage(<AccountPage />, { route: "/account" });
+    const screen = await renderPage(<AccountPage />, { route: "/account#funcoes" });
 
     const cards = screen.getByRole("switch", { name: "Cartões" });
     await expect.element(cards).toHaveAttribute("aria-checked", "true");
@@ -107,7 +105,7 @@ describe("Conta e grupo: Funções do app", () => {
     fakeAuth.user.preferences = prefsWithout("goals");
     prepareAccount();
     onApi("PATCH", "/me/preferences/modules", () => prefsWithout());
-    const screen = await renderPage(<AccountPage />, { route: "/account" });
+    const screen = await renderPage(<AccountPage />, { route: "/account#funcoes" });
     const goals = screen.getByRole("switch", { name: "Metas" });
     await expect.element(goals).toHaveAttribute("aria-checked", "false");
     await goals.click();

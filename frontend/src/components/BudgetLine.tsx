@@ -10,7 +10,7 @@ export function BudgetLine({ cap, spent }: { cap: number | null; spent: number }
     <div className="ui-budget-line">
       <p>
         <span>Orçamento do mês</span>
-        {cap ? <b>{percent >= 100 ? "Passou do limite" : `${percent}% usado`}</b> : <Link to="/account#orcamento">Definir teto</Link>}
+        {cap ? <b>{percent >= 100 ? "Passou do limite" : `${percent}% usado`}</b> : <Link to="/orcamento">Definir teto</Link>}
       </p>
       {cap && (
         <>
