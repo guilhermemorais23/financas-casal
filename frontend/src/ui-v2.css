@@ -1287,3 +1287,28 @@ button.painel-notice:active, .painel-have:active { transform: scale(0.98); }
   .tx-pc .tx-list .ui-row > b { text-align: right; }
   .tx-col { color: var(--color-text-muted); font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Painel: quanto do limite de cada cartão já foi usado. */
+.uso-cartoes > ul { list-style: none; }
+.uso-cartoes > ul.card { padding-block: 0.35rem; }
+.uso-cartoes li + li { border-top: 1px solid var(--color-border); }
+.uso-cartao { display: grid; flex: 1; gap: 0.35rem; min-width: 0; }
+.uso-cartao-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.uso-cartao-top strong { min-width: 0; font-size: 0.94rem; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.uso-cartao-top b { font-size: 1.15rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.uso-cartao-top b.is-warn { color: var(--warn-ink); }
+.uso-cartao-top b.is-bad { color: var(--bad-ink); }
+.uso-cartao-bar { display: block; height: 8px; border-radius: 999px; background: var(--tan-track); overflow: hidden; }
+.uso-cartao-bar i { display: block; height: 100%; border-radius: 999px; }
+/* No escuro, o cartão preto some no fundo: um contorno claro mostra até onde vai. */
+:root[data-theme="dark"] .uso-cartoes .is-preto i, :root[data-theme="dark"] .uso-cartoes .is-preto .ui-plastic { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .uso-cartoes .is-preto i, :root:not([data-theme="light"]) .uso-cartoes .is-preto .ui-plastic { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45); }
+}
+.uso-cartao small { color: var(--color-text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+@media (min-width: 1024px) {
+  .uso-cartoes > ul.card { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1.75rem; }
+  .uso-cartoes li + li { position: relative; border-top: 0; }
+  .uso-cartoes li + li::before { content: ""; position: absolute; left: -0.875rem; top: 0.9rem; bottom: 0.9rem; border-left: 1px solid var(--color-border); }
+  .uso-cartoes .ui-row { min-height: 84px; }
+}

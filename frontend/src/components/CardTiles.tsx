@@ -24,35 +24,41 @@ interface CardRow {
 }
 
 // Cada cor: fundo, cor do texto e da barra. Prata e platinado são claros
-// (texto escuro), com um brilho metálico.
-export const CARD_COLOR_STYLES: Record<CardColor, { label: string; background: string; ink: string; bar: string }> = {
+// (texto escuro), com um brilho metálico. solid: a cor lisa, pra barra em
+// cima de fundo branco ou escuro.
+export const CARD_COLOR_STYLES: Record<CardColor, { label: string; background: string; solid: string; ink: string; bar: string }> = {
   prata: {
     label: "Prata",
     background: "linear-gradient(135deg,#f1f3f6 0%,#c9ced6 45%,#9aa3ae 100%)",
+    solid: "#8b95a1",
     ink: "#1f2937",
     bar: "#374151",
   },
   rosa: {
     label: "Rosa",
     background: "linear-gradient(135deg,#f9a8d4 0%,#ec4899 55%,#be185d 100%)",
+    solid: "#ec4899",
     ink: "#ffffff",
     bar: "#ffffff",
   },
   azul: {
     label: "Azul",
     background: "linear-gradient(135deg,#60a5fa 0%,#2563eb 50%,#1e3a8a 100%)",
+    solid: "#2563eb",
     ink: "#ffffff",
     bar: "#ffffff",
   },
   preto: {
     label: "Preto",
     background: "linear-gradient(135deg,#374151 0%,#111827 55%,#030712 100%)",
+    solid: "#111827",
     ink: "#ffffff",
     bar: "#e5e7eb",
   },
   platinado: {
     label: "Platinado",
     background: "linear-gradient(120deg,#e5e4e2 0%,#fdfdfc 30%,#c9c6bf 55%,#f4f3ef 75%,#a9a59c 100%)",
+    solid: "#a39e92",
     ink: "#2b2a27",
     bar: "#55524b",
   },
