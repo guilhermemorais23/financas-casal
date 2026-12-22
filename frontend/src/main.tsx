@@ -41,9 +41,9 @@ initServiceWorker()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {/* v7_startTransition: ao trocar de tela, a tela atual continua visível
-        até a próxima estar pronta, em vez de piscar o skeleton. */}
-    <BrowserRouter future={{ v7_startTransition: true }}>
+    {/* Ao trocar de tela, a tela atual continua visível até a próxima estar
+        pronta, em vez de piscar o skeleton (é o padrão do react-router 7). */}
+    <BrowserRouter>
       <App />
     </BrowserRouter>
   </StrictMode>,
