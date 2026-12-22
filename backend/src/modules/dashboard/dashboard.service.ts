@@ -225,6 +225,7 @@ export async function getDashboardForUser(userId: string, monthParam?: string) {
       limit: card.limit,
       limitUsed: card.limitUsed,
       limitType: card.limitType,
+      color: card.color,
       statementTotal: card.currentStatement.total,
       statementIsPaid: card.currentStatement.isPaid,
       dueDate: card.currentStatement.dueDate,

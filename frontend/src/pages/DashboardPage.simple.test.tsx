@@ -249,3 +249,54 @@ describe("Painel no PC", () => {
     expect(document.body.textContent).not.toMatch(/R\$\s?\d/);
   });
 });
+
+describe("Painel: limite dos cartões", () => {
+  const card = (id: string, name: string, limit: string | null, limitUsed: string | null, color: string | null = null) => ({ id, name, limit, limitUsed, color });
+  const cardsSummary = [
+    card("c1", "Nubank", "2000.00", "500.00", "preto"),
+    card("c2", "Inter", "1000.00", "996.00"),
+    card("c3", "Loja", null, null),
+    card("c4", "Visa", "1000.00", "0.00"),
+  ];
+
+  it("mostra a porcentagem do limite na cor do cartão, o mais usado primeiro", async () => {
+    setup({ cardsSummary });
+    const screen = await renderPage(<DashboardPage />);
+    await expect.element(screen.getByRole("heading", { name: "Limite dos cartões" })).toBeVisible();
+    const rows = [...region("Limite dos cartões")!.querySelectorAll("li")];
+    // No celular só cabem três; o link diz quantos são.
+    expect(rows.map((row) => row.querySelector("strong")?.textContent)).toEqual(["Inter", "Nubank", "Visa"]);
+    expect(rows.map((row) => row.querySelector("b")?.textContent)).toEqual(["99%", "25%", "0%"]);
+    expect(rows[1].textContent?.replace(/\s/g, " ")).toContain("R$ 500,00 de R$ 2.000,00");
+    const bar = rows[1].querySelector<HTMLElement>(".uso-cartao-bar i")!;
+    expect(bar.style.width).toBe("25%");
+    expect(getComputedStyle(bar).backgroundColor).toBe("rgb(17, 24, 39)");
+    expect(rows[1].querySelector("a")?.getAttribute("href")).toBe("/cards/c1/fatura");
+    await expect.element(screen.getByRole("link", { name: "Ver os 4" })).toHaveAttribute("href", "/cards");
+  });
+
+  it("sem limite cadastrado: pede o limite em vez de mostrar porcentagem", async () => {
+    setup({ cardsSummary: [cardsSummary[2]] });
+    const screen = await renderPage(<DashboardPage />);
+    await expect.element(screen.getByRole("link", { name: /Loja.*Cadastre o limite/ })).toHaveAttribute("href", "/cards");
+  });
+
+  it("some sem cartão, com a função desligada e em mês passado", async () => {
+    setup({ cardsSummary: [] });
+    const empty = await renderPage(<DashboardPage />);
+    await expect.element(empty.getByText(/Pode gastar/)).toBeVisible();
+    expect(region("Limite dos cartões")).toBeNull();
+    await empty.unmount();
+
+    setup({ cardsSummary });
+    const past = await renderPage(<DashboardPage />, { route: `/dashboard?month=${previousMonthParam(MONTH)}` });
+    await expect.element(past.getByRole("region", { name: /^Sobr/ })).toBeVisible();
+    expect(region("Limite dos cartões")).toBeNull();
+    await past.unmount();
+
+    fakeAuth.user.preferences = prefsWithout("cards");
+    const off = await renderPage(<DashboardPage />);
+    await expect.element(off.getByText(/Pode gastar/)).toBeVisible();
+    expect(region("Limite dos cartões")).toBeNull();
+  });
+});

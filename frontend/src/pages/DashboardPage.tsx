@@ -43,6 +43,7 @@ import { EmptyState } from "../components/EmptyState";
 import { CategoryIcon } from "../components/CategoryIcon";
 import { FirstStepsCard, type Checklist } from "../components/FirstStepsCard";
 import { CARD_COLOR_STYLES, guessColor, type CardColor } from "../components/CardTiles";
+import { CardUsage, type CardSummary } from "../components/CardUsage";
 import { CategoryDonutCard, type DonutSlice } from "../components/DashboardV2";
 import { useIsDesktop } from "../hooks/useIsDesktop";
 import { HiddenValuesContext } from "../hooks/useMoney";
@@ -167,6 +168,7 @@ interface DashboardResponse {
   // Painel novo (opcional: cache de versão antiga não tem).
   accountsDaily?: DayBalance[];
   savedInGoals?: number;
+  cardsSummary?: CardSummary[];
   // "Primeiros passos" -- null quando a pessoa dispensou ou já acabou faz
   // tempo (opcional: cache antigo não tem).
   checklist?: Checklist | null;
@@ -176,15 +178,17 @@ interface PainelData {
   accountsDaily: DayBalance[];
   trend6m: MonthlyTrendPoint[];
   savedInGoals: number;
+  cards: CardSummary[];
 }
 
-const EMPTY_PAINEL: PainelData = { accountsDaily: [], trend6m: [], savedInGoals: 0 };
+const EMPTY_PAINEL: PainelData = { accountsDaily: [], trend6m: [], savedInGoals: 0, cards: [] };
 
 function painelFrom(data: DashboardResponse): PainelData {
   return {
     accountsDaily: data.accountsDaily ?? [],
     trend6m: data.trend6m ?? [],
     savedInGoals: data.savedInGoals ?? 0,
+    cards: data.cardsSummary ?? [],
   };
 }
 
@@ -1089,6 +1093,10 @@ export function DashboardPage() {
               {error}
             </p>
           )}
+
+          {/* O limite é o de hoje: num mês passado não faria sentido. O cache de
+              uma versão antiga não tem os cartões. */}
+          {isNow && moduleOn("cards") && <CardUsage cards={painel.cards ?? []} max={isDesktop ? 4 : 3} />}
 
           {isNow && <DayNotice notices={notices} isOpen={showNotices} onToggle={() => setShowNotices((open) => !open)} />}
 
