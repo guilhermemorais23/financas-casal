@@ -29,6 +29,9 @@ export interface GoalRow {
 
 export const MAX_GOAL_ITEMS = 12;
 
+// Nome, no histórico, da diferença que entra ao corrigir o guardado na edição.
+export const GOAL_ADJUSTMENT = "Ajuste";
+
 export interface StoredGoalItem {
   id: string;
   name: string;
@@ -165,6 +168,24 @@ export function contributionRef(goalId: string): FirebaseFirestore.DocumentRefer
 
 export function contributionDocRef(goalId: string, contributionId: string): FirebaseFirestore.DocumentReference {
   return goalsCol.doc(goalId).collection("contributions").doc(contributionId);
+}
+
+// Quanto cada pessoa pôs na meta (guardou menos retirou), somando o histórico
+// inteiro. O "Ajuste" de quando alguém corrige o guardado na edição não é de
+// ninguém: fica de fora.
+export async function sumContributionsByUser(goalId: string): Promise<{ userId: string; amount: string }[]> {
+  const snapshot = await goalsCol
+    .doc(goalId)
+    .collection("contributions")
+    .select("userId", "amountCents", "itemId", "itemName")
+    .get();
+  const totals = new Map<string, number>();
+  for (const doc of snapshot.docs) {
+    const data = doc.data();
+    if (!data.itemId && data.itemName === GOAL_ADJUSTMENT) continue;
+    totals.set(data.userId, (totals.get(data.userId) ?? 0) + (data.amountCents as number));
+  }
+  return [...totals].map(([userId, cents]) => ({ userId, amount: fromCents(cents) }));
 }
 
 export async function findContributions(goalId: string, limit = 30): Promise<GoalContributionRow[]> {

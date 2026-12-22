@@ -13,6 +13,7 @@ import { InvalidAccountError, assertCanManageLinked } from "../transactions/tran
 import { toCents } from "../../utils/money";
 import { todayInBrazil } from "../../utils/month";
 import {
+  GOAL_ADJUSTMENT,
   MAX_GOAL_ITEMS,
   contributionDocRef,
   contributionRef,
@@ -25,6 +26,7 @@ import {
   insertGoal,
   newGoalItem,
   storedItems,
+  sumContributionsByUser,
   type GoalRow,
   type StoredGoalItem,
 } from "./goals.repository";
@@ -178,6 +180,12 @@ export async function listContributions(userId: string, goalId: string) {
   return findContributions(goalId);
 }
 
+// Quem guardou quanto, pra meta do casal na tela Par.
+export async function listGoalPeople(userId: string, goalId: string) {
+  await requireGoalInGroup(userId, goalId);
+  return sumContributionsByUser(goalId);
+}
+
 // ---------------------------------------------------------------------------
 // Submetas
 // ---------------------------------------------------------------------------
@@ -302,7 +310,7 @@ export async function updateGoal(userId: string, goalId: string, input: UpdateGo
           userId,
           amountCents: currentCents - oldCurrent,
           itemId: null,
-          itemName: "Ajuste",
+          itemName: GOAL_ADJUSTMENT,
           accountId: null,
           transactionId: null,
           createdAt: Date.now(),

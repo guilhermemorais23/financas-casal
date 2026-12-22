@@ -46,7 +46,8 @@ export function defaultModules(usage: Usage | null, goals: Goal[]): Modules {
     cards: true,
     payables: true,
     reports: true,
-    goals: saving,
+    // Meta do casal fica no Par: quem usa a dois já começa com ela.
+    goals: saving || usage === "couple",
     investments: saving,
     debts,
     loans: debts,

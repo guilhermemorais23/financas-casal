@@ -56,6 +56,10 @@ describe("defaultModules", () => {
     expect(debts).toMatchObject({ goals: false, investments: false, debts: true, loans: true });
   });
 
+  it("casal começa com Metas, mesmo sem marcar guardar dinheiro", () => {
+    expect(defaultModules("couple", ["split"])).toMatchObject({ goals: true, investments: false });
+  });
+
   it("tudo marcado: tudo ligado, menos a Planilha", () => {
     expect(defaultModules("couple", ["split", "saving", "debts"])).toEqual({
       cards: true,

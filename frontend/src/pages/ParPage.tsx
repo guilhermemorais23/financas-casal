@@ -4,7 +4,8 @@ import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BudgetLine } from "../components/BudgetLine";
 import { CategoryDonutCard, type DonutSlice } from "../components/DashboardV2";
-import { ParGoals, ParHero } from "../components/ParOverview";
+import { ParGoals } from "../components/ParGoals";
+import { ParHero } from "../components/ParOverview";
 import { Sheet } from "../components/Sheet";
 import { EditTransactionModal } from "../components/EditTransactionModal";
 import { SplitStatusPill } from "../components/SplitStatusPill";
@@ -415,7 +416,7 @@ export function ParPage() {
           </CategoryDonutCard>
         </section>
 
-        <ParGoals />
+        <ParGoals people={payers} onMoved={() => void load()} />
 
         <section className="ui-sec" aria-label="Últimos lançamentos">
           <div className="ui-sec-head">

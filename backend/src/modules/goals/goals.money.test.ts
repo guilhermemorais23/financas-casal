@@ -6,10 +6,12 @@ import { createTestGroup, todayISO } from "../../test-helpers";
 import { commitStatement } from "../statements/statements.service";
 import { getAccountBalances, getMonthlySummary } from "../transactions/transactions.repository";
 import {
+  GoalNotFoundError,
   NotEnoughInGoalError,
   addGoalItem,
   createGoal,
   listContributions,
+  listGoalPeople,
   moveGoalMoney,
   removeGoal,
   removeGoalItem,
@@ -109,6 +111,29 @@ describe("Guardei / entre minhas contas na importação", () => {
     const month = today.slice(0, 7);
     const summary = await getMonthlySummary(groupId, userAId, `${month}-01`, `${month}-32`, "visible");
     expect(summary.total).toBe("0.00");
+  });
+});
+
+describe("quem guardou quanto", () => {
+  it("soma por pessoa, desconta o que retirou e deixa o ajuste de fora", async () => {
+    const { userAId, userBId } = await createTestGroup();
+    const goal = await createGoal(userAId, { name: "Viagem", emoji: null, photoDataUrl: null, targetAmount: 5000, deadline: null });
+    expect(await listGoalPeople(userAId, goal.id)).toEqual([]);
+    await moveGoalMoney(userAId, goal.id, { direction: "deposit", amount: 500 });
+    await moveGoalMoney(userAId, goal.id, { direction: "withdraw", amount: 100 });
+    await moveGoalMoney(userBId, goal.id, { direction: "deposit", amount: 250 });
+    await updateGoal(userAId, goal.id, { name: "Viagem", deadline: null, currentAmount: 1000 });
+
+    const people = await listGoalPeople(userBId, goal.id);
+    expect(people).toHaveLength(2);
+    expect(people).toEqual(expect.arrayContaining([{ userId: userAId, amount: "400.00" }, { userId: userBId, amount: "250.00" }]));
+  });
+
+  it("quem não é do grupo não vê", async () => {
+    const { userAId } = await createTestGroup();
+    const other = await createTestGroup();
+    const goal = await createGoal(userAId, { name: "Viagem", emoji: null, photoDataUrl: null, targetAmount: 5000, deadline: null });
+    await expect(listGoalPeople(other.userAId, goal.id)).rejects.toBeInstanceOf(GoalNotFoundError);
   });
 });
 

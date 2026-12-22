@@ -1,3 +1,5 @@
+import type { GoalForMoney } from "../components/GoalMoneySheet";
+
 // Meses completos entre hoje e o prazo de uma meta -- 22/09 -> 22/12 dá 3,
 // 22/09 -> 21/12 dá 2 (o terceiro mês ainda não fechou). Negativo depois que
 // o prazo passou.
@@ -33,4 +35,28 @@ export function minimumMonthlySaving(
 
   const months = Math.max(1, monthsUntil(deadline, today));
   return { perMonth: Math.ceil(missingCents / months) / 100, months };
+}
+
+// O que a folha de Guardar/Retirar precisa saber da meta.
+export function goalForMoney(goal: {
+  id: string;
+  name: string;
+  targetAmount: string;
+  currentAmount: string;
+  deadline: string | null;
+  items?: { id: string; name: string; targetAmount: string; currentAmount: string }[];
+}): GoalForMoney {
+  const monthly = minimumMonthlySaving(Number(goal.targetAmount), Number(goal.currentAmount), goal.deadline);
+  return {
+    id: goal.id,
+    name: goal.name,
+    currentAmount: goal.currentAmount,
+    monthlyMinimum: monthly?.perMonth ?? null,
+    items: (goal.items ?? []).map((item) => ({
+      id: item.id,
+      name: item.name,
+      missing: Math.max(0, Number(item.targetAmount) - Number(item.currentAmount)),
+      saved: Number(item.currentAmount),
+    })),
+  };
 }
