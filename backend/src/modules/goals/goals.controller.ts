@@ -8,6 +8,7 @@ import {
   addGoalItem,
   createGoal,
   listContributions,
+  listGoalPeople,
   listGoals,
   moveGoalMoney,
   removeGoal,
@@ -120,6 +121,16 @@ export async function moveGoalMoneyHandler(req: Request, res: Response) {
 export async function listContributionsHandler(req: Request, res: Response) {
   try {
     res.status(200).json(await listContributions(req.user!.id, req.params.id));
+  } catch (err) {
+    if (goalError(err, res)) return;
+    throw err;
+  }
+}
+
+// Quanto cada pessoa do grupo já pôs na meta.
+export async function listGoalPeopleHandler(req: Request, res: Response) {
+  try {
+    res.status(200).json(await listGoalPeople(req.user!.id, req.params.id));
   } catch (err) {
     if (goalError(err, res)) return;
     throw err;

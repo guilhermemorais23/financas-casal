@@ -1,25 +1,14 @@
-// Blocos do Par no desenho do Painel: o topo com o saldo da conta de vocês e
-// as metas. Contas a vencer ficam em Contas e os meses anteriores em
+// Topo do Par no desenho do Painel, com o saldo da conta de vocês. As metas
+// ficam em ParGoals.tsx. Contas a vencer ficam em Contas e os meses anteriores em
 // Análises, pra não repetir a mesma informação em três telas.
 import { useEffect, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { useModules } from "../hooks/useModules";
 import { currentMonthParam, formatCurrency, monthLongName } from "../utils/format";
 import { ArcHero } from "./ArcHero";
-import { Icon } from "./Icon";
 
 interface YearSummary {
   months: { month: string; income: string; expense: string }[];
-}
-
-interface Goal {
-  id: string;
-  name: string;
-  currentAmount: string;
-  targetAmount: string;
-  achievedAt?: string | null;
 }
 
 // Saldo de hoje e o que entrou e saiu da conta de vocês neste mês. O acerto
@@ -66,55 +55,5 @@ export function ParHero({ jointBalance, children }: { jointBalance: number; chil
     >
       {children}
     </ArcHero>
-  );
-}
-
-const RING = 2 * Math.PI * 40;
-
-export function ParGoals() {
-  const { token } = useAuth();
-  const moduleOn = useModules();
-  const isOn = moduleOn("goals");
-  const [goals, setGoals] = useState<Goal[]>([]);
-
-  useEffect(() => {
-    if (!isOn) return;
-    apiRequest<Goal[]>("/goals", { token })
-      .then((rows) => setGoals(rows.filter((goal) => !goal.achievedAt)))
-      .catch(() => setGoals([]));
-  }, [token, isOn]);
-
-  if (!isOn || goals.length === 0) return null;
-  return (
-    <section className="ui-sec" aria-label="Metas">
-      <div className="ui-sec-head">
-        <h2>Metas</h2>
-        <Link to="/goals">Ver todas</Link>
-      </div>
-      <div className="card ui-rings">
-        {goals.slice(0, 2).map((goal, index) => {
-          const current = Number(goal.currentAmount);
-          const target = Number(goal.targetAmount) || 1;
-          const share = Math.max(0, Math.min(1, current / target));
-          return (
-            <Link key={goal.id} to="/goals" className="ui-ring">
-              <span className="ui-ring-art" style={{ color: index === 0 ? "var(--person-1)" : "var(--person-2)" }}>
-                <svg viewBox="0 0 92 92" aria-hidden="true">
-                  <circle cx="46" cy="46" r="40" className="is-track" />
-                  {share > 0 && (
-                    <circle cx="46" cy="46" r="40" strokeDasharray={`${share * RING} ${RING}`} transform="rotate(-90 46 46)" />
-                  )}
-                </svg>
-                <Icon name="target" />
-              </span>
-              <strong>
-                {goal.name}, {Math.round(share * 100)}%
-              </strong>
-              <small>Faltam {formatCurrency(Math.max(0, target - current))}</small>
-            </Link>
-          );
-        })}
-      </div>
-    </section>
   );
 }

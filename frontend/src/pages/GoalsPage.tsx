@@ -9,7 +9,7 @@ import { useToast } from "../components/ToastProvider";
 import { AppLayout } from "../layouts/AppLayout";
 import { Icon } from "../components/Icon";
 import { formatCurrency, parseLocalDate } from "../utils/format";
-import { minimumMonthlySaving } from "../utils/goals";
+import { goalForMoney, minimumMonthlySaving } from "../utils/goals";
 import { useConfirm } from "../components/ConfirmDialog";
 import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
 import { whenWritesSettled } from "../utils/pendingWrites";
@@ -417,18 +417,7 @@ export function GoalsPage() {
           // O minimumMonthlySaving só devolve null numa meta com prazo e não terminada
           // quando o prazo já passou.
           const isOverdue = !goal.achievedAt && goal.deadline !== null && monthly === null && current < target;
-          const forMoney: GoalForMoney = {
-            id: goal.id,
-            name: goal.name,
-            currentAmount: goal.currentAmount,
-            monthlyMinimum: monthly?.perMonth ?? null,
-            items: (goal.items ?? []).map((item) => ({
-              id: item.id,
-              name: item.name,
-              missing: Math.max(0, Number(item.targetAmount) - Number(item.currentAmount)),
-              saved: Number(item.currentAmount),
-            })),
-          };
+          const forMoney = goalForMoney(goal);
           return (
             <div key={goal.id} className={`card goal-card ui-goal-card${goal.achievedAt ? " is-achieved" : ""}`}>
               <div className="ui-goal-art" style={goal.photoDataUrl ? undefined : { background: GOAL_GRADIENTS[goalIndex % GOAL_GRADIENTS.length] }}>

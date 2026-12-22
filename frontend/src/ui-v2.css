@@ -872,8 +872,8 @@ button.ui-row { cursor: pointer; }
 .ui-budget-line a { color: var(--coffee-500); font-weight: 700; text-decoration: none; }
 .ui-budget-line .ui-bar { display: block; }
 .ui-budget-line small { color: var(--color-text-muted); }
-.ui-sec > .ui-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 1rem; }
-.ui-ring { display: grid; justify-items: center; text-align: center; color: var(--color-text); text-decoration: none; font-size: 0.92rem; min-width: 0; }
+.ui-rings { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 1rem; }
+.ui-ring { border: 0; padding: 0; background: none; font-family: inherit; cursor: pointer; display: grid; align-content: start; justify-items: center; text-align: center; color: var(--color-text); text-decoration: none; font-size: 0.92rem; min-width: 0; }
 .ui-ring-art { position: relative; display: grid; place-items: center; width: 92px; height: 92px; margin-bottom: 0.5rem; }
 .ui-ring-art svg:first-child { position: absolute; inset: 0; }
 .ui-ring-art circle { fill: none; stroke: currentColor; stroke-width: 9; stroke-linecap: round; }
@@ -891,6 +891,7 @@ button.ui-row { cursor: pointer; }
 .ui-detail-split { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .ui-detail .split-status-pill { flex: none; min-height: 36px; padding-inline: 0.85rem; font-size: 0.82rem; }
 .ui-detail .split-status-pill:not(.settled) { background: var(--warn-bg); color: var(--warn-ink); border-color: currentColor; }
+.ui-goal-people { margin-top: 0.6rem; }
 .ui-actions { display: grid; margin-top: 0.4rem; }
 .ui-actions button { display: flex; align-items: center; gap: 0.8rem; min-height: 52px; padding: 0; border: 0; border-top: 1px solid var(--color-border); background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .ui-actions .icon { width: 20px; height: 20px; color: var(--color-text-muted); }
