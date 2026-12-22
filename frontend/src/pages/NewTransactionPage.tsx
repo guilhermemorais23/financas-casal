@@ -10,7 +10,6 @@ import { AppLayout } from "../layouts/AppLayout";
 import { formatCurrency, todayISO } from "../utils/format";
 import {
   PAYMENT_METHOD_OPTIONS,
-  paymentMethodLabel,
   readLastPaymentMethod,
   saveLastPaymentMethod,
   type PaymentMethod,
@@ -160,23 +159,16 @@ export function NewTransactionPage() {
   const isCredit = !isIncome && paymentMethod === "credit";
   // No crédito a compra vai pro cartão: entra na fatura e já conta como gasto.
   const selectedCard = isCredit && cards.length > 0 ? cards.find((card) => card.id === cardChoice) ?? cards[0] : null;
-  const moreOptionsSummary = [
-    occurredAt === todayISO()
-      ? "Hoje"
-      : new Date(`${occurredAt}T00:00:00`).toLocaleDateString("pt-BR"),
-    accounts.find((a) => a.id === accountId)?.name,
-    paymentMethod ? paymentMethodLabel(paymentMethod) : null,
-    payerId === user?.id
-      ? isIncome
-        ? "você recebeu"
-        : "você pagou"
-      : members.find((m) => m.id === payerId)?.displayName,
-
-    isRecurring ? "todo mês" : null,
-    !isIncome && splitType === "equal" ? "dividido" : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // O que já foi escolhido lá dentro, pra dar pra conferir sem abrir.
+  const moreOptionsSummary =
+    [
+      isRecurring ? "repete todo mês" : null,
+      ...QUICK_TAGS.filter((tag) => quickTags.includes(tag.key)).map((tag) => tag.label.toLowerCase()),
+      receipt ? "com comprovante" : null,
+      isPrivate ? "privada" : null,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Repetir, marcar, comprovante";
   // Só a prévia na tela -- a divisão de verdade (com o tratamento exato dos
   // centavos que sobram) é calculada no servidor pelo splitEvenly() quando o
   // lançamento é salvo.
@@ -484,7 +476,7 @@ export function NewTransactionPage() {
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="ui-form-row is-amount">
+          <div className="ui-amount-row">
           {/* Valor primeiro, grande e já com o cursor: o lançamento do dia a
               dia é valor, o que foi e salvar. */}
           <div className="field">
@@ -502,10 +494,6 @@ export function NewTransactionPage() {
               required
             />
             </div>
-          </div>
-          <div className="field">
-            <label htmlFor="occurredAt">Data</label>
-            <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
           </div>
           </div>
 
@@ -527,8 +515,7 @@ export function NewTransactionPage() {
             </datalist>
           </div>
 
-          <div className="ui-form-row">
-
+          <div>
           <div className="field">
             <div className="field-label-row">
               <label htmlFor="category">
@@ -572,6 +559,14 @@ export function NewTransactionPage() {
                 </button>
               </div>
             )}
+          </div>
+
+          </div>
+
+          <div className="ui-form-row">
+          <div className="field">
+            <label htmlFor="occurredAt">Data</label>
+            <input id="occurredAt" type="date" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} required />
           </div>
 
           <div className="field">
@@ -705,154 +700,8 @@ export function NewTransactionPage() {
             </div>
           )}
 
-          <div className="field">
-            <span className="field-label" id="quick-tags-label">
-              Marcação <small className="ui-optional">(opcional)</small>
-            </span>
-            <div className="ui-tag-chips" role="group" aria-labelledby="quick-tags-label">
-              {QUICK_TAGS.slice(0, 1).map((tag) => (
-                <button
-                  key={tag.key}
-                  type="button"
-                  className={quickTags.includes(tag.key) ? "active" : undefined}
-                  aria-pressed={quickTags.includes(tag.key)}
-                  onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
-                >
-                  <Icon name={tag.icon} />
-                  {tag.label}
-                </button>
-              ))}
-              {(
-                <button
-                  type="button"
-                  className={isRecurring ? "active" : undefined}
-                  aria-pressed={isRecurring}
-                  onClick={() => {
-                    setIsRecurring((current) => !current);
-                    setInstallments("1");
-                  }}
-                >
-                  <Icon name="repeat" />
-                  Recorrente
-                </button>
-              )}
-              {!isIncome && (
-                <button
-                  type="button"
-                  className={paymentMethod === "credit" && Number(installments) > 1 ? "active" : undefined}
-                  aria-pressed={paymentMethod === "credit" && Number(installments) > 1}
-                  onClick={() => {
-                    if (paymentMethod === "credit" && Number(installments) > 1) {
-                      setInstallments("1");
-                    } else {
-                      setPaymentMethod("credit");
-                      setIsRecurring(false);
-                      if (Number(installments) < 2) setInstallments("2");
-                    }
-                  }}
-                >
-                  <Icon name="card" />
-                  Parcelado
-                </button>
-              )}
-              {QUICK_TAGS.slice(1).map((tag) => (
-                <button
-                  key={tag.key}
-                  type="button"
-                  className={quickTags.includes(tag.key) ? "active" : undefined}
-                  aria-pressed={quickTags.includes(tag.key)}
-                  onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
-                >
-                  <Icon name={tag.icon} />
-                  {tag.label}
-                </button>
-              ))}
-            </div>
-            {!isIncome && paymentMethod === "credit" && Number(installments) > 1 && cards.length === 0 && (
-              <p className="field-hint">
-                Pra parcelar, cadastre o cartão em <a href="/cards">Cartões</a>. Sem cartão, a compra entra inteira hoje.
-              </p>
-            )}
-          </div>
-
-          {isRecurring && (
-            <div className="field">
-              <label htmlFor="recurringMonths">Repetir por quantos meses</label>
-              <input
-                id="recurringMonths"
-                type="number"
-                inputMode="numeric"
-                min={2}
-                max={36}
-                value={recurringMonths}
-                onChange={(e) => setRecurringMonths(e.target.value)}
-              />
-              <p className="field-hint">
-                Já lança todos os meses, a partir de{" "}
-                {occurredAt ? new Date(`${occurredAt}T00:00:00`).toLocaleDateString("pt-BR") : "hoje"}.
-              </p>
-            </div>
-          )}
-
-          {!selectedCard && (
-            <div className="field">
-              <span className="field-label">
-                Foto / Comprovante <small className="ui-optional">(opcional)</small>
-              </span>
-              {receipt ? (
-                <div className="ui-receipt-picked">
-                  {receipt.dataUrl.startsWith("data:image/") ? (
-                    <img src={receipt.dataUrl} alt="" />
-                  ) : (
-                    <span className="ui-receipt-icon">
-                      <Icon name="file" />
-                    </span>
-                  )}
-                  <span className="ui-receipt-name">{receipt.name}</span>
-                  <button type="button" className="link-button" onClick={() => setReceipt(null)}>
-                    Tirar
-                  </button>
-                </div>
-              ) : (
-                <label className="ui-receipt-drop">
-                  <input
-                    type="file"
-                    accept="image/*,application/pdf"
-                    aria-label="Adicionar foto ou comprovante"
-                    onChange={(e) => void handleReceipt(e.target.files?.[0])}
-                  />
-                  <span className="ui-receipt-icon">
-                    <Icon name="file" />
-                  </span>
-                  <span>
-                    <strong>{isReadingReceipt ? "Preparando…" : "Adicionar foto ou comprovante"}</strong>
-                    <small>JPG, PNG ou PDF (até 5 MB). Fotos são reduzidas sozinhas.</small>
-                  </span>
-                  <span className="ui-receipt-cam" aria-hidden="true">
-                    <Icon name="upload" />
-                  </span>
-                </label>
-              )}
-              {receiptError && <p className="field-hint ui-receipt-error">{receiptError}</p>}
-            </div>
-          )}
-
-          {sheetOn && !selectedCard && (
-            <div className="field">
-              <label htmlFor="tags">Marcações</label>
-              <input
-                id="tags"
-                placeholder="Ex.: remédio, mãe"
-                value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
-              />
-              <p className="field-hint">Separe por vírgula. Aparecem na Planilha, somadas.</p>
-            </div>
-          )}
-
-          {/* O resto já vem preenchido (hoje, sua conta, você pagou, a última
-              forma de pagamento). Fica escondido pra o lançamento do dia a dia
-              caber numa tela. */}
+          {/* Marcações, repetição, comprovante e privada: nem todo gasto usa.
+              Ficam escondidos pra o lançamento do dia a dia caber numa tela. */}
           <button
             type="button"
             className="more-options-toggle"
@@ -868,6 +717,150 @@ export function NewTransactionPage() {
 
           {showMore && (
             <div className="more-options">
+            <div className="field">
+              <span className="field-label" id="quick-tags-label">
+                Marcação <small className="ui-optional">(opcional)</small>
+              </span>
+              <div className="ui-tag-chips" role="group" aria-labelledby="quick-tags-label">
+                {QUICK_TAGS.slice(0, 1).map((tag) => (
+                  <button
+                    key={tag.key}
+                    type="button"
+                    className={quickTags.includes(tag.key) ? "active" : undefined}
+                    aria-pressed={quickTags.includes(tag.key)}
+                    onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
+                  >
+                    <Icon name={tag.icon} />
+                    {tag.label}
+                  </button>
+                ))}
+                {(
+                  <button
+                    type="button"
+                    className={isRecurring ? "active" : undefined}
+                    aria-pressed={isRecurring}
+                    onClick={() => {
+                      setIsRecurring((current) => !current);
+                      setInstallments("1");
+                    }}
+                  >
+                    <Icon name="repeat" />
+                    Recorrente
+                  </button>
+                )}
+                {!isIncome && (
+                  <button
+                    type="button"
+                    className={paymentMethod === "credit" && Number(installments) > 1 ? "active" : undefined}
+                    aria-pressed={paymentMethod === "credit" && Number(installments) > 1}
+                    onClick={() => {
+                      if (paymentMethod === "credit" && Number(installments) > 1) {
+                        setInstallments("1");
+                      } else {
+                        setPaymentMethod("credit");
+                        setIsRecurring(false);
+                        if (Number(installments) < 2) setInstallments("2");
+                      }
+                    }}
+                  >
+                    <Icon name="card" />
+                    Parcelado
+                  </button>
+                )}
+                {QUICK_TAGS.slice(1).map((tag) => (
+                  <button
+                    key={tag.key}
+                    type="button"
+                    className={quickTags.includes(tag.key) ? "active" : undefined}
+                    aria-pressed={quickTags.includes(tag.key)}
+                    onClick={() => setQuickTags((current) => (current.includes(tag.key) ? current.filter((t) => t !== tag.key) : [...current, tag.key]))}
+                  >
+                    <Icon name={tag.icon} />
+                    {tag.label}
+                  </button>
+                ))}
+              </div>
+              {!isIncome && paymentMethod === "credit" && Number(installments) > 1 && cards.length === 0 && (
+                <p className="field-hint">
+                  Pra parcelar, cadastre o cartão em <a href="/cards">Cartões</a>. Sem cartão, a compra entra inteira hoje.
+                </p>
+              )}
+            </div>
+
+            {isRecurring && (
+              <div className="field">
+                <label htmlFor="recurringMonths">Repetir por quantos meses</label>
+                <input
+                  id="recurringMonths"
+                  type="number"
+                  inputMode="numeric"
+                  min={2}
+                  max={36}
+                  value={recurringMonths}
+                  onChange={(e) => setRecurringMonths(e.target.value)}
+                />
+                <p className="field-hint">
+                  Já lança todos os meses, a partir de{" "}
+                  {occurredAt ? new Date(`${occurredAt}T00:00:00`).toLocaleDateString("pt-BR") : "hoje"}.
+                </p>
+              </div>
+            )}
+
+            {!selectedCard && (
+              <div className="field">
+                <span className="field-label">
+                  Foto / Comprovante <small className="ui-optional">(opcional)</small>
+                </span>
+                {receipt ? (
+                  <div className="ui-receipt-picked">
+                    {receipt.dataUrl.startsWith("data:image/") ? (
+                      <img src={receipt.dataUrl} alt="" />
+                    ) : (
+                      <span className="ui-receipt-icon">
+                        <Icon name="file" />
+                      </span>
+                    )}
+                    <span className="ui-receipt-name">{receipt.name}</span>
+                    <button type="button" className="link-button" onClick={() => setReceipt(null)}>
+                      Tirar
+                    </button>
+                  </div>
+                ) : (
+                  <label className="ui-receipt-drop">
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      aria-label="Adicionar foto ou comprovante"
+                      onChange={(e) => void handleReceipt(e.target.files?.[0])}
+                    />
+                    <span className="ui-receipt-icon">
+                      <Icon name="file" />
+                    </span>
+                    <span>
+                      <strong>{isReadingReceipt ? "Preparando…" : "Adicionar foto ou comprovante"}</strong>
+                      <small>JPG, PNG ou PDF (até 5 MB). Fotos são reduzidas sozinhas.</small>
+                    </span>
+                    <span className="ui-receipt-cam" aria-hidden="true">
+                      <Icon name="upload" />
+                    </span>
+                  </label>
+                )}
+                {receiptError && <p className="field-hint ui-receipt-error">{receiptError}</p>}
+              </div>
+            )}
+
+            {sheetOn && !selectedCard && (
+              <div className="field">
+                <label htmlFor="tags">Marcações</label>
+                <input
+                  id="tags"
+                  placeholder="Ex.: remédio, mãe"
+                  value={tagsText}
+                  onChange={(e) => setTagsText(e.target.value)}
+                />
+                <p className="field-hint">Separe por vírgula. Aparecem na Planilha, somadas.</p>
+              </div>
+            )}
             {!isIncome && !selectedCard && (
               <label className="checkbox-field">
                 <input type="checkbox" checked={isPrivate} onChange={(e) => setIsPrivate(e.target.checked)} />

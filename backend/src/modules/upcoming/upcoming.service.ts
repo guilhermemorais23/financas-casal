@@ -1,3 +1,4 @@
+import type { CardColor } from "../cards/cards.repository";
 import { listCards, type CardWithSummary } from "../cards/cards.service";
 import { listDebts } from "../debts/debts.service";
 import { listLoans, todayInBrazil } from "../loans/loans.service";
@@ -27,6 +28,8 @@ export interface UpcomingItem {
   amountMode?: Exclude<AmountMode, "fixed">;
   billId?: string;
   month?: string;
+  // Fatura: a cor do cartão, pro cartãozinho do Painel.
+  color?: CardColor | null;
 }
 
 // Rótulo do valor de uma conta fixa pro "Vence logo"/Contas.
@@ -55,7 +58,7 @@ export async function getUpcomingForUser(userId: string, windowDays = UPCOMING_W
   const within = (dueDate: string) => daysBetween(today, dueDate) <= windowDays;
 
   for (const card of cards) {
-    const pushCard = (id: string, amount: number, dueDate: string) =>
+    const pushCard = (id: string, month: string, amount: number, dueDate: string) =>
       items.push({
         id,
         kind: "card",
@@ -65,15 +68,16 @@ export async function getUpcomingForUser(userId: string, windowDays = UPCOMING_W
         amount,
         dueDate,
         daysUntil: daysBetween(today, dueDate),
-        link: "/cards",
+        link: `/cards/${card.id}/fatura?mes=${month}`,
+        color: card.color,
       });
     const statement = card.currentStatement;
     for (const release of otherOpenStatements(card, within)) {
-      pushCard(`card-${card.id}-${release.month}`, Number(release.amount), release.dueDate);
+      pushCard(`card-${card.id}-${release.month}`, release.month, Number(release.amount), release.dueDate);
     }
     // O que falta pagar (fatura paga em parte mostra só o resto).
     if (statement.isPaid || Number(statement.remaining) <= 0 || !within(statement.dueDate)) continue;
-    pushCard(`card-${card.id}`, Number(statement.remaining), statement.dueDate);
+    pushCard(`card-${card.id}`, statement.month, Number(statement.remaining), statement.dueDate);
   }
 
   for (const debt of debts) {
@@ -223,7 +227,7 @@ export interface BillItem {
   // Sem valor certo: o último valor pago, pra sugerir no "Já paguei".
   lastPaidAmount?: number | null;
   link: string;
-  card?: { closingDay: number; limitFree: number | null; ownerUserId: string | null; name: string };
+  card?: { closingDay: number; limitFree: number | null; ownerUserId: string | null; name: string; color: CardColor | null };
   debt?: { installmentNumber: number; installmentsCount: number; paidCount: number; remainingAmount: number };
 }
 
@@ -269,7 +273,7 @@ export async function getBillsOverview(userId: string): Promise<BillsOverview> {
         isPaid,
         pay: { type: "card", cardId: card.id, month },
         link: "/cards",
-        card: { closingDay: card.closingDay, limitFree, ownerUserId: card.ownerUserId, name: card.name },
+        card: { closingDay: card.closingDay, limitFree, ownerUserId: card.ownerUserId, name: card.name, color: card.color },
       });
     const statement = card.currentStatement;
     for (const release of otherOpenStatements(card, inWindow)) {

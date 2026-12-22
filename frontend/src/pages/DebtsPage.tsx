@@ -5,6 +5,7 @@ import { EditDebtModal } from "../components/EditDebtModal";
 import { EditInstallmentModal } from "../components/EditInstallmentModal";
 import { EmptyState } from "../components/EmptyState";
 import { PayOffDebtSheet } from "../components/PayOffDebtSheet";
+import { MoreOptions } from "../components/MoreOptions";
 import { AppLayout } from "../layouts/AppLayout";
 import { currentMonthParam, formatCurrency, monthYearLabel } from "../utils/format";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
@@ -66,13 +67,13 @@ export function DebtsPage({ embedded = false }: { embedded?: boolean }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [totalAmount, setTotalAmount] = useState("");
-  const [isInstallment, setIsInstallment] = useState(false);
   const [installmentsCount, setInstallmentsCount] = useState("2");
   const [scope, setScope] = useState<"personal" | "joint">("personal");
   const [startMonth, setStartMonth] = useState(currentMonthParam());
   const [dueDay, setDueDay] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [categories, setCategories] = useState<CategoryRow[]>([]);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function load() {
@@ -103,10 +104,10 @@ export function DebtsPage({ embedded = false }: { embedded?: boolean }) {
     event.preventDefault();
     setError(null);
     const parsedTotal = parseMoney(totalAmount);
-    const parsedCount = isInstallment ? Number(installmentsCount) : 1;
+    const parsedCount = Number(installmentsCount);
     const parsedDueDay = dueDay ? Number(dueDay) : null;
     if (!name.trim() || !(parsedTotal > 0) || !(parsedCount >= 1) || !startMonth) {
-      setError("Informe nome, valor total, mês de início e (se parcelado) a quantidade de parcelas.");
+      setError("Informe nome, valor total, o mês da primeira parcela e em quantas vezes.");
       return;
     }
     if (parsedDueDay !== null && (!Number.isInteger(parsedDueDay) || parsedDueDay < 1 || parsedDueDay > 31)) {
@@ -134,7 +135,7 @@ export function DebtsPage({ embedded = false }: { embedded?: boolean }) {
       setCategoryId("");
       setDescription("");
       setTotalAmount("");
-      setIsInstallment(false);
+      setIsCreateOpen(false);
       setInstallmentsCount("2");
       setStartMonth(currentMonthParam());
       setDueDay("");
@@ -278,133 +279,151 @@ export function DebtsPage({ embedded = false }: { embedded?: boolean }) {
     [debts]
   );
 
+  // Sem nenhuma dívida, o formulário é a tela; com alguma, as parcelas vêm
+  // primeiro e o formulário abre pelo botão.
+  const hasDebts = jointDebts.length + personalDebts.length > 0;
+  const showCreate = isCreateOpen || (debts !== null && !hasDebts);
+
   const content = (
     <>
+        {!showCreate && (
+          <div className="page-title-row">
+            <h1>Dívidas</h1>
+            <button type="button" className="btn btn-primary btn-compact" onClick={() => setIsCreateOpen(true)}>
+              Nova dívida
+            </button>
+          </div>
+        )}
+        {error && !showCreate && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
+        )}
+        {showCreate && (
         <div className="card form-card">
-          <h1>Dívidas</h1>
+          <div className="section-header">
+            <h1>Dívidas</h1>
+            {hasDebts && (
+              <button type="button" className="btn btn-ghost" onClick={() => setIsCreateOpen(false)}>
+                Cancelar
+              </button>
+            )}
+          </div>
           <p className="card-subtitle">Comprou parcelado? Anote aqui e acompanhe as parcelas.</p>
           <form onSubmit={handleCreate}>
-            <div className="segmented">
-              <button
-                type="button"
-                className={`segmented-option${scope === "personal" ? " active" : ""}`}
-                onClick={() => setScope("personal")}
-              >
-                Pessoal
-              </button>
-              <button
-                type="button"
-                className={`segmented-option${scope === "joint" ? " active" : ""}`}
-                onClick={() => setScope("joint")}
-              >
-                Do grupo
-              </button>
-            </div>
-
             <div className="field">
-              <label htmlFor="debt-name">Nome</label>
-              <input id="debt-name" value={name} onChange={(e) => setName(e.target.value)} required />
-            </div>
-
-            <div className="field">
-              <label htmlFor="debt-description">Descrição (opcional)</label>
+              <label htmlFor="debt-name">O que você comprou?</label>
               <input
-                id="debt-description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="debt-total">Valor total com juros (R$)</label>
-              <input
-                id="debt-total"
-                inputMode="decimal"
-                placeholder="0,00"
-                value={totalAmount}
-                onChange={(e) => setTotalAmount(e.target.value)}
+                id="debt-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex.: celular, sofá, financiamento"
                 required
               />
             </div>
 
-            <div className="field">
-              <label htmlFor="debt-start-month">Mês de início</label>
-              <input
-                id="debt-start-month"
-                type="month"
-                value={startMonth}
-                onChange={(e) => setStartMonth(e.target.value)}
-                required
-              />
-              <p className="card-subtitle" style={{ marginBottom: 0 }}>
-                {isInstallment
-                  ? "A parcela 1 conta nesse mês, a 2 no seguinte, e assim por diante."
-                  : "Mês em que essa dívida entra nas contas."}
-              </p>
-            </div>
-
-            <div className="field">
-              <label htmlFor="debt-due-day">Dia do vencimento (opcional)</label>
-              <input
-                id="debt-due-day"
-                type="number"
-                min={1}
-                max={31}
-                placeholder="ex: 10"
-                value={dueDay}
-                onChange={(e) => setDueDay(e.target.value)}
-              />
-              <p className="card-subtitle" style={{ marginBottom: 0 }}>
-                A gente avisa antes de vencer.
-              </p>
-            </div>
-
-            <div className="field">
-              <label htmlFor="debt-category">Categoria (opcional)</label>
-              <select id="debt-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Sem categoria</option>
-                {categoriesFor(categories, "expense").map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-              <p className="card-subtitle" style={{ marginBottom: 0 }}>
-                As parcelas pagas entram com ela.
-              </p>
-            </div>
-
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={isInstallment}
-                onChange={(e) => setIsInstallment(e.target.checked)}
-              />
-              Foi parcelado?
-            </label>
-            {!isInstallment && (
-              <p className="card-subtitle" style={{ marginBottom: 0 }}>
-                Sem parcelas, ela aparece em Contas → Só esta vez.
-              </p>
-            )}
-
-            {isInstallment && (
+            <div className="field-row">
               <div className="field">
-                <label htmlFor="debt-installments">Quantas parcelas?</label>
+                <label htmlFor="debt-total">Total com juros (R$)</label>
+                <input
+                  id="debt-total"
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={totalAmount}
+                  onChange={(e) => setTotalAmount(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="debt-installments">Em quantas vezes</label>
                 <input
                   id="debt-installments"
                   type="number"
-                  min={2}
+                  inputMode="numeric"
+                  min={1}
                   value={installmentsCount}
                   onChange={(e) => setInstallmentsCount(e.target.value)}
                 />
-                {totalAmount && Number(installmentsCount) >= 1 && (
-                  <p className="card-subtitle" style={{ marginBottom: 0 }}>
-                    ≈ {formatCurrency(parseMoney(totalAmount) / Number(installmentsCount))} por parcela
-                  </p>
-                )}
               </div>
+            </div>
+            {parseMoney(totalAmount) > 0 && Number(installmentsCount) >= 2 && (
+              <p className="field-hint">≈ {formatCurrency(parseMoney(totalAmount) / Number(installmentsCount))} por mês.</p>
             )}
+            {Number(installmentsCount) === 1 && (
+              <p className="field-hint">De uma vez só, ela aparece em Contas → Só esta vez.</p>
+            )}
+
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="debt-start-month">Primeira parcela</label>
+                <input
+                  id="debt-start-month"
+                  type="month"
+                  value={startMonth}
+                  onChange={(e) => setStartMonth(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="debt-due-day">Vence no dia</label>
+                <input
+                  id="debt-due-day"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  placeholder="Ex.: 10"
+                  value={dueDay}
+                  onChange={(e) => setDueDay(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <span className="field-label">De quem é?</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`segmented-option${scope === "personal" ? " active" : ""}`}
+                  onClick={() => setScope("personal")}
+                >
+                  Pessoal
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-option${scope === "joint" ? " active" : ""}`}
+                  onClick={() => setScope("joint")}
+                >
+                  Do grupo
+                </button>
+              </div>
+            </div>
+
+            <MoreOptions summary={categories.find((category) => category.id === categoryId)?.name ?? "Categoria e observação"}>
+              <div className="field">
+                <label htmlFor="debt-category">Categoria (opcional)</label>
+                <select id="debt-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                  <option value="">Sem categoria</option>
+                  {categoriesFor(categories, "expense").map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="card-subtitle" style={{ marginBottom: 0 }}>
+                  As parcelas pagas entram com ela.
+                </p>
+              </div>
+
+              <div className="field">
+                <label htmlFor="debt-description">Observação (opcional)</label>
+                <input
+                  id="debt-description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+            </MoreOptions>
 
             {error && (
               <p className="alert" role="alert">
@@ -417,6 +436,7 @@ export function DebtsPage({ embedded = false }: { embedded?: boolean }) {
             </button>
           </form>
         </div>
+        )}
 
         <div>
           <p className="card-title" style={{ marginBottom: "0.75rem" }}>

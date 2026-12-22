@@ -393,7 +393,7 @@ export function ReportsPage() {
     }
   }
 
-  // Transferência, reembolso e lista de compras: não entram na seleção (só dá
+  // Transferência e reembolso: não entram na seleção (só dá
   // pra desfazer pela tela que criou). Parcela de dívida e fatura paga
   // entram: excluir desfaz na origem.
   const isLocked = (tx: TransactionListRow) => isReadOnlyRow(tx) || !canDeleteFromStatement(tx);
@@ -470,7 +470,7 @@ export function ReportsPage() {
           setError(
             `${result.skipped.length} ${result.skipped.length === 1 ? "lançamento não pôde" : "lançamentos não puderam"} ser excluído${
               result.skipped.length === 1 ? "" : "s"
-            } (reembolso, lista de compras ou de outra pessoa).`
+            } (reembolso ou de outra pessoa).`
           );
         }
         await load(targetMonth, { silent: true });

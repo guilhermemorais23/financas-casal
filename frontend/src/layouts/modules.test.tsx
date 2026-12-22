@@ -32,8 +32,8 @@ function prepareLayout() {
 }
 
 describe("menu sem as funções desligadas", () => {
-  it("no PC: Análises, Metas e Lista de compras somem; o resto fica", async () => {
-    fakeAuth.user.preferences = prefsWithout("reports", "goals", "shopping");
+  it("no PC: Análises e Metas somem; o resto fica", async () => {
+    fakeAuth.user.preferences = prefsWithout("reports", "goals");
     prepareLayout();
     const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 1280 });
     const nav = screen.getByRole("navigation", { name: "Menu principal" }).first();
@@ -41,7 +41,6 @@ describe("menu sem as funções desligadas", () => {
     await expect.element(nav.getByRole("link", { name: "Contas" })).toBeVisible();
     await expect.element(nav.getByRole("link", { name: "Análises" })).not.toBeInTheDocument();
     await expect.element(nav.getByRole("link", { name: "Metas" })).not.toBeInTheDocument();
-    await expect.element(nav.getByRole("link", { name: "Lista de compras" })).not.toBeInTheDocument();
   });
 
   it("sem nenhuma conta ligada, Contas sai do menu; a folha Mais esconde Metas", async () => {
@@ -61,7 +60,7 @@ describe("menu sem as funções desligadas", () => {
     prepareLayout();
     const screen = await renderPage(<AppLayout><p>conteúdo</p></AppLayout>, { width: 1280 });
     const nav = screen.getByRole("navigation", { name: "Menu principal" }).first();
-    for (const name of ["Análises", "Contas", "Metas", "Lista de compras"]) {
+    for (const name of ["Análises", "Contas", "Metas"]) {
       await expect.element(nav.getByRole("link", { name })).toBeVisible();
     }
   });

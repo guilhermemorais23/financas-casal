@@ -18,12 +18,12 @@ function setup(rows: unknown[], balances: unknown[] = []) {
 }
 
 describe("Par: textos novos", () => {
-  it("Quem ainda te deve, com uma linha só de explicação", async () => {
+  it("quem deve pra quem fica no topo; tocar abre o acerto", async () => {
     setup([], [{ fromUserId: PARTNER, toUserId: ME, amount: 35 }]);
     const screen = await renderPage(<ParPage />);
-    await expect.element(screen.getByText("Quem ainda te deve")).toBeVisible();
-    await expect.element(screen.getByText("Marque como pago quando acertarem.")).toBeVisible();
-    await expect.element(screen.getByText("aisha te deve")).toBeVisible();
+    await screen.getByRole("button", { name: /aisha te deve R\$\s35,00/ }).click();
+    const sheet = screen.getByRole("dialog", { name: "Acerto entre vocês" });
+    await expect.element(sheet.getByText("Toque em “Em aberto” quando acertarem o gasto.")).toBeVisible();
     expect(screen.getByText("Divisões em aberto").query()).toBeNull();
     expect(screen.getByText(/não é só deste mês/).query()).toBeNull();
   });
@@ -52,7 +52,7 @@ describe("Par: textos novos", () => {
     ]);
     const screen = await renderPage(<ParPage />);
     await expect.element(screen.getByText("Pizza")).toBeVisible();
-    const icons = document.querySelectorAll(".transaction-list .cat-icon");
+    const icons = document.querySelectorAll(".ui-rows .cat-icon");
     expect(icons[0].textContent).toBe("🍕");
     expect(getComputedStyle(icons[0]).backgroundColor).not.toBe(getComputedStyle(icons[1]).backgroundColor);
     expect(icons[1].classList.contains("is-none")).toBe(true);

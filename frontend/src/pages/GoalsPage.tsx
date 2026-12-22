@@ -435,8 +435,8 @@ export function GoalsPage() {
                 {goal.photoDataUrl ? <img src={goal.photoDataUrl} alt="" /> : <Icon name="target" />}
               </div>
               <div className="section-header">
-                <h2 className="section-title">{goal.name}</h2>
-                <div className="goal-card-side">
+                <div className="ui-goal-title">
+                  <h2 className="section-title">{goal.name}</h2>
                   {goal.achievedAt ? (
                     <span className="goal-achieved-label">
                       <Icon name="check" />
@@ -450,16 +450,18 @@ export function GoalsPage() {
                       </span>
                     )
                   )}
+                </div>
+                <div className="goal-card-side">
                   <button type="button" className="btn-icon" onClick={() => setEditingGoal(goal)} title="Editar meta">
                     <Icon name="pencil" />
                   </button>
                   <button type="button" className="btn-icon" onClick={() => handleDelete(goal)} title="Remover meta">
-                    ✕
+                    <Icon name="trash" />
                   </button>
                 </div>
               </div>
               <p className="goal-amount">
-                {formatCurrency(current)} <span>de {formatCurrency(target)}</span>
+                <strong>{formatCurrency(current)}</strong> <span>de {formatCurrency(target)}</span>
                 <b className="ui-goal-pct">{percent}%</b>
               </p>
               {!goal.achievedAt && (

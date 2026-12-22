@@ -51,7 +51,6 @@ import { webhookHandler as pluggyWebhookHandler } from "./modules/openFinance/op
 import { pushRouter } from "./modules/push/push.routes";
 import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { statementsRouter } from "./modules/statements/statements.routes";
-import { shoppingRouter } from "./modules/shopping/shopping.routes";
 import { sheetRouter } from "./modules/sheet/sheet.routes";
 import { receiptsRouter } from "./modules/receipts/receipts";
 import { transactionsRouter } from "./modules/transactions/transactions.routes";
@@ -203,7 +202,6 @@ export function createApp() {
   app.use("/api/assistant", assistantRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/quotes", quotesRouter);
-  app.use("/api/shopping", shoppingRouter);
   app.use("/api/reminders", remindersRouter);
   app.use("/api/recurring-bills", recurringBillsRouter);
   app.use("/api/shares", sharesRouter);

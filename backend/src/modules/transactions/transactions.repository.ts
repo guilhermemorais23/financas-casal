@@ -46,7 +46,7 @@ export interface TransactionRow {
   isSettled: boolean;
   // Id do lançamento de receita de verdade criado quando isto foi marcado como
   // acertado (ver setSplitSettledForUser em transactions.service.ts) -- o mesmo
-  // padrão de lançamento ligado das dívidas, cartões e lista de compras: "pago"
+  // padrão de lançamento ligado das dívidas e dos cartões: "pago"
   // não é só uma marca, tem um lançamento real no extrato por trás, apagado de
   // novo se a divisão for reaberta. Null enquanto isSettled for false.
   settlementTransactionId: string | null;
@@ -69,7 +69,7 @@ export interface TransactionRow {
   transferKind: TransferKind | null;
   goalId: string | null;
   // Lançamento criado por outra tela (fatura paga, parcela de dívida,
-  // reembolso de despesa dividida, item da lista de compras). Quem é dono
+  // reembolso de despesa dividida). Quem é dono
   // dele é essa tela: apagar ou mudar o valor por aqui deixaria a fatura
   // "paga" sem o dinheiro ter saído. Null nos lançamentos normais (e nos
   // antigos, de antes desse campo -- ver isLinkedTransaction no service).
@@ -92,8 +92,15 @@ export type TransferKind = "goal" | "accounts" | "card";
 // card_purchase = a compra no crédito como gasto (espelho da compra do
 // cartão; conta no mês e na categoria, mas não tira dinheiro da conta).
 // card_payment = um pagamento da fatura (transferência conta -> cartão).
-export const LINK_KINDS = ["card_statement", "debt_installment", "settlement", "shopping", "card_purchase", "card_payment"] as const;
+export const LINK_KINDS = ["card_statement", "debt_installment", "settlement", "card_purchase", "card_payment"] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
+
+// Os gastos lançados pela antiga Lista de compras têm "shopping" gravado. A
+// tela saiu do app, então viraram lançamentos comuns: editar e excluir valem
+// pelo extrato, senão ficariam presos a uma tela que não existe.
+function storedLinkKind(value: unknown): LinkKind | null {
+  return (LINK_KINDS as readonly unknown[]).includes(value) ? (value as LinkKind) : null;
+}
 
 // Transferências movem dinheiro entre a conta e outro lugar (um cartão
 // garantido, alguém que te deve) sem ser receita nem gasto.
@@ -135,7 +142,7 @@ function toTransactionRow(doc: FirebaseFirestore.DocumentSnapshot): TransactionR
     loanId: data.loanId ?? null,
     transferKind: data.transferKind ?? null,
     goalId: data.goalId ?? null,
-    linkKind: data.linkKind ?? null,
+    linkKind: storedLinkKind(data.linkKind),
     tags: Array.isArray(data.tags) ? data.tags : [],
     sheetImportId: data.sheetImportId ?? null,
     hasReceipt: data.hasReceipt === true,
@@ -950,6 +957,27 @@ async function loadDocsForDateRange(
     seen.add(doc.id);
     return true;
   });
+}
+
+// Quanto o saldo das contas que a pessoa vê (a dela e a conjunta) mudou em cada
+// dia da faixa, com a mesma regra do getAccountBalances: compra no crédito só
+// sai da conta quando a fatura é paga. Usa a mesma leitura do getDailySeries,
+// então não custa nada a mais no Firestore.
+export async function getAccountChangesByDay(
+  groupId: string,
+  requestingUserId: string,
+  monthStart: string,
+  monthEnd: string
+): Promise<Map<string, number>> {
+  const docs = await fetchDocsForDateRange(groupId, requestingUserId, monthStart, monthEnd, "visible");
+  const byDay = new Map<string, number>();
+  for (const doc of docs) {
+    const data = doc.data();
+    if (data.linkKind === "card_purchase") continue;
+    const delta = data.transactionType === "income" ? data.amountCents : -data.amountCents;
+    byDay.set(data.occurredAt, (byDay.get(data.occurredAt) ?? 0) + delta);
+  }
+  return byDay;
 }
 
 export interface OwnRangeDoc {

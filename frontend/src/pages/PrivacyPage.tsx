@@ -30,7 +30,7 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>O que você lança:</strong> entradas, gastos, cartões, faturas, dívidas, metas, orçamentos, contas
-            fixas, lista de compras e categorias.
+            fixas e categorias.
           </li>
           <li>
             <strong>Registros técnicos:</strong> data e hora de login e erros do app, para segurança e para corrigir

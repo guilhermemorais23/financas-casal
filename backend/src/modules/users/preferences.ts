@@ -15,8 +15,12 @@ export type Usage = (typeof USAGES)[number];
 export const GOALS = ["spending", "split", "debts", "saving"] as const;
 export type Goal = (typeof GOALS)[number];
 
-export const MODULE_KEYS = ["cards", "payables", "debts", "loans", "goals", "investments", "shopping", "reports", "sheet"] as const;
+export const MODULE_KEYS = ["cards", "payables", "debts", "loans", "goals", "investments", "reports", "sheet"] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
+
+// Funções que saíram do app. Um app aberto desde antes ainda pode mandar:
+// ignora em vez de recusar o pedido inteiro.
+const RETIRED_MODULE_KEYS: readonly string[] = ["shopping"];
 
 export type Modules = Record<ModuleKey, boolean>;
 
@@ -46,8 +50,6 @@ export function defaultModules(usage: Usage | null, goals: Goal[]): Modules {
     investments: saving,
     debts,
     loans: debts,
-    // Lista de compras é coisa de casa dividida.
-    shopping: usage === "couple",
     sheet: false,
   };
 }
@@ -65,6 +67,7 @@ export function parseModulesPatch(value: unknown): Partial<Modules> {
   }
   const result: Partial<Modules> = {};
   for (const [key, flag] of Object.entries(value)) {
+    if (RETIRED_MODULE_KEYS.includes(key)) continue;
     if (!(MODULE_KEYS as readonly string[]).includes(key)) {
       throw new InvalidPreferencesError(`Módulo desconhecido: ${key}.`);
     }

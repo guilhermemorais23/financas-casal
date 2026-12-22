@@ -37,6 +37,7 @@ describe("lançar com a Planilha ligada", () => {
     await expect.element(category.getByRole("option", { name: "Casa › Hipoteca" })).toBeInTheDocument();
     await screen.getByLabelText("Valor (R$)").fill("87,40");
     await screen.getByLabelText("Com o quê").fill("Remédio da pressão");
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByLabelText("Marcações").fill("#Remédio, mãe");
     await screen.getByRole("button", { name: "Salvar despesa" }).click();
     await expect.poll(() => callsTo("POST", "/transactions").length).toBe(1);

@@ -2,18 +2,19 @@ import type { ReactNode } from "react";
 import { Brand } from "./Brand";
 
 // Moldura das telas de fora do app (Entrar, Criar conta, Esqueci a senha):
-// lado verde com a frase e uma prévia do Painel, e o formulário do lado.
+// lado azul com a frase e uma prévia do Painel, e o formulário do lado.
 // A prévia usa SEMPRE valores de exemplo -- nenhuma tela de login pode
 // mostrar dado de verdade, porque qualquer pessoa abre esta página.
-// No celular o lado verde vira o topo e a prévia some (index.css).
+// No celular a tela inteira é azul e o formulário é uma folha que sobe de
+// baixo; a prévia some (ui-v2.css).
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="login-split">
       <aside className="login-side">
         <Brand animated />
         <div className="login-copy">
-          <h2>Finanças em grupo, sem atrito.</h2>
-          <p>Contas de casal, cartões e metas num lugar só. Cada um vê o próprio saldo e o saldo do grupo.</p>
+          <h2>Seu dinheiro organizado, sozinho ou a dois.</h2>
+          <p>Contas, cartões e metas num lugar só. Cada um vê o próprio saldo e o saldo do grupo.</p>
         </div>
         <div className="login-preview" aria-label="Exemplo do Painel">
           <p className="login-preview-title">Onde está o dinheiro · exemplo</p>

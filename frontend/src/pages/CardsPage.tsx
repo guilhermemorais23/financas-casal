@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { EmptyState } from "../components/EmptyState";
 import { AppLayout } from "../layouts/AppLayout";
 import { formatCurrency, monthYearLabel, parseLocalDate } from "../utils/format";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
@@ -55,6 +54,16 @@ interface LimitRelease {
   availableAfter: string;
 }
 
+const COMMON_CARDS = ["Nubank", "Itaú", "Inter", "Bradesco", "Santander", "C6 Bank"];
+
+// A fatura costuma fechar uns 7 dias antes de vencer. É só a sugestão que já
+// vem preenchida; a pessoa confere e troca.
+function usualClosingDay(dueDay: string): string {
+  const due = Number(dueDay);
+  if (!(due >= 1 && due <= 31)) return "";
+  return String(due > 7 ? due - 7 : due + 23);
+}
+
 export function CardsPage() {
   const { user, token } = useAuth();
   const { showToast } = useToast();
@@ -70,6 +79,10 @@ export function CardsPage() {
   const [dueDay, setDueDay] = useState("5");
   const [limit, setLimit] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  // Quem mexeu no fechamento manda: a sugestão para de trocar.
+  const [closingTouched, setClosingTouched] = useState(false);
+  // Limite garantido (dinheiro guardado no cartão) é raro: fica atrás de um toque.
+  const [showSecured, setShowSecured] = useState(false);
   const [limitType, setLimitType] = useState<"normal" | "secured">("normal");
   // Cartão garantido: o dinheiro sai da conta hoje, ou já estava guardado
   // fora do app (poupança/caixinha) e o limite é um valor a mais.
@@ -146,6 +159,8 @@ export function CardsPage() {
       });
       setName("");
       setClosingDay("28");
+      setClosingTouched(false);
+      setShowSecured(false);
       setDueDay("5");
       setLimit("");
       setLimitType("normal");
@@ -599,8 +614,8 @@ export function CardsPage() {
             )}
 
             {card.limitReleases?.length > 0 && (
-              <div className="limit-releases">
-                <p className="limit-releases-title">Quando o limite volta</p>
+              <details className="limit-releases">
+                <summary className="limit-releases-title">Quando o limite volta</summary>
                 <ul>
                   {card.limitReleases.map((release) => (
                     <li key={release.month}>
@@ -619,7 +634,7 @@ export function CardsPage() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             )}
           </>
         )}
@@ -711,7 +726,71 @@ export function CardsPage() {
             )}
           </div>
           <form onSubmit={handleCreate}>
-            <div className="segmented">
+            <div className="field">
+              <label htmlFor="card-name">Qual cartão?</label>
+              <input
+                id="card-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ex.: Nubank"
+                required
+              />
+              <div className="chip-row quick-picks" role="group" aria-label="Bancos mais usados">
+                {COMMON_CARDS.map((bank) => (
+                  <button
+                    key={bank}
+                    type="button"
+                    className={`filter-chip${name === bank ? " active" : ""}`}
+                    aria-pressed={name === bank}
+                    onClick={() => setName(bank)}
+                  >
+                    {bank}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="card-due">Vence no dia</label>
+                <input
+                  id="card-due"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  value={dueDay}
+                  onChange={(e) => {
+                    setDueDay(e.target.value);
+                    if (!closingTouched) setClosingDay(usualClosingDay(e.target.value));
+                  }}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="card-closing">Fecha no dia</label>
+                <input
+                  id="card-closing"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  value={closingDay}
+                  onChange={(e) => {
+                    setClosingDay(e.target.value);
+                    setClosingTouched(true);
+                  }}
+                />
+              </div>
+            </div>
+            <p className="field-hint card-days-hint">
+              {closingTouched
+                ? "Compras depois do fechamento caem na próxima fatura."
+                : "O fechamento foi sugerido, uns 7 dias antes de vencer. Confira na sua fatura."}
+            </p>
+
+            <div className="field">
+              <span className="field-label" id="card-scope-label">De quem é?</span>
+            <div className="segmented" role="group" aria-labelledby="card-scope-label">
               <button
                 type="button"
                 className={`segmented-option${scope === "joint" ? " active" : ""}`}
@@ -727,74 +806,7 @@ export function CardsPage() {
                 Pessoal
               </button>
             </div>
-
-            <div className="field">
-              <label htmlFor="card-name">Nome do cartão</label>
-              <input id="card-name" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
-
-            <div className="field">
-              <label htmlFor="card-closing">Dia de fechamento</label>
-              <input
-                id="card-closing"
-                type="number"
-                min={1}
-                max={31}
-                value={closingDay}
-                onChange={(e) => setClosingDay(e.target.value)}
-              />
-            </div>
-
-            <div className="field">
-              <label htmlFor="card-due">Dia de vencimento</label>
-              <input
-                id="card-due"
-                type="number"
-                min={1}
-                max={31}
-                value={dueDay}
-                onChange={(e) => setDueDay(e.target.value)}
-              />
-            </div>
-
-            <div className="segmented">
-              <button
-                type="button"
-                className={`segmented-option${limitType === "normal" ? " active" : ""}`}
-                onClick={() => setLimitType("normal")}
-              >
-                Limite normal
-              </button>
-              <button
-                type="button"
-                className={`segmented-option${limitType === "secured" ? " active" : ""}`}
-                onClick={() => setLimitType("secured")}
-              >
-                Com limite guardado
-              </button>
-            </div>
-
-            {limitType === "secured" && (
-              <div className="field">
-                <label>De onde veio esse dinheiro?</label>
-                <div className="segmented">
-                  <button
-                    type="button"
-                    className={`segmented-option${securedFromAccount === true ? " active" : ""}`}
-                    onClick={() => setSecuredFromAccount(true)}
-                  >
-                    {scope === "joint" ? "Tirei da Nossa Conta" : "Tirei da minha conta"}
-                  </button>
-                  <button
-                    type="button"
-                    className={`segmented-option${securedFromAccount === false ? " active" : ""}`}
-                    onClick={() => setSecuredFromAccount(false)}
-                  >
-                    Já estava guardado fora
-                  </button>
-                </div>
-              </div>
-            )}
 
             <div className="field">
               <label htmlFor="card-limit">
@@ -818,6 +830,53 @@ export function CardsPage() {
               </p>
             </div>
 
+            {!showSecured && (
+              <button type="button" className="link-button" onClick={() => setShowSecured(true)}>
+                Meu limite é dinheiro guardado
+              </button>
+            )}
+
+            {showSecured && (
+            <div className="segmented">
+              <button
+                type="button"
+                className={`segmented-option${limitType === "normal" ? " active" : ""}`}
+                onClick={() => setLimitType("normal")}
+              >
+                Limite normal
+              </button>
+              <button
+                type="button"
+                className={`segmented-option${limitType === "secured" ? " active" : ""}`}
+                onClick={() => setLimitType("secured")}
+              >
+                Com limite guardado
+              </button>
+            </div>
+            )}
+
+            {limitType === "secured" && (
+              <div className="field">
+                <label>De onde veio esse dinheiro?</label>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`segmented-option${securedFromAccount === true ? " active" : ""}`}
+                    onClick={() => setSecuredFromAccount(true)}
+                  >
+                    {scope === "joint" ? "Tirei da Nossa Conta" : "Tirei da minha conta"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`segmented-option${securedFromAccount === false ? " active" : ""}`}
+                    onClick={() => setSecuredFromAccount(false)}
+                  >
+                    Já estava guardado fora
+                  </button>
+                </div>
+              </div>
+            )}
+
             {error && (
               <p className="alert" role="alert">
                 {error}
@@ -836,7 +895,7 @@ export function CardsPage() {
             Cartões do grupo
           </p>
           {cards === null ? null : jointCards.length === 0 ? (
-            <EmptyState art="card">Nenhum cartão do grupo ainda.</EmptyState>
+            <p className="ui-muted">Nenhum cartão do grupo ainda.</p>
           ) : (
             <div className="page-stack">{jointCards.map(renderCard)}</div>
           )}
@@ -847,7 +906,7 @@ export function CardsPage() {
             Seus cartões pessoais
           </p>
           {cards === null ? null : personalCards.length === 0 ? (
-            <EmptyState art="card">Nenhum cartão seu ainda.</EmptyState>
+            <p className="ui-muted">Nenhum cartão só seu ainda.</p>
           ) : (
             <div className="page-stack">{personalCards.map(renderCard)}</div>
           )}

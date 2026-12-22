@@ -2,7 +2,6 @@ import { FieldValue } from "firebase-admin/firestore";
 import { categoryIsVisibleTo } from "../categories/categories.repository";
 import { findDebtsByGroupId, findInstallmentsByDebtIds } from "../debts/debts.repository";
 import { findMembersByGroupId, findUsableAccount, type MemberRow } from "../groups/groups.repository";
-import { isShoppingTransaction } from "../shopping/shopping.repository";
 import { requireGroupId } from "../groups/groups.service";
 import { ensureCardModel } from "../cards/cardMirror";
 import { pastSnapshot } from "../../utils/pastSnapshot";
@@ -70,9 +69,8 @@ export async function linkKindOf(groupId: string, transaction: TransactionRow): 
   if (transaction.linkKind) return transaction.linkKind;
   // Só o pagamento de fatura usa divisão "custom".
   if (transaction.splitType === "custom") return "card_statement";
-  const [settlement, shopping, installment] = await Promise.all([
+  const [settlement, installment] = await Promise.all([
     isSettlementTransaction(transaction.id),
-    isShoppingTransaction(transaction.id),
     findDebtsByGroupId(groupId).then(async (debts) =>
       debts.length === 0
         ? false
@@ -80,7 +78,6 @@ export async function linkKindOf(groupId: string, transaction: TransactionRow): 
     ),
   ]);
   if (settlement) return "settlement";
-  if (shopping) return "shopping";
   if (installment) return "debt_installment";
   return null;
 }
@@ -373,8 +370,7 @@ export function canManageTransaction(userId: string, transaction: { accountType:
   return transaction.accountType === "joint" || transaction.createdBy === userId;
 }
 
-// A mesma regra pra um lançamento ligado (item da lista de compras,
-// contribuição de meta) mexido dentro de uma transação do Firestore. Lê antes
+// A mesma regra pra um lançamento ligado (contribuição de meta) mexido dentro de uma transação do Firestore. Lê antes
 // de qualquer escrita, como o Firestore exige.
 export async function assertCanManageLinked(
   t: FirebaseFirestore.Transaction,
@@ -413,7 +409,7 @@ export class InvalidBulkDeleteError extends Error {}
 // Excluir vários de uma vez (um dia inteiro, ou os selecionados no
 // relatório). Mesmas regras do excluir um por um: só o que a pessoa pode
 // mexer, e nunca transferência (cartão garantido, empréstimo) nem lançamento
-// criado por outra tela (fatura paga, parcela, reembolso, lista de compras) --
+// criado por outra tela (fatura paga, parcela, reembolso) --
 // esses voltam em `skipped`, com o motivo, e o resto é apagado.
 export async function deleteTransactionsForUser(
   userId: string,
@@ -455,8 +451,8 @@ export class InvalidSettlementAmountError extends Error {}
 // dinheiro: cria uma receita de verdade com o que o(s) outro(s) membro(s)
 // devolveu(ram) (um Pix, dinheiro...) na mesma conta do gasto original, pra
 // o Painel e o saldo refletirem também, e não só uma etiqueta "ninguém deve
-// mais". Mesmo padrão de lançamento ligado das dívidas, cartões e lista de
-// compras: o settlementTransactionId no gasto original aponta pra ela, e
+// mais". Mesmo padrão de lançamento ligado das dívidas e dos
+// cartões: o settlementTransactionId no gasto original aponta pra ela, e
 // reabrir ("em aberto" de novo) apaga -- o status da divisão e essa receita
 // sempre andam juntos.
 export async function setSplitSettledForUser(

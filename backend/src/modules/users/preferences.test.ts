@@ -2,7 +2,7 @@
 import type { Request, Response } from "express";
 import { describe, expect, it } from "vitest";
 import { createTestGroup } from "../../test-helpers";
-import { defaultModules, parsePreferencesBody } from "./preferences";
+import { defaultModules, parsePreferencesBody, preferencesFromStored } from "./preferences";
 import { patchPreferenceModulesHandler, putPreferencesHandler, toPublicUser } from "./users.controller";
 import { findUserById } from "./users.repository";
 
@@ -45,22 +45,18 @@ describe("defaultModules", () => {
       investments: false,
       debts: false,
       loans: false,
-      shopping: false,
       sheet: false,
     });
   });
 
   it("guardar dinheiro liga metas e investimentos; dívidas liga dívidas e empréstimos", () => {
     const saving = defaultModules("friends", ["saving"]);
-    expect(saving).toMatchObject({ goals: true, investments: true, debts: false, loans: false, shopping: false });
+    expect(saving).toMatchObject({ goals: true, investments: true, debts: false, loans: false });
     const debts = defaultModules("solo", ["debts"]);
     expect(debts).toMatchObject({ goals: false, investments: false, debts: true, loans: true });
   });
 
-  it("lista de compras só pra casal", () => {
-    expect(defaultModules("couple", []).shopping).toBe(true);
-    expect(defaultModules("friends", []).shopping).toBe(false);
-    expect(defaultModules("solo", ["split", "saving", "debts"]).shopping).toBe(false);
+  it("tudo marcado: tudo ligado, menos a Planilha", () => {
     expect(defaultModules("couple", ["split", "saving", "debts"])).toEqual({
       cards: true,
       payables: true,
@@ -69,7 +65,6 @@ describe("defaultModules", () => {
       investments: true,
       debts: true,
       loans: true,
-      shopping: true,
       sheet: false,
     });
   });
@@ -77,11 +72,21 @@ describe("defaultModules", () => {
 
 describe("parsePreferencesBody", () => {
   it("modules parcial completa com o padrão", () => {
-    expect(parsePreferencesBody({ usage: "solo", goals: [], modules: { shopping: true, cards: false } }).modules).toEqual({
+    expect(parsePreferencesBody({ usage: "solo", goals: [], modules: { loans: true, cards: false } }).modules).toEqual({
       ...defaultModules("solo", []),
-      shopping: true,
+      loans: true,
       cards: false,
     });
+  });
+
+  it("ignora a Lista de compras, que saiu do app (pedido de app antigo ou preferência gravada)", () => {
+    expect(parsePreferencesBody({ usage: "couple", goals: [], modules: { shopping: true, cards: false } }).modules).toEqual({
+      ...defaultModules("couple", []),
+      cards: false,
+    });
+    expect(preferencesFromStored({ usage: "couple", goals: [], modules: { shopping: true } })?.modules).toEqual(
+      defaultModules("couple", [])
+    );
   });
 
   it("recusa uso, objetivo e módulo desconhecidos, objetivo repetido e valor não booleano", () => {

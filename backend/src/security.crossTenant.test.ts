@@ -3,7 +3,6 @@ import { createTestGroup, todayISO } from "./test-helpers";
 import { createTransaction, deleteTransactionForUser, updateTransactionForUser } from "./modules/transactions/transactions.service";
 import { findTransactionById } from "./modules/transactions/transactions.repository";
 import { createGoal, moveGoalMoney, removeGoal } from "./modules/goals/goals.service";
-import { addItem, removeItem, uncheckItem } from "./modules/shopping/shopping.service";
 import { createDebt, removeDebt } from "./modules/debts/debts.service";
 import { createCard, removeCard, getStatement, addPurchase } from "./modules/cards/cards.service";
 import { createLoan, removeLoan, addRepayment } from "./modules/loans/loans.service";
@@ -36,7 +35,6 @@ describe("segurança: um grupo não mexe nos dados de outro", () => {
       splitType: "none",
     });
     const goal = await createGoal(a, { name: "Viagem", emoji: null, photoDataUrl: null, targetAmount: 5000, deadline: null });
-    const item = await addItem(a, "Arroz");
     const debt = await createDebt(a, {
       name: "Carro",
       description: null,
@@ -72,8 +70,6 @@ describe("segurança: um grupo não mexe nos dados de outro", () => {
       ["apagar lançamento", () => deleteTransactionForUser(x, tx.id)],
       ["aportar em meta", () => moveGoalMoney(x, goal.id, { direction: "deposit", amount: 10 })],
       ["apagar meta", () => removeGoal(x, goal.id)],
-      ["desmarcar compra", () => uncheckItem(x, item.id)],
-      ["apagar compra", () => removeItem(x, item.id)],
       ["apagar dívida", () => removeDebt(x, debt.id)],
       ["ver fatura do cartão", () => getStatement(x, card.id)],
       ["lançar no cartão", () => addPurchase(x, card.id, { description: "hack", amount: 1, purchasedAt: todayISO(), installments: 1 } as never)],

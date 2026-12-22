@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { ParOverview } from "../components/ParOverview";
+import { BudgetLine } from "../components/BudgetLine";
+import { CategoryDonutCard, type DonutSlice } from "../components/DashboardV2";
+import { ParGoals, ParHero } from "../components/ParOverview";
+import { Sheet } from "../components/Sheet";
 import { EditTransactionModal } from "../components/EditTransactionModal";
 import { SplitStatusPill } from "../components/SplitStatusPill";
-import { SplitSummary } from "../components/SplitSummary";
 import { AppLayout } from "../layouts/AppLayout";
-import { personColor, personTint } from "../utils/categoryColor";
+import { personColor } from "../utils/categoryColor";
 import { currentMonthParam, formatCurrency, parseLocalDate } from "../utils/format";
 import { cancelDeferred, isDeferredPending, scheduleDeferred } from "../utils/deferredDelete";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
@@ -88,6 +90,11 @@ interface SummaryResponse {
   byCategory: CategorySummaryRow[];
 }
 
+// Quantos lançamentos aparecem antes do "Ver mais".
+const SHOWN_FIRST = 5;
+
+const dayMonth = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+
 interface BudgetResponse {
   budget: { capAmount: string } | null;
   spent: number;
@@ -118,6 +125,11 @@ export function ParPage() {
   );
   const [isLoading, setIsLoading] = useState(!group);
   const [editingTx, setEditingTx] = useState<TransactionListRow | null>(null);
+  // As folhas que abrem por cima: um lançamento, os gastos de uma categoria e o acerto.
+  const [openTxId, setOpenTxId] = useState<string | null>(null);
+  const [slice, setSlice] = useState<DonutSlice | null>(null);
+  const [isSettling, setIsSettling] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [leavingIds, setLeavingIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
 
@@ -254,217 +266,266 @@ export function ParPage() {
     return group?.members.find((m) => m.id === userId)?.displayName ?? "Alguém do grupo";
   }
 
-  function memberInitial(userId: string) {
-    const realName =
-      userId === user?.id
-        ? user?.displayName
-        : group?.members.find((m) => m.id === userId)?.displayName;
-    return (realName?.charAt(0) ?? "?").toUpperCase();
-  }
-
   const spentByUser = (userId: string | undefined) =>
     userId ? summary?.byPayer.find((row) => row.payerId === userId)?.total ?? "0" : "0";
 
   const cap = budget?.budget ? Number(budget.budget.capAmount) : null;
   const spent = budget?.spent ?? 0;
-  const rawPercent = cap ? Math.round((spent / cap) * 100) : 0;
-  const budgetPercent = Math.min(100, rawPercent);
-  const budgetSeverity = rawPercent >= 100 ? "over" : rawPercent >= 80 ? "warning" : "";
+
+  const payers = orderedMembers.map((member, index) => ({
+    ...member,
+    total: Number(spentByUser(member.id)),
+    color: personColor(index),
+  }));
+  const paidTotal = payers.reduce((sum, payer) => sum + payer.total, 0);
+  const isGroup = orderedMembers.length > 1;
+
+  const categories = (summary?.byCategory ?? []).map((row) => ({ name: row.categoryName ?? "Sem categoria", total: Number(row.total) }));
+  const balances = balance?.balances ?? [];
+  const openTx = transactions?.find((tx) => tx.id === openTxId) ?? null;
+  const openSplits = transactions?.filter((tx) => tx.splitType === "equal" && !tx.isSettled) ?? [];
+  const isSpend = (tx: TransactionListRow) =>
+    tx.transactionType === "expense" && !tx.transferKind && !tx.securedCardId && !tx.loanId && tx.occurredAt.startsWith(currentMonthParam());
+  const sliceRows = slice ? (transactions ?? []).filter((tx) => isSpend(tx) && slice.names.includes(tx.categoryName ?? "Sem categoria")) : [];
+
+  function settleText(row: BalanceRow) {
+    if (row.fromUserId === user?.id) return `Você deve pra ${memberName(row.toUserId)}`;
+    if (row.toUserId === user?.id) return `${memberName(row.fromUserId)} te deve`;
+    return `${memberName(row.fromUserId)} deve pra ${memberName(row.toUserId)}`;
+  }
+
+  function pill(tx: TransactionListRow) {
+    return (
+      <SplitStatusPill
+        token={token}
+        transactionId={tx.id}
+        totalAmount={Number(tx.amount)}
+        isSettled={tx.isSettled}
+        onOptimisticChange={(next) => setTransactionSettled(tx.id, next)}
+        onSettled={() => load()}
+        onError={(message) => {
+          // O aviso fica na tela, atrás da folha: fecha pra ele aparecer.
+          setIsSettling(false);
+          setOpenTxId(null);
+          setError(message);
+        }}
+      />
+    );
+  }
+
+  function signed(tx: TransactionListRow) {
+    return `${tx.transactionType === "income" ? "+" : "-"}${formatCurrency(Number(tx.amount))}`;
+  }
+
+  // Linha simples: tocar abre o lançamento, com o que dá pra fazer com ele.
+  function row(tx: TransactionListRow) {
+    return (
+      <li key={tx.id} className={leavingIds.has(tx.id) ? "is-leaving" : undefined}>
+        <button
+          type="button"
+          className="ui-row"
+          onClick={() => {
+            setSlice(null);
+            setOpenTxId(tx.id);
+          }}
+        >
+          <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
+          <span className="ui-row-text">
+            <strong>{tx.description}</strong>
+            <small>
+              {memberName(tx.payerId)}, {dayMonth(tx.occurredAt)}
+            </small>
+          </span>
+          <b className={tx.transactionType === "income" ? "is-income" : undefined}>{signed(tx)}</b>
+        </button>
+      </li>
+    );
+  }
+
+  // Fecha a folha antes de pedir a confirmação ou abrir a edição.
+  function act(action: () => void) {
+    setOpenTxId(null);
+    action();
+  }
 
   return (
     <AppLayout wide>
       <div className="page-stack ui-stack">
+        <ParHero jointBalance={jointAccount?.balance ?? 0}>
+          {isGroup &&
+            balance &&
+            (balances.length === 0 ? (
+              <p className="arc-hero-pill">
+                <Icon name="check" />
+                <span>Tudo acertado. Ninguém deve nada.</span>
+              </p>
+            ) : (
+              balances.map((item) => (
+                <button key={`${item.fromUserId}_${item.toUserId}`} type="button" className="arc-hero-pill" onClick={() => setIsSettling(true)}>
+                  <Icon name="users" />
+                  <span>
+                    <span>{settleText(item)}</span> <b>{formatCurrency(item.amount)}</b>
+                  </span>
+                  <Icon name="chevron" className="icon is-right" />
+                </button>
+              ))
+            ))}
+        </ParHero>
         {isLoading && <p className="refresh-note">Atualizando...</p>}
-        <div className="ui-page-head">
-          <div>
-          <div className="par-title-row">
-            <h1>Painel do casal</h1>
-            <div className="par-avatars">
-              {orderedMembers.map((member, index) => (
-                <span
-                  key={member.id}
-                  className="identity-avatar"
-                  title={member.displayName}
-                  aria-label={member.displayName}
-                  style={{
-                    ["--identity-avatar-color" as string]: personColor(index),
-                    ["--identity-avatar-bg" as string]: personTint(personColor(index)),
-                  }}
-                >
-                  {memberInitial(member.id)}
-                </span>
-              ))}
-            </div>
-          </div>
-          <p>O que é de vocês dois. O pessoal continua só seu.</p>
-          </div>
-        </div>
-
-        <ParOverview
-          jointBalance={jointAccount?.balance ?? 0}
-          categories={(summary?.byCategory ?? []).map((row) => ({ name: row.categoryName ?? "Sem categoria", total: Number(row.total) }))}
-          categoriesTotal={(summary?.byCategory ?? []).reduce((sum, row) => sum + Number(row.total), 0)}
-        />
-
-        {orderedMembers.length > 1 && (
-          <SplitSummary
-            payers={orderedMembers.map((member, index) => ({
-              ...member,
-              total: Number(spentByUser(member.id)),
-              color: personColor(index),
-            }))}
-            accountName={jointAccount?.name ?? "conta conjunta"}
-            currentUserId={user?.id}
-            memberName={memberName}
-          />
+        {error && (
+          <p className="alert" role="alert">
+            {error}
+          </p>
         )}
 
-        {orderedMembers.length > 1 && (
-          <div className="card">
-            <p className="card-title">Quem ainda te deve</p>
-            <p className="card-subtitle">Marque como pago quando acertarem.</p>
-            {!balance || balance.balances.length === 0 ? (
-              <p className="empty-state">Tudo acertado. Ninguém deve nada.</p>
-            ) : (
-              <ul className="settle-list">
-                {balance.balances.map((row) => (
-                  <li key={`${row.fromUserId}_${row.toUserId}`} className="settle-row">
-                    <span className="settle-amount">{formatCurrency(row.amount)}</span>
-                    <span className="settle-text">
-                      {row.fromUserId === user?.id
-                        ? `Você deve pra ${memberName(row.toUserId)}`
-                        : row.toUserId === user?.id
-                          ? `${memberName(row.fromUserId)} te deve`
-                          : `${memberName(row.fromUserId)} deve pra ${memberName(row.toUserId)}`}
-                    </span>
+        {isGroup && paidTotal > 0 && (
+          <section className="ui-sec" aria-label="Quem pagou o quê">
+            <div className="ui-sec-head">
+              <h2>Quem pagou este mês</h2>
+            </div>
+            <div className="card">
+              <ul className="ui-payers">
+                {payers.map((payer) => (
+                  <li key={payer.id}>
+                    <small>
+                      <i style={{ background: payer.color }} />
+                      {payer.displayName}
+                    </small>
+                    <strong>{formatCurrency(payer.total)}</strong>
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
+              <div className="split-bar" aria-hidden="true">
+                {payers
+                  .filter((payer) => payer.total > 0)
+                  .map((payer) => (
+                    <span key={payer.id} style={{ flexGrow: payer.total, background: payer.color }} />
+                  ))}
+              </div>
+            </div>
+          </section>
         )}
 
-        <div className="card budget-card">
-          <div className="budget-header">
-            <p className="card-title">Orçamento do mês</p>
-            {cap ? (
-              <span className="budget-amounts">
-                {formatCurrency(spent)} / {formatCurrency(cap)}
-              </span>
-            ) : (
-              <Link to="/account" className="link">
-                Definir teto
-              </Link>
-            )}
+        <section className="ui-sec" aria-label="Gastos do mês">
+          <div className="ui-sec-head">
+            <h2>Gastos do mês</h2>
           </div>
-          {cap && (
-            <>
-              <div className="progress-track">
-                <div
-                  className={`progress-fill${budgetSeverity ? ` ${budgetSeverity}` : ""}`}
-                  style={{ width: `${budgetPercent}%` }}
-                />
-              </div>
-              {budgetSeverity && (
-                <p className={`budget-status ${budgetSeverity}`}>
-                  {budgetSeverity === "over" ? "Passou do orçamento" : "Perto do limite"}
-                </p>
-              )}
-            </>
-          )}
-        </div>
+          <CategoryDonutCard rows={categories} total={categories.reduce((sum, item) => sum + item.total, 0)} onPick={setSlice}>
+            <BudgetLine cap={cap} spent={spent} />
+          </CategoryDonutCard>
+        </section>
 
+        <ParGoals />
 
-        <div className="card">
-          <div className="section-header">
-            <p className="card-title">Gastos de vocês</p>
-            <Link to="/transactions/new" className="link">
-              + Lançar aqui
+        <section className="ui-sec" aria-label="Últimos lançamentos">
+          <div className="ui-sec-head">
+            <h2>Últimos lançamentos</h2>
+            <Link to="/transactions/new">
+              <Icon name="plus" /> Lançar
             </Link>
           </div>
-          {error && (
-            <p className="alert" role="alert">
-              {error}
-            </p>
-          )}
-          {transactions && transactions.length === 0 && (
-            <EmptyState
-              art="heart"
-              action={
-                <Link to="/transactions/new" className="btn btn-primary btn-sm">
-                  Lançar um gasto
-                </Link>
-              }
-            >
-              Nada lançado ainda. Lancem o primeiro gasto juntos.
-            </EmptyState>
-          )}
-          <ul className="transaction-list">
-            {transactions?.map((tx) => (
-              <li key={tx.id} className={`transaction-row${leavingIds.has(tx.id) ? " is-leaving" : ""}`}>
-                <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
-                <div className="transaction-info">
-                  <span className="transaction-desc">
-                    <span className="text-truncate">{tx.description}</span>
-                  </span>
-                  <span className="transaction-meta">
-                    <span className="text-truncate">
-                      {memberName(tx.payerId)} · {tx.categoryName ?? "Sem categoria"}
-                      {tx.paymentMethod && ` · ${paymentMethodLabel(tx.paymentMethod)}`} ·{" "}
-                      {parseLocalDate(tx.occurredAt).toLocaleDateString("pt-BR")}
-                    </span>
-                    {tx.splitType === "equal" && (
-                      <SplitStatusPill
-                        token={token}
-                        transactionId={tx.id}
-                        totalAmount={Number(tx.amount)}
-                        isSettled={tx.isSettled}
-                        onOptimisticChange={(next) => setTransactionSettled(tx.id, next)}
-                        onSettled={() => load()}
-                        onError={(message) => setError(message)}
-                      />
-                    )}
-                  </span>
-                </div>
-                <span className={`transaction-amount ${tx.transactionType}`}>
-                  {tx.transactionType === "income" ? "+" : "-"}
-                  {formatCurrency(Number(tx.amount))}
-                </span>
-                {(!isReadOnlyRow(tx) || canMoveAccount(tx) || canDeleteSecuredTransfer(tx)) && (
-                  <div className="transaction-row-actions">
-                    {canMoveAccount(tx) && (
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        title="Passar pra minha conta"
-                        aria-label="Passar pra minha conta"
-                        onClick={() => handleMoveToPersonal(tx)}
-                      >
-                        <Icon name="user" />
-                      </button>
-                    )}
-                    {!isReadOnlyRow(tx) && (
-                    <button type="button" className="btn-icon" title="Editar" onClick={() => setEditingTx(tx)}>
-                      <Icon name="pencil" />
-                    </button>
-                    )}
-                    {((!isReadOnlyRow(tx) && canDeleteFromStatement(tx)) || canDeleteSecuredTransfer(tx)) && (
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        title="Excluir"
-                        onClick={() => handleDelete(tx)}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
+          <div className="card">
+            {transactions && transactions.length === 0 && (
+              <EmptyState
+                art="heart"
+                action={
+                  <Link to="/transactions/new" className="btn btn-primary btn-sm">
+                    Lançar um gasto
+                  </Link>
+                }
+              >
+                Nada lançado ainda. Lancem o primeiro gasto juntos.
+              </EmptyState>
+            )}
+            <ul className="ui-rows">{(showAll ? transactions : transactions?.slice(0, SHOWN_FIRST))?.map(row)}</ul>
+            {!showAll && transactions && transactions.length > SHOWN_FIRST && (
+              <button type="button" className="ui-more" onClick={() => setShowAll(true)}>
+                Ver mais {transactions.length - SHOWN_FIRST}
+              </button>
+            )}
+          </div>
+        </section>
       </div>
+
+      {slice && (
+        <Sheet onClose={() => setSlice(null)} labelledBy="slice-title">
+          <div className="ui-detail">
+            <h2 id="slice-title">{slice.name}</h2>
+            <strong className="ui-detail-value">{formatCurrency(slice.total)}</strong>
+            <ul className="ui-rows">{sliceRows.map(row)}</ul>
+            <Link to="/transacoes" className="ui-more">
+              Ver tudo em Transações
+            </Link>
+          </div>
+        </Sheet>
+      )}
+
+      {isSettling && (
+        <Sheet onClose={() => setIsSettling(false)} labelledBy="settle-title">
+          <div className="ui-detail">
+            <h2 id="settle-title">Acerto entre vocês</h2>
+            {balances.length === 0 ? (
+              <p>Tudo acertado.</p>
+            ) : (
+              balances.map((item) => (
+                <p key={`${item.fromUserId}_${item.toUserId}`}>
+                  {settleText(item)} <b>{formatCurrency(item.amount)}</b>
+                </p>
+              ))
+            )}
+            <p className="ui-muted">Toque em “Em aberto” quando acertarem o gasto.</p>
+            <ul className="ui-rows">
+              {openSplits.map((tx) => (
+                <li key={tx.id} className="ui-row">
+                  <span className="ui-row-text">
+                    <strong>{tx.description}</strong>
+                    <small>
+                      {memberName(tx.payerId)} pagou {formatCurrency(Number(tx.amount))}, {dayMonth(tx.occurredAt)}
+                    </small>
+                  </span>
+                  {pill(tx)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Sheet>
+      )}
+
+      {openTx && (
+        <Sheet onClose={() => setOpenTxId(null)} labelledBy="tx-title">
+          <div className="ui-detail">
+            <h2 id="tx-title">{openTx.description}</h2>
+            <strong className="ui-detail-value">{signed(openTx)}</strong>
+            <p className="ui-muted">
+              {memberName(openTx.payerId)}, {dayMonth(openTx.occurredAt)}. {openTx.categoryName ?? "Sem categoria"}
+              {openTx.paymentMethod && `, ${paymentMethodLabel(openTx.paymentMethod)}`}.
+            </p>
+            {openTx.splitType === "equal" && (
+              <p className="ui-detail-split">
+                <span>Dividido entre vocês</span>
+                {pill(openTx)}
+              </p>
+            )}
+            <div className="ui-actions">
+              {!isReadOnlyRow(openTx) && (
+                <button type="button" onClick={() => act(() => setEditingTx(openTx))}>
+                  <Icon name="pencil" /> Editar
+                </button>
+              )}
+              {canMoveAccount(openTx) && (
+                <button type="button" onClick={() => act(() => void handleMoveToPersonal(openTx))}>
+                  <Icon name="user" /> Passar pra minha conta
+                </button>
+              )}
+              {((!isReadOnlyRow(openTx) && canDeleteFromStatement(openTx)) || canDeleteSecuredTransfer(openTx)) && (
+                <button type="button" className="is-danger" onClick={() => act(() => void handleDelete(openTx))}>
+                  <Icon name="trash" /> Excluir
+                </button>
+              )}
+            </div>
+          </div>
+        </Sheet>
+      )}
 
       {editingTx && (
         <EditTransactionModal

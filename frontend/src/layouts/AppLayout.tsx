@@ -23,6 +23,7 @@ import { BILLS_TABS } from "../components/BillsTabs";
 import { FeedbackChat, useFeedbackUnread } from "../components/FeedbackChat";
 import { useSwipeDownToClose } from "../hooks/useSwipeDownToClose";
 import { useTheme } from "../hooks/useTheme";
+import { useScrollReveal } from "../hooks/useScrollReveal";
 import { useModules } from "../hooks/useModules";
 import type { ModuleKey } from "../utils/preferences";
 
@@ -49,19 +50,17 @@ const NAV_ITEMS: (NavItem & { couple?: boolean; solo?: boolean })[] = [
   { to: "/reports", label: "Análises", icon: "chart", module: "reports" },
   { to: "/par", label: "Par", icon: "heart", couple: true },
   { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
-  { to: "/shopping", label: "Lista de compras", icon: "cart", couple: true, module: "shopping" },
   { to: "/account", label: "Conta e grupo", icon: "sliders" },
 ];
 
 // Celular: Painel · Par · [+] · Contas · Mais. Todo o resto fica na folha
 // "Mais", então qualquer tela está a no máximo dois toques.
-const MORE_TILES: (NavItem & { couple?: boolean })[] = [
+const MORE_TILES: (NavItem & { couple?: boolean; tone?: "good" | "warn" | "violet" })[] = [
   { to: "/transacoes", label: "Transações", icon: "repeat" },
-  { to: "/orcamento", label: "Orçamento", icon: "coin" },
-  { to: "/reports", label: "Análises", icon: "chart", couple: true, module: "reports" },
+  { to: "/orcamento", label: "Orçamento", icon: "coin", tone: "good" },
+  { to: "/reports", label: "Análises", icon: "chart", couple: true, module: "reports", tone: "violet" },
   { to: "/planilha", label: "Planilha", icon: "file", module: "sheet" },
-  { to: "/goals", label: "Metas", icon: "target", module: "goals" },
-  { to: "/shopping", label: "Compras", icon: "cart", couple: true, module: "shopping" },
+  { to: "/goals", label: "Metas", icon: "target", module: "goals", tone: "warn" },
 ];
 
 const BILLS_PATHS = [...BILLS_TABS.map((tab) => tab.to), "/debts", "/recurring-bills"];
@@ -69,8 +68,8 @@ const INVITE_PATH = "/account#convite";
 // Cotações (Investimentos) saiu do menu mas a tela continua, pelo link em Metas.
 const MORE_PATHS = [...MORE_TILES.map((tile) => tile.to), "/investments", "/account", "/admin"];
 
-// Par e Lista de compras são coisa de casal: quem usa sozinho não vê no menu
-// (as telas continuam existindo) e vê "Convidar meu par" no lugar. Guarda a
+// Par é coisa de casal: quem usa sozinho não vê no menu
+// (a tela continua existindo) e vê "Convidar meu par" no lugar. Guarda a
 // resposta pra não piscar a cada troca de tela.
 const coupleCache = new Map<string, boolean>();
 
@@ -107,6 +106,8 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [isLaunchOpen, setIsLaunchOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useScrollReveal(mainRef);
   const moreSheetRef = useRef<HTMLDivElement>(null);
   useSwipeDownToClose(moreSheetRef, () => setIsMoreOpen(false), isMoreOpen);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -212,7 +213,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
   return (
     <div className="app-shell-nav has-topnav">
       <header className="app-mobile-topbar">
-        <Brand animated />
+        <Brand />
         <AppVersion />
         <GroupSwitcher className="group-switcher-topbar" />
         <NotificationBell className="topbar-bell" />
@@ -227,7 +228,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
       </header>
 
       <header className="app-topnav">
-        <Brand animated />
+        <Brand />
         <AppVersion />
         <GroupSwitcher className="group-switcher-topnav" />
         <nav className="app-topnav-links" aria-label="Menu principal">
@@ -353,7 +354,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
       </header>
 
       {isProfileOpen && <ProfileSettingsModal onClose={() => setIsProfileOpen(false)} />}
-      <main className={`app-main${wide ? " app-main-wide" : ""}`}>
+      <main ref={mainRef} className={`app-main${wide ? " app-main-wide" : ""}`}>
         {user?.maintenance && (
           <p className="maintenance-banner" role="status">
             <Icon name="wrench" className="icon" />
@@ -404,7 +405,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
           aria-expanded={isMoreOpen}
         >
           <span className="app-bottom-nav-icon">
-            <Icon name="more" />
+            <Icon name="grid" />
             {feedbackUnread > 0 && <span className="nav-dot" aria-label="Nova resposta" />}
           </span>
           Mais
@@ -422,13 +423,14 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
             onClick={(event) => event.stopPropagation()}
           >
             <span className="more-sheet-handle" data-swipe-handle aria-hidden="true" />
-            <div className="more-sheet-user">
+            <button type="button" className="more-sheet-user" onClick={() => fromSheet(() => setIsProfileOpen(true))}>
               <Avatar photoDataUrl={user?.photoDataUrl} name={user?.displayName} />
-              <div className="more-sheet-user-text">
+              <span className="more-sheet-user-text">
                 <strong className="text-truncate">{user?.displayName}</strong>
-                <span className="text-truncate">{user?.email}</span>
-              </div>
-            </div>
+                <span>Editar perfil</span>
+              </span>
+              <Icon name="chevron" className="icon is-right" />
+            </button>
 
             <div className="more-sheet-tiles">
               {MORE_TILES.filter(showItem).map((tile) => (
@@ -437,13 +439,13 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
                   to={tile.to}
                   className={`more-sheet-tile${location.pathname === tile.to ? " active" : ""}`}
                 >
-                  <span className="more-sheet-tile-icon"><Icon name={tile.icon} /></span>
+                  <span className={`more-sheet-tile-icon ui-chip-icon${tile.tone ? ` is-${tile.tone}` : ""}`}><Icon name={tile.icon} /></span>
                   {tile.label}
                 </Link>
               ))}
               {isSolo && (
                 <Link to={INVITE_PATH} className="more-sheet-tile">
-                  <span className="more-sheet-tile-icon"><Icon name="user" /></span>
+                  <span className="more-sheet-tile-icon ui-chip-icon is-violet"><Icon name="user" /></span>
                   Convidar par
                 </Link>
               )}
@@ -454,10 +456,6 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
                 <Icon name="sliders" />
                 <span>Conta e grupo</span>
               </Link>
-              <button type="button" className="more-sheet-row" onClick={() => fromSheet(() => setIsProfileOpen(true))}>
-                <Icon name="user" />
-                <span>Editar perfil</span>
-              </button>
               <button type="button" className="more-sheet-row" onClick={() => fromSheet(() => setIsAssistantOpen(true))}>
                 <Icon name="spark" />
                 <span>Assistente do mês</span>

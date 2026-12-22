@@ -80,7 +80,7 @@ export function EditTransactionModal({
 
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Fatura paga, parcela, reembolso, lista de compras: aqui só nome,
+  // Fatura paga, parcela, reembolso: aqui só nome,
   // categoria e forma de pagamento.
   const locked = isLinkedTransaction(transaction);
 

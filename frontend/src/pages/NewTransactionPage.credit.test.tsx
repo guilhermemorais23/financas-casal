@@ -45,6 +45,7 @@ describe("crédito no Lançar", () => {
     await screen.getByLabelText("Valor (R$)").fill("55,90");
     await screen.getByLabelText("Com o quê").fill("Streaming");
     await screen.getByRole("button", { name: "Crédito" }).click();
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByRole("button", { name: "Recorrente" }).click();
     await expect.element(screen.getByLabelText("Parcelas")).not.toBeInTheDocument();
     await screen.getByLabelText("Repetir por quantos meses").fill("6");

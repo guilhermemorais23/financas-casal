@@ -36,8 +36,7 @@ export function LoadingScreen({ label = "Carregando..." }: { label?: string }) {
   return (
     <div className="loading-page" role="status" aria-live="polite">
       <div className="loading-page-inner">
-        <BrandMark size={40} />
-        <Spinner className="spinner-lg" />
+        <BrandMark size={64} />
         <span>{label}</span>
         <SlowServerHint active />
       </div>

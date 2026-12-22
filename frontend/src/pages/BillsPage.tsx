@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { BillsTabs } from "../components/BillsTabs";
+import { ArcHero } from "../components/ArcHero";
 import { Icon, type IconName } from "../components/Icon";
+import { Sheet } from "../components/Sheet";
 import { PageSkeleton } from "../components/Skeleton";
 import { useToast } from "../components/ToastProvider";
 import { AppLayout } from "../layouts/AppLayout";
@@ -13,9 +14,8 @@ import { PayBillSheet, type BillReminder } from "../components/BillReminders";
 import { useModules } from "../hooks/useModules";
 import { EmptyState } from "../components/EmptyState";
 import type { ModuleKey } from "../utils/preferences";
-import { Kpi } from "../components/DashboardV2";
 import { CardPaySheet } from "../components/CardPaySheet";
-import { CardTiles } from "../components/CardTiles";
+import { CARD_COLOR_STYLES, guessColor, type CardColor } from "../components/CardTiles";
 
 type BillKind = "card" | "debt" | "recurring";
 
@@ -36,7 +36,7 @@ interface BillItem {
   amountMode?: "fixed" | "estimate" | "unknown";
   lastPaidAmount?: number | null;
   link: string;
-  card?: { closingDay: number; limitFree: number | null; ownerUserId?: string | null; name?: string };
+  card?: { closingDay: number; limitFree: number | null; ownerUserId?: string | null; name?: string; color?: CardColor | null };
   debt?: { installmentNumber: number; installmentsCount: number; paidCount: number; remainingAmount: number };
 }
 
@@ -56,32 +56,20 @@ interface BillsOverview {
   summary: { toPay: number; overdueCount: number; dueSoonCount: number };
 }
 
-type Filter = "all" | BillKind | "loans";
+const KIND_ICON: Record<BillKind, IconName> = { card: "card", debt: "file", recurring: "repeat" };
 
-const KIND: Record<BillKind, { label: string; icon: IconName }> = {
-  card: { label: "Cartão", icon: "receipt" },
-  debt: { label: "Parcelada", icon: "file" },
-  recurring: { label: "Conta fixa", icon: "repeat" },
-};
-
-// Filtro (e atalho de "Adicionar") de função desligada não aparece.
-const FILTERS: [Filter, string, ModuleKey | null][] = [
-  ["all", "Tudo", null],
-  ["card", "Cartões", "cards"],
-  ["recurring", "Fixas", "payables"],
-  ["debt", "Parceladas", "debts"],
-  ["loans", "Empréstimos", "loans"],
-];
+// Quantas contas aparecem antes do "Ver mais".
+const SHOWN_FIRST = 5;
 
 const shortDate = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
-function dueText(item: BillItem): { text: string; tone: "late" | "soon" | "" } {
+function dueText(item: BillItem): { text: string; tone: "is-late" | "is-soon" | "" } {
   if (item.dueDate === null || item.daysUntil === null) return { text: "Sem dia de vencimento", tone: "" };
   const n = item.daysUntil;
-  if (n < 0) return { text: `Venceu ${shortDate(item.dueDate)}`, tone: "late" };
-  if (n === 0) return { text: "Vence hoje", tone: "soon" };
-  if (n === 1) return { text: "Vence amanhã", tone: "soon" };
-  if (n <= 7) return { text: `Vence em ${n} dias`, tone: "soon" };
+  if (n < 0) return { text: `Venceu ${shortDate(item.dueDate)}`, tone: "is-late" };
+  if (n === 0) return { text: "Vence hoje", tone: "is-soon" };
+  if (n === 1) return { text: "Vence amanhã", tone: "is-soon" };
+  if (n <= 7) return { text: `Vence em ${n} dias`, tone: "is-soon" };
   return { text: `Vence ${shortDate(item.dueDate)}`, tone: "" };
 }
 
@@ -110,9 +98,12 @@ function amountLabel(item: BillItem): string {
   return `${!item.isPaid && item.amountMode === "estimate" ? "≈ " : ""}${formatCurrency(item.amount)}`;
 }
 
-// Contas: tudo que tem que pagar numa lista só, pelo que vence primeiro --
-// faturas, parcelas e contas fixas juntas, com o pagar a um toque. As telas
-// de cada tipo continuam (tocar num item abre os detalhes).
+const sum = (items: BillItem[]) => items.reduce((total, item) => total + item.amount, 0);
+
+// Contas, no desenho do Painel: em cima, quanto falta pagar e quanto disso é
+// pra já; embaixo, uma lista só pelo que vence primeiro. Tocar numa conta abre
+// os detalhes e o Pagar. Cartões, contas fixas, parceladas e empréstimos têm
+// cada um a sua tela, no "Por tipo".
 export function BillsPage() {
   const { token, user } = useAuth();
   const moduleOn = useModules();
@@ -120,9 +111,10 @@ export function BillsPage() {
   const cacheKey = `bills:${user?.id}`;
   const [data, setData] = useState<BillsOverview | null>(() => readCache<BillsOverview>(cacheKey));
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [showPaid, setShowPaid] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [payingBill, setPayingBill] = useState<BillReminder | null>(null);
   // Fatura de cartão: abre o pagar (tudo ou uma parte).
@@ -190,240 +182,263 @@ export function BillsPage() {
 
   const view = useMemo(() => {
     if (!data) return null;
-    const pick = (item: BillItem) => filter === "all" || filter === item.kind;
-    const open = data.items.filter((item) => pick(item) && !item.isPaid);
-    return {
-      late: open.filter((item) => item.daysUntil !== null && item.daysUntil < 0),
-      week: open.filter((item) => item.daysUntil !== null && item.daysUntil >= 0 && item.daysUntil <= 7),
-      later: open.filter((item) => item.daysUntil === null || item.daysUntil > 7),
-      paid: data.items.filter((item) => pick(item) && item.isPaid),
-    };
-  }, [data, filter]);
+    const open = data.items
+      .filter((item) => !item.isPaid)
+      .sort((a, b) => (a.daysUntil ?? Infinity) - (b.daysUntil ?? Infinity) || a.title.localeCompare(b.title));
+    const late = open.filter((item) => item.daysUntil !== null && item.daysUntil < 0);
+    const week = open.filter((item) => item.daysUntil !== null && item.daysUntil >= 0 && item.daysUntil <= 7);
+    const later = open.filter((item) => item.daysUntil === null || item.daysUntil > 7);
+    return { open, late, week, later, paid: data.items.filter((item) => item.isPaid) };
+  }, [data]);
+
+  const opened = data?.items.find((item) => item.id === openId) ?? null;
+  const loans = data?.loans ?? [];
+  const nothing = !!data && data.items.length === 0 && loans.length === 0;
 
   function row(item: BillItem) {
     const due = dueText(item);
-    const isOpen = openId === item.id;
     return (
-      <li key={item.id} className={`bill-row${item.isPaid ? " is-paid" : ""}`}>
-        <button
-          type="button"
-          className="bill-row-main"
-          aria-expanded={isOpen}
-          onClick={() => setOpenId(isOpen ? null : item.id)}
-        >
-          <span className="bill-row-icon" aria-hidden="true">
-            <Icon name={KIND[item.kind].icon} />
-          </span>
-          <span className="bill-row-text">
-            <span className="bill-row-title">{item.title}</span>
-            <span className="bill-row-meta">
-              {filter === "all" && <span className="bill-tag">{isSingle(item) ? "Conta" : KIND[item.kind].label}</span>}
-              {detailText(item)}
+      <li key={item.id}>
+        <button type="button" className="ui-row" onClick={() => setOpenId(item.id)}>
+          {item.kind === "card" ? (
+            <span className="ui-plastic" aria-hidden="true" style={{ background: CARD_COLOR_STYLES[item.card?.color ?? guessColor(item.title)].background }} />
+          ) : (
+            <span className="ui-chip-icon" aria-hidden="true">
+              <Icon name={KIND_ICON[item.kind]} />
             </span>
-            {!item.isPaid && <span className={`bill-row-due ${due.tone}`}>{due.text}</span>}
+          )}
+          <span className="ui-row-text">
+            <strong>{item.title}</strong>
+            {item.isPaid ? <small>Paga</small> : <small className={`ui-due ${due.tone}`}>{due.text}</small>}
           </span>
+          <b>{amountLabel(item)}</b>
         </button>
-        <span className="bill-row-side">
-        <span className={`bill-row-amount${!item.isPaid && item.amountMode && item.amountMode !== "fixed" ? ` bill-amount ${item.amountMode}` : ""}`}>
-          {amountLabel(item)}
-        </span>
-        {item.pay ? (
-          <button
-            type="button"
-            className={`bill-pay${item.isPaid ? " done" : ""}`}
-            onClick={() => void togglePaid(item)}
-            disabled={busyId === item.id}
-            aria-label={item.isPaid ? `Desmarcar ${item.title} como paga` : `Marcar ${item.title} como paga`}
-          >
-            {item.isPaid ? (
-              <>
-                <Icon name="check" /> Pago
-              </>
-            ) : (
-              "Pagar"
-            )}
-          </button>
-        ) : (
-          item.isPaid && <span className="bill-pay done static"><Icon name="check" /> Lançada</span>
-        )}
-        </span>
-        {isOpen && (
-          <div className="bill-row-more">
-            {item.kind === "debt" && item.debt && !isSingle(item) && (
-              <div className="bill-progress" role="img" aria-label={`${item.debt.paidCount} de ${item.debt.installmentsCount} parcelas pagas`}>
-                <i style={{ width: `${(item.debt.paidCount / item.debt.installmentsCount) * 100}%` }} />
-              </div>
-            )}
-            <Link to={item.link} className="link">
-              {item.kind === "card"
-                ? "Abrir o cartão (limite e compras)"
-                : isSingle(item)
-                ? "Abrir em A pagar"
-                : item.kind === "debt"
-                ? "Ver todas as parcelas"
-                : "Editar conta fixa"}{" "}
-              →
-            </Link>
-          </div>
-        )}
       </li>
     );
   }
 
-  function section(title: string, items: BillItem[], tone = "") {
-    if (items.length === 0) return null;
+  function hero() {
+    if (!view) return null;
+    const total = sum(view.open);
+    const now = sum(view.late) + sum(view.week);
+    const share = total > 0 ? now / total : 0;
+    const next = view.open[0];
+    const note =
+      view.open.length === 0
+        ? "Nada em aberto"
+        : now === 0
+          ? "Nada vence nos próximos 7 dias"
+          : `${Math.round(share * 100)}% ${view.late.length > 0 ? "venceu ou vence" : "vence"} em 7 dias`;
     return (
-      <section className="bills-section">
-        <h2 className={`bills-section-title ${tone}`}>
-          <span>{title}</span>
-          <span>{formatCurrency(items.reduce((sum, item) => sum + item.amount, 0))}</span>
-        </h2>
-        <ul className="bills-list">{items.map(row)}</ul>
+      <ArcHero
+        title="Falta pagar em 30 dias"
+        value={total}
+        note={note}
+        share={share}
+        figures={
+          view.open.length === 0
+            ? []
+            : [
+                ...(view.late.length > 0 ? [{ label: "Vencido", value: sum(view.late) }] : []),
+                { label: "Até 7 dias", value: sum(view.week) },
+                { label: "Depois", value: sum(view.later) },
+              ]
+        }
+      >
+        {next && (
+          <button type="button" className="arc-hero-pill" onClick={() => setOpenId(next.id)}>
+            <Icon name={KIND_ICON[next.kind]} />
+            <span>
+              <b>{next.title}</b> {dueText(next).text.toLowerCase()}
+            </span>
+            <Icon name="chevron" className="icon is-right" />
+          </button>
+        )}
+      </ArcHero>
+    );
+  }
+
+  // Um quadradinho por tipo, com o que está em aberto; tocar abre a tela dele.
+  function types() {
+    if (!view) return null;
+    const cards = view.open.filter((item) => item.kind === "card");
+    const bills = view.open.filter((item) => item.kind === "recurring" || isSingle(item));
+    const debts = view.open.filter((item) => item.kind === "debt" && !isSingle(item));
+    const owedToMe = loans.filter((loan) => loan.direction === "lent").reduce((total, loan) => total + loan.remaining, 0);
+    const iOwe = loans.filter((loan) => loan.direction === "borrowed").reduce((total, loan) => total + loan.remaining, 0);
+    const lateLoan = loans.some((loan) => loan.isOverdue);
+    const amount = (items: BillItem[]) => (items.length > 0 ? formatCurrency(sum(items)) : "Nada em aberto");
+    const tiles: { to: string; label: string; icon: IconName; lines: string[]; module: ModuleKey; late?: boolean }[] = [
+      { to: "/cards", label: "Cartões", icon: "card", lines: [amount(cards)], module: "cards" },
+      { to: "/a-pagar?aba=fixas", label: "Contas fixas", icon: "repeat", lines: [amount(bills)], module: "payables" },
+      { to: "/a-pagar?aba=dividas", label: "Parceladas", icon: "file", lines: [amount(debts)], module: "debts" },
+      {
+        to: owedToMe === 0 && iOwe > 0 ? "/loans?lado=devo" : "/loans",
+        label: "Empréstimos",
+        icon: "coin",
+        lines: [
+          ...(owedToMe > 0 ? [`Te devem ${formatCurrency(owedToMe)}`] : []),
+          ...(iOwe > 0 ? [`Você deve ${formatCurrency(iOwe)}`] : []),
+          ...(loans.length === 0 ? ["Nada em aberto"] : []),
+          ...(lateLoan ? ["Prazo passou"] : []),
+        ],
+        module: "loans",
+        late: lateLoan,
+      },
+    ];
+    const shown = tiles.filter((tile) => moduleOn(tile.module));
+    if (shown.length === 0) return null;
+    return (
+      <section className="ui-sec" aria-label="Por tipo">
+        <div className="ui-sec-head">
+          <h2>Por tipo</h2>
+        </div>
+        <div className="ui-types">
+          {shown.map((tile) => (
+            <Link key={tile.to} to={tile.to} className="card ui-type">
+              <span className="ui-chip-icon" aria-hidden="true">
+                <Icon name={tile.icon} />
+              </span>
+              <strong>{tile.label}</strong>
+              {tile.lines.map((line, index) => (
+                <small key={line} className={tile.late && index === tile.lines.length - 1 ? "ui-due is-late" : undefined}>
+                  {line}
+                </small>
+              ))}
+            </Link>
+          ))}
+        </div>
       </section>
     );
   }
 
-  const summary = data?.summary;
-  const soonText = summary
-    ? [
-        summary.overdueCount > 0 ? `${summary.overdueCount} ${summary.overdueCount === 1 ? "vencida" : "vencidas"}` : null,
-        summary.dueSoonCount > 0 ? `${summary.dueSoonCount} ${summary.dueSoonCount === 1 ? "vence" : "vencem"} em até 7 dias` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ") || "Nada vencendo essa semana"
-    : "";
-  const loans = data?.loans ?? [];
-  const nothing = !!data && data.items.length === 0 && loans.length === 0;
+  const addLinks: { to: string; label: string; hint: string; icon: IconName; module: ModuleKey }[] = [
+    { to: "/a-pagar?aba=fixas", label: "Conta", hint: "Aluguel, internet, luz", icon: "repeat", module: "payables" },
+    { to: "/cards", label: "Cartão de crédito", hint: "A fatura entra aqui sozinha", icon: "card", module: "cards" },
+    { to: "/a-pagar?aba=dividas", label: "Compra parcelada", hint: "Celular, sofá, financiamento", icon: "file", module: "debts" },
+    { to: "/loans", label: "Empréstimo", hint: "Quem te deve ou pra quem você deve", icon: "coin", module: "loans" },
+  ];
 
   return (
     <AppLayout wide>
-      <div className="page-stack ui-stack bills-page">
-        <div className="ui-page-head">
-          <div>
-            <h1>Contas e pagamentos</h1>
-            <p>Suas contas, cartões, faturas e empréstimos num lugar só.</p>
-          </div>
-        </div>
-        <BillsTabs />
+      <div className="page-stack ui-stack">
         {error && <p className="alert">{error}</p>}
-        {!data ? (
+        {!data || !view ? (
           !error && <PageSkeleton cards={3} />
         ) : (
           <>
-            <section className="ui-kpis cols-3" aria-label="Resumo das contas">
-              <Kpi icon="receipt" label="Falta pagar (30 dias)" value={formatCurrency(summary!.toPay)}>
-                <small className={summary!.overdueCount > 0 ? "ui-due is-late" : "ui-muted"}>{soonText}</small>
-              </Kpi>
-              <Kpi icon="alert" tone="bad" label="Vencidas" value={formatCurrency(view?.late.reduce((sum, item) => sum + item.amount, 0) ?? 0)}>
-                <small className="ui-muted">
-                  {summary!.overdueCount} {summary!.overdueCount === 1 ? "conta" : "contas"}
-                </small>
-              </Kpi>
-              <Kpi icon="file" tone="violet" label="Contas em aberto" value={String((data?.items ?? []).filter((item) => !item.isPaid).length)} />
+            {hero()}
+
+            <section className="ui-sec" aria-label="Próximas contas">
+              <div className="ui-sec-head">
+                <h2>Próximas contas</h2>
+                <button type="button" onClick={() => setIsAdding(true)}>
+                  <Icon name="plus" /> Nova
+                </button>
+              </div>
+              <div className="card">
+                {nothing ? (
+                  <EmptyState
+                    art="receipt"
+                    action={
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setIsAdding(true)}>
+                        Adicionar uma conta
+                      </button>
+                    }
+                  >
+                    Nada pra pagar por aqui. Adicione o aluguel, a internet ou um cartão.
+                  </EmptyState>
+                ) : view.open.length === 0 ? (
+                  <p className="ui-muted">Nada em aberto nos próximos 30 dias.</p>
+                ) : (
+                  <ul className="ui-rows">{(showAll ? view.open : view.open.slice(0, SHOWN_FIRST)).map(row)}</ul>
+                )}
+                {!showAll && view.open.length > SHOWN_FIRST && (
+                  <button type="button" className="ui-more" onClick={() => setShowAll(true)}>
+                    Ver mais {view.open.length - SHOWN_FIRST}
+                  </button>
+                )}
+              </div>
+              {view.paid.length > 0 && (
+                <>
+                  <button type="button" className="ui-more" aria-expanded={showPaid} onClick={() => setShowPaid((v) => !v)}>
+                    {showPaid ? "Esconder" : "Ver"} pagas este mês ({view.paid.length})
+                  </button>
+                  {showPaid && (
+                    <div className="card">
+                      <ul className="ui-rows">{view.paid.map(row)}</ul>
+                    </div>
+                  )}
+                </>
+              )}
             </section>
 
-            {moduleOn("cards") && <CardTiles />}
-
-            <h2 className="ui-section-title">Contas e pagamentos</h2>
-
-            <div className="bills-filters" role="group" aria-label="Filtrar">
-              {FILTERS.filter(([, , module]) => !module || moduleOn(module)).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={filter === value}
-                  className={`bills-filter${filter === value ? " active" : ""}`}
-                  onClick={() => {
-                    setFilter(value);
-                    setOpenId(null);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {nothing && (
-              <div className="card bills-empty">
-                <EmptyState
-                  art="receipt"
-                  action={
-                    <Link to="/a-pagar?aba=fixas" className="btn btn-primary btn-sm">
-                      Adicionar uma conta
-                    </Link>
-                  }
-                >
-                  Nada pra pagar por aqui. Adicione o aluguel, a internet ou um cartão.
-                </EmptyState>
-              </div>
-            )}
-
-            {filter !== "loans" && view && (
-              <>
-                {section("Vencidas", view.late, "late")}
-                {section("Próximos 7 dias", view.week)}
-                {section("Mais pra frente", view.later)}
-                {!nothing && view.late.length + view.week.length + view.later.length === 0 && (
-                  <p className="bills-none">Nada em aberto aqui nos próximos 30 dias.</p>
-                )}
-                {view.paid.length > 0 && (
-                  <section className="bills-section">
-                    <button type="button" className="bills-paid-toggle" aria-expanded={showPaid} onClick={() => setShowPaid((v) => !v)}>
-                      {showPaid ? "Esconder" : "Ver"} pagas este mês ({view.paid.length})
-                    </button>
-                    {showPaid && <ul className="bills-list">{view.paid.map(row)}</ul>}
-                  </section>
-                )}
-              </>
-            )}
-
-            {(filter === "all" || filter === "loans") && (loans.length > 0 || filter === "loans") && (
-              <section className="bills-section">
-                <h2 className="bills-section-title">
-                  <span>Empréstimos</span>
-                </h2>
-                {loans.length === 0 ? (
-                  <p className="bills-none">Ninguém te deve e você não deve pra ninguém.</p>
-                ) : (
-                  <ul className="bills-list">
-                    {loans.map((loan) => (
-                      <li key={loan.id} className="bill-row">
-                        <Link to={loan.direction === "borrowed" ? "/loans?lado=devo" : "/loans"} className="bill-row-main">
-                          <span className="bill-row-icon" aria-hidden="true">
-                            <Icon name="coin" />
-                          </span>
-                          <span className="bill-row-text">
-                            <span className="bill-row-title">
-                              {loan.direction === "borrowed" ? `Você deve pra ${loan.personName}` : `${loan.personName} te deve`}
-                            </span>
-                            <span className={`bill-row-due ${loan.isOverdue ? "late" : ""}`}>
-                              {loan.isOverdue ? "Prazo passou" : loan.dueDate ? `Prazo ${shortDate(loan.dueDate)}` : "Sem prazo"}
-                            </span>
-                          </span>
-                        </Link>
-                        <span className="bill-row-side">
-                          <span className={`bill-row-amount ${loan.direction === "borrowed" ? "owe" : "gain"}`}>
-                            {loan.direction === "borrowed" ? "− " : "+ "}
-                            {formatCurrency(loan.remaining)}
-                          </span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            )}
-
-            <div className="bills-add">
-              <span>Adicionar:</span>
-              {moduleOn("cards") && <Link to="/cards" className="bills-add-link">Cartão</Link>}
-              {moduleOn("payables") && <Link to="/a-pagar?aba=fixas" className="bills-add-link">Conta</Link>}
-              {moduleOn("debts") && <Link to="/a-pagar?aba=dividas" className="bills-add-link">Parcelada</Link>}
-              {moduleOn("loans") && <Link to="/loans" className="bills-add-link">Empréstimo</Link>}
-            </div>
+            {types()}
           </>
         )}
       </div>
+
+      {opened && (
+        <Sheet onClose={() => setOpenId(null)} labelledBy="bill-title">
+          <div className="ui-detail">
+            <h2 id="bill-title">{opened.title}</h2>
+            <strong className="ui-detail-value">{amountLabel(opened)}</strong>
+            {!opened.isPaid && <p className={`ui-due ${dueText(opened).tone}`}>{dueText(opened).text}</p>}
+            <p className="ui-muted">{detailText(opened)}</p>
+            {opened.kind === "debt" && opened.debt && !isSingle(opened) && (
+              <span className="ui-bar" role="img" aria-label={`${opened.debt.paidCount} de ${opened.debt.installmentsCount} parcelas pagas`}>
+                <i style={{ width: `${(opened.debt.paidCount / opened.debt.installmentsCount) * 100}%` }} />
+              </span>
+            )}
+            {opened.pay && !(opened.pay.type === "recurring" && opened.isPaid) && (
+              <button
+                type="button"
+                className={`btn ${opened.isPaid ? "btn-outline" : "btn-primary"}`}
+                disabled={busyId === opened.id}
+                onClick={() => {
+                  setOpenId(null);
+                  void togglePaid(opened);
+                }}
+              >
+                {opened.isPaid ? "Desmarcar como paga" : opened.kind === "card" ? "Pagar fatura" : "Marcar como paga"}
+              </button>
+            )}
+            <Link to={opened.kind === "card" && opened.pay?.type === "card" ? `/cards/${opened.pay.cardId}/fatura?mes=${opened.pay.month}` : opened.link} className="ui-more">
+              {opened.kind === "card"
+                ? "Ver as compras da fatura"
+                : isSingle(opened)
+                  ? "Abrir em A pagar"
+                  : opened.kind === "debt"
+                    ? "Ver todas as parcelas"
+                    : "Editar conta fixa"}
+            </Link>
+          </div>
+        </Sheet>
+      )}
+      {isAdding && (
+        <Sheet onClose={() => setIsAdding(false)} labelledBy="add-title">
+          <div className="ui-detail">
+            <h2 id="add-title">O que você quer adicionar?</h2>
+            <ul className="ui-rows">
+              {addLinks
+                .filter((link) => moduleOn(link.module))
+                .map((link) => (
+                  <li key={link.to}>
+                    <Link to={link.to} className="ui-row">
+                      <span className="ui-chip-icon" aria-hidden="true">
+                        <Icon name={link.icon} />
+                      </span>
+                      <span className="ui-row-text">
+                        <strong>{link.label}</strong>
+                        <small>{link.hint}</small>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </Sheet>
+      )}
       {payingBill && <PayBillSheet reminder={payingBill} onClose={() => setPayingBill(null)} onDone={() => void load()} />}
       {payingCard && payingCard.pay?.type === "card" && (
         <CardPaySheet

@@ -1,154 +1,120 @@
-// Topo do Par no visual novo: o saldo da conta conjunta, o que entrou e saiu
-// dela no mês, a evolução dos últimos meses, as categorias, as contas que vão
-// vencer e as metas. Tudo é da conta de vocês (scope=joint); o pessoal de
-// cada um continua fora daqui.
-import { useEffect, useState } from "react";
+// Blocos do Par no desenho do Painel: o topo com o saldo da conta de vocês e
+// as metas. Contas a vencer ficam em Contas e os meses anteriores em
+// Análises, pra não repetir a mesma informação em três telas.
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useModules } from "../hooks/useModules";
-import { currentMonthParam, formatCurrency, monthLongName, previousMonthParam } from "../utils/format";
-import { CategoryDonutCard, Delta, GoalsMiniCard, IncomeExpenseBars, Kpi } from "./DashboardV2";
-import { Icon, type IconName } from "./Icon";
+import { currentMonthParam, formatCurrency, monthLongName } from "../utils/format";
+import { ArcHero } from "./ArcHero";
+import { Icon } from "./Icon";
 
 interface YearSummary {
   months: { month: string; income: string; expense: string }[];
 }
 
-interface BillItem {
+interface Goal {
   id: string;
-  kind: "card" | "debt" | "recurring";
-  title: string;
-  amount: number;
-  daysUntil: number | null;
-  isPaid: boolean;
+  name: string;
+  currentAmount: string;
+  targetAmount: string;
+  achievedAt?: string | null;
 }
 
-const BILL_ICON: Record<BillItem["kind"], IconName> = { card: "card", debt: "file", recurring: "repeat" };
-
-function dueLabel(days: number | null): { text: string; tone: string } {
-  if (days === null) return { text: "Sem dia de vencimento", tone: "" };
-  if (days < 0) return { text: `Venceu há ${-days} ${days === -1 ? "dia" : "dias"}`, tone: "is-late" };
-  if (days === 0) return { text: "Vence hoje", tone: "is-late" };
-  if (days === 1) return { text: "Vence amanhã", tone: "is-soon" };
-  return { text: `Vence em ${days} dias`, tone: days <= 7 ? "is-soon" : "" };
-}
-
-export function ParOverview({
-  jointBalance,
-  categories,
-  categoriesTotal,
-}: {
-  jointBalance: number;
-  categories: { name: string; total: number }[];
-  categoriesTotal: number;
-}) {
+// Saldo de hoje e o que entrou e saiu da conta de vocês neste mês. O acerto
+// entre os dois vem como children, na linha branca.
+export function ParHero({ jointBalance, children }: { jointBalance: number; children?: ReactNode }) {
   const { token } = useAuth();
-  const moduleOn = useModules();
   const month = currentMonthParam();
-  const [points, setPoints] = useState<{ month: string; income: number; expense: number }[]>([]);
-  const [bills, setBills] = useState<BillItem[] | null>(null);
-  const [goals, setGoals] = useState<{ id: string; name: string; currentAmount: string; targetAmount: string }[]>([]);
+  const [flow, setFlow] = useState<{ income: number; expense: number } | null>(null);
 
   useEffect(() => {
-    const year = Number(month.slice(0, 4));
-    // Os últimos 5 meses podem cair em dois anos (janeiro a abril).
-    const years = Number(month.slice(5, 7)) < 5 ? [year - 1, year] : [year];
-    Promise.all(years.map((y) => apiRequest<YearSummary>(`/transactions/summary/year?year=${y}&scope=joint`, { token })))
-      .then((results) =>
-        setPoints(
-          results
-            .flatMap((result) => result.months)
-            .filter((point) => point.month <= month)
-            .slice(-5)
-            .map((point) => ({ month: point.month, income: Number(point.income), expense: Number(point.expense) }))
-        )
-      )
-      .catch(() => setPoints([]));
-    apiRequest<{ items: BillItem[] }>("/bills", { token })
-      .then((data) => setBills(data.items.filter((item) => !item.isPaid).sort((a, b) => (a.daysUntil ?? 999) - (b.daysUntil ?? 999))))
-      .catch(() => setBills([]));
-    if (moduleOn("goals")) {
-      apiRequest<{ id: string; name: string; currentAmount: string; targetAmount: string; achievedAt?: string | null }[]>("/goals", { token })
-        .then((rows) => setGoals(rows.filter((goal) => !goal.achievedAt)))
-        .catch(() => setGoals([]));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    apiRequest<YearSummary>(`/transactions/summary/year?year=${month.slice(0, 4)}&scope=joint`, { token })
+      .then((result) => {
+        const now = result.months.find((point) => point.month === month);
+        setFlow({ income: Number(now?.income ?? 0), expense: Number(now?.expense ?? 0) });
+      })
+      .catch(() => setFlow(null));
   }, [token, month]);
 
-  const current = points.find((point) => point.month === month) ?? { income: 0, expense: 0 };
-  const previous = points.find((point) => point.month === previousMonthParam(month));
-  const change = (now: number, before: number | undefined) => (before && before > 0 ? ((now - before) / before) * 100 : null);
-  const prevName = monthLongName(previousMonthParam(month));
-  const leftNow = current.income - current.expense;
-  const leftBefore = previous ? previous.income - previous.expense : undefined;
+  const left = flow ? flow.income - flow.expense : 0;
+  const share = flow && flow.income > 0 ? left / flow.income : 0;
+  const monthName = monthLongName(month).toLowerCase();
+  const note = !flow
+    ? "O que tem hoje na conta conjunta"
+    : flow.income <= 0
+      ? `Nada entrou em ${monthName}`
+      : left < 0
+        ? `Saiu ${formatCurrency(-left)} a mais do que entrou`
+        : `Sobrou ${Math.round(share * 100)}% do que entrou no mês`;
 
   return (
-    <>
-      <section className="ui-par-hero" aria-label="Saldo do casal">
-        <span className="ui-par-hero-icon" aria-hidden="true">
-          <Icon name="heart" />
-        </span>
-        <div>
-          <span>Saldo da conta de vocês</span>
-          <strong>{formatCurrency(jointBalance)}</strong>
-          <small>O que tem hoje na conta conjunta.</small>
-        </div>
-      </section>
+    <ArcHero
+      title="Saldo da conta de vocês"
+      value={jointBalance}
+      note={note}
+      share={share}
+      figures={
+        flow
+          ? [
+              { label: `Entrou em ${monthName}`, value: flow.income },
+              { label: "Saiu", value: flow.expense },
+            ]
+          : []
+      }
+    >
+      {children}
+    </ArcHero>
+  );
+}
 
-      <section className="ui-kpis cols-3" aria-label="O mês do casal">
-        <Kpi icon="download" tone="good" label="Receitas" value={formatCurrency(current.income)}>
-          <Delta value={change(current.income, previous?.income)} suffix={`vs ${prevName}`} />
-        </Kpi>
-        <Kpi icon="upload" tone="bad" label="Despesas" value={formatCurrency(current.expense)}>
-          <Delta value={change(current.expense, previous?.expense)} goodWhenUp={false} suffix={`vs ${prevName}`} />
-        </Kpi>
-        <Kpi icon="coin" label="Saldo do mês" value={formatCurrency(leftNow)}>
-          <Delta value={leftBefore !== undefined && leftBefore !== 0 ? ((leftNow - leftBefore) / Math.abs(leftBefore)) * 100 : null} suffix={`vs ${prevName}`} />
-        </Kpi>
-      </section>
+const RING = 2 * Math.PI * 40;
 
-      <div className="ui-grid cols-2">
-        <IncomeExpenseBars points={points} highlight={month} />
-        <CategoryDonutCard rows={categories} total={categoriesTotal} />
+export function ParGoals() {
+  const { token } = useAuth();
+  const moduleOn = useModules();
+  const isOn = moduleOn("goals");
+  const [goals, setGoals] = useState<Goal[]>([]);
+
+  useEffect(() => {
+    if (!isOn) return;
+    apiRequest<Goal[]>("/goals", { token })
+      .then((rows) => setGoals(rows.filter((goal) => !goal.achievedAt)))
+      .catch(() => setGoals([]));
+  }, [token, isOn]);
+
+  if (!isOn || goals.length === 0) return null;
+  return (
+    <section className="ui-sec" aria-label="Metas">
+      <div className="ui-sec-head">
+        <h2>Metas</h2>
+        <Link to="/goals">Ver todas</Link>
       </div>
-
-      <div className="ui-grid cols-2">
-        <section className="card" aria-label="Contas a vencer">
-          <div className="ui-card-head">
-            <h2>
-              <Icon name="receipt" />
-              Contas a vencer
-              {bills && bills.length > 0 && <span className="ui-count">{bills.length}</span>}
-            </h2>
-            <Link to="/contas">Ver todas</Link>
-          </div>
-          {bills === null ? (
-            <p className="ui-muted">Carregando…</p>
-          ) : bills.length === 0 ? (
-            <p className="ui-muted">Nada pra pagar agora.</p>
-          ) : (
-            <ul className="ui-list">
-              {bills.slice(0, 4).map((bill) => {
-                const due = dueLabel(bill.daysUntil);
-                return (
-                  <li key={bill.id}>
-                    <span className="ui-chip-icon">
-                      <Icon name={BILL_ICON[bill.kind]} />
-                    </span>
-                    <div className="ui-list-text">
-                      <strong>{bill.title}</strong>
-                      <small className={`ui-due ${due.tone}`}>{due.text}</small>
-                    </div>
-                    <span className="ui-list-amount">{formatCurrency(bill.amount)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-        {moduleOn("goals") && <GoalsMiniCard goals={goals} title="Metas do casal" />}
+      <div className="card ui-rings">
+        {goals.slice(0, 2).map((goal, index) => {
+          const current = Number(goal.currentAmount);
+          const target = Number(goal.targetAmount) || 1;
+          const share = Math.max(0, Math.min(1, current / target));
+          return (
+            <Link key={goal.id} to="/goals" className="ui-ring">
+              <span className="ui-ring-art" style={{ color: index === 0 ? "var(--person-1)" : "var(--person-2)" }}>
+                <svg viewBox="0 0 92 92" aria-hidden="true">
+                  <circle cx="46" cy="46" r="40" className="is-track" />
+                  {share > 0 && (
+                    <circle cx="46" cy="46" r="40" strokeDasharray={`${share * RING} ${RING}`} transform="rotate(-90 46 46)" />
+                  )}
+                </svg>
+                <Icon name="target" />
+              </span>
+              <strong>
+                {goal.name}, {Math.round(share * 100)}%
+              </strong>
+              <small>Faltam {formatCurrency(Math.max(0, target - current))}</small>
+            </Link>
+          );
+        })}
       </div>
-    </>
+    </section>
   );
 }

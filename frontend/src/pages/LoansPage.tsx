@@ -3,6 +3,7 @@ import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BillsTabs } from "../components/BillsTabs";
 import { useConfirm } from "../components/ConfirmDialog";
+import { MoreOptions } from "../components/MoreOptions";
 import { Icon } from "../components/Icon";
 import { useToast } from "../components/ToastProvider";
 import { AppLayout } from "../layouts/AppLayout";
@@ -74,7 +75,7 @@ interface AccountRow {
 const NO_ACCOUNT = "";
 
 function shortDate(iso: string): string {
-  return parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
+  return parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "").replace(" de ", " ");
 }
 
 function daysBetween(fromIso: string, toIso: string): number {
@@ -98,6 +99,12 @@ function dueLabel(loan: Loan): { text: string; tone: "bad" | "warn" | "muted" | 
   if (days === 0) return { text: "Vence hoje", tone: "warn" };
   if (days <= 7) return { text: `Vence em ${days} ${days === 1 ? "dia" : "dias"}`, tone: "warn" };
   return { text: `Vence ${shortDate(loan.dueDate)}`, tone: "muted" };
+}
+
+function addDaysISO(iso: string, days: number): string {
+  const date = parseLocalDate(iso);
+  date.setDate(date.getDate() + days);
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 }
 
 export function LoansPage() {
@@ -430,6 +437,22 @@ export function LoansPage() {
 
         {error && <p className="alert">{error}</p>}
 
+        <div className="card">
+          <p className="card-title">{owe ? "Você deve pra" : "Te devem"}</p>
+          {data && openLoans.length === 0 ? (
+            <div className="loans-empty">
+              <p>{owe ? "Você não deve nada pra ninguém agora." : "Ninguém te deve nada agora."}</p>
+              <p className="field-hint">
+                {owe
+                  ? "Pegou dinheiro emprestado com alguém? Registre aqui: entra na conta sem contar como renda, e cada pagamento sai sem contar como gasto."
+                  : "Emprestou pra alguém? Registre aqui e o PAR. mostra quanto você vai ter quando receber, com ou sem prazo."}
+              </p>
+            </div>
+          ) : (
+            <ul className="loan-list">{openLoans.map(renderLoan)}</ul>
+          )}
+        </div>
+
         <div className="card loans-hero">
           <div className="loans-hero-row">
             <span className="loans-hero-label">Seu dinheiro hoje</span>
@@ -460,22 +483,6 @@ export function LoansPage() {
                 <span className="loans-chip">Sem prazo {formatCurrency(Number(sideSummary.noDueDate))}</span>
               )}
             </div>
-          )}
-        </div>
-
-        <div className="card">
-          <p className="card-title">{owe ? "Você deve pra" : "Te devem"}</p>
-          {data && openLoans.length === 0 ? (
-            <div className="loans-empty">
-              <p>{owe ? "Você não deve nada pra ninguém agora." : "Ninguém te deve nada agora."}</p>
-              <p className="field-hint">
-                {owe
-                  ? "Pegou dinheiro emprestado com alguém? Registre aqui: entra na conta sem contar como renda, e cada pagamento sai sem contar como gasto."
-                  : "Emprestou pra alguém? Registre aqui e o PAR. mostra quanto você vai ter quando receber, com ou sem prazo."}
-              </p>
-            </div>
-          ) : (
-            <ul className="loan-list">{openLoans.map(renderLoan)}</ul>
           )}
         </div>
 
@@ -571,7 +578,8 @@ function CreateLoanModal({
   const [personName, setPersonName] = useState("");
   const [amount, setAmount] = useState("");
   const [lentAt, setLentAt] = useState(todayISO());
-  const [hasDueDate, setHasDueDate] = useState(false);
+  const [dueChoice, setDueChoice] = useState<"none" | "month" | "pick">("none");
+  const hasDueDate = dueChoice !== "none";
   const [dueDate, setDueDate] = useState("");
   const [accountId, setAccountId] = useState(defaultAccountId);
   const [note, setNote] = useState("");
@@ -590,7 +598,7 @@ function CreateLoanModal({
     if (!personName.trim()) return setError(owe ? "Quem te emprestou?" : "Pra quem você emprestou?");
     if (rate !== null && !(rate > 0 && rate <= 20)) return setError("Juros entre 0,1% e 20% ao mês.");
     if (!(parsed > 0)) return setError("Informe um valor válido.");
-    if (hasDueDate && !dueDate) return setError("Escolha o prazo ou desmarque \"Tem prazo\".");
+    if (hasDueDate && !dueDate) return setError("Escolha o dia ou toque em \"Sem prazo\".");
     const installmentValue = hasInstallment ? parseMoney(installment) : null;
     if (installmentValue !== null && !(installmentValue > 0 && installmentValue <= parsed)) {
       return setError("A parcela precisa ser maior que zero e até o valor emprestado.");
@@ -628,6 +636,16 @@ function CreateLoanModal({
   }
 
   const owe = direction === "borrowed";
+  const account = accounts.find((row) => row.id === accountId);
+  const accountName = account?.type === "joint" ? "da Nossa Conta" : "da sua conta";
+  const moreSummary = [
+    lentAt === todayISO() ? "Hoje" : shortDate(lentAt),
+    !account ? "sem mexer em conta" : owe ? `entra no saldo ${accountName}` : `sai ${accountName}`,
+    hasInterest ? "com juros" : null,
+    hasInstallment ? "com parcela" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <Sheet onClose={onClose}>
       <h1>{owe ? "Peguei emprestado" : "Emprestei dinheiro"}</h1>
@@ -646,74 +664,114 @@ function CreateLoanModal({
             autoFocus
           />
         </div>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="loan-amount">Valor (R$)</label>
-            <input id="loan-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
-          </div>
-          <div className="field">
-            <label htmlFor="loan-date">Quando</label>
-            <input id="loan-date" type="date" value={lentAt} onChange={(e) => setLentAt(e.target.value)} />
-          </div>
-        </div>
-        <label className="checkbox-field">
-          <input type="checkbox" checked={hasDueDate} onChange={(e) => setHasDueDate(e.target.checked)} />
-          <span>Tem prazo pra devolver</span>
-        </label>
-        {hasDueDate && (
-          <div className="field">
-            <label htmlFor="loan-due">{owe ? "Devolvo até" : "Devolve até"}</label>
-            <input id="loan-due" type="date" min={lentAt} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </div>
-        )}
-        <label className="checkbox-field">
-          <input type="checkbox" checked={hasInterest} onChange={(e) => setHasInterest(e.target.checked)} />
-          <span>{owe ? "Tem juros" : "Cobrar juros"}</span>
-        </label>
-        {hasInterest && (
-          <div className="field">
-            <label htmlFor="loan-interest">Juros (% ao mês)</label>
-            <input
-              id="loan-interest"
-              inputMode="decimal"
-              value={interestRate}
-              onChange={(e) => setInterestRate(e.target.value)}
-              placeholder="2"
-            />
-            <p className="field-hint">Juros simples, contados a cada mês cheio desde o empréstimo.</p>
-          </div>
-        )}
-        <label className="checkbox-field">
-          <input type="checkbox" checked={hasInstallment} onChange={(e) => setHasInstallment(e.target.checked)} />
-          <span>Tem parcela combinada</span>
-        </label>
-        {hasInstallment && (
-          <div className="field">
-            <label htmlFor="loan-installment">Valor da parcela (R$)</label>
-            <input
-              id="loan-installment"
-              inputMode="decimal"
-              value={installment}
-              onChange={(e) => setInstallment(e.target.value)}
-              placeholder="500,00"
-            />
-            <p className="field-hint">Sem parcela, {owe ? "você paga" : "a pessoa paga"} quando puder e quanto puder.</p>
-          </div>
-        )}
         <div className="field">
-          <label htmlFor="loan-account">{owe ? "Entrou em qual conta" : "Saiu de qual conta"}</label>
-          <AccountSelect
-            id="loan-account"
-            accounts={accounts}
-            value={accountId}
-            onChange={setAccountId}
-            noneLabel={owe ? "Não entrou em conta (dinheiro vivo ou antes)" : "Não tirar de conta (já saiu antes)"}
+          <label htmlFor="loan-amount">Quanto (R$)</label>
+          <input
+            id="loan-amount"
+            className="amount-input"
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="0,00"
           />
         </div>
         <div className="field">
-          <label htmlFor="loan-note">Observação (opcional)</label>
-          <input id="loan-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Pro conserto do carro" />
+          <span className="field-label" id="loan-due-label">{owe ? "Quando você devolve?" : "Quando devolve?"}</span>
+          <div className="chip-row quick-picks" role="group" aria-labelledby="loan-due-label">
+            {(
+              [
+                ["none", "Sem prazo"],
+                ["month", "Em 30 dias"],
+                ["pick", "Escolher o dia"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`filter-chip${dueChoice === value ? " active" : ""}`}
+                aria-pressed={dueChoice === value}
+                onClick={() => {
+                  setDueChoice(value);
+                  if (value === "month") setDueDate(addDaysISO(lentAt, 30));
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {dueChoice === "pick" && (
+            <input
+              type="date"
+              aria-label={owe ? "Devolvo até" : "Devolve até"}
+              min={lentAt}
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+            />
+          )}
+          {dueChoice === "month" && dueDate && <p className="field-hint">Até {shortDate(dueDate)}.</p>}
         </div>
+        <MoreOptions summary={moreSummary}>
+          <div className="field">
+            <label htmlFor="loan-date">{owe ? "Quando pegou" : "Quando emprestou"}</label>
+            <input
+              id="loan-date"
+              type="date"
+              value={lentAt}
+              onChange={(e) => {
+                setLentAt(e.target.value);
+                if (dueChoice === "month" && e.target.value) setDueDate(addDaysISO(e.target.value, 30));
+              }}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="loan-account">{owe ? "Entrou em qual conta" : "Saiu de qual conta"}</label>
+            <AccountSelect
+              id="loan-account"
+              accounts={accounts}
+              value={accountId}
+              onChange={setAccountId}
+              noneLabel={owe ? "Não entrou em conta (dinheiro vivo ou antes)" : "Não tirar de conta (já saiu antes)"}
+            />
+          </div>
+          <label className="checkbox-field">
+            <input type="checkbox" checked={hasInterest} onChange={(e) => setHasInterest(e.target.checked)} />
+            <span>{owe ? "Tem juros" : "Cobrar juros"}</span>
+          </label>
+          {hasInterest && (
+            <div className="field">
+              <label htmlFor="loan-interest">Juros (% ao mês)</label>
+              <input
+                id="loan-interest"
+                inputMode="decimal"
+                value={interestRate}
+                onChange={(e) => setInterestRate(e.target.value)}
+                placeholder="2"
+              />
+              <p className="field-hint">Juros simples, contados a cada mês cheio desde o empréstimo.</p>
+            </div>
+          )}
+          <label className="checkbox-field">
+            <input type="checkbox" checked={hasInstallment} onChange={(e) => setHasInstallment(e.target.checked)} />
+            <span>Tem parcela combinada</span>
+          </label>
+          {hasInstallment && (
+            <div className="field">
+              <label htmlFor="loan-installment">Valor da parcela (R$)</label>
+              <input
+                id="loan-installment"
+                inputMode="decimal"
+                value={installment}
+                onChange={(e) => setInstallment(e.target.value)}
+                placeholder="500,00"
+              />
+              <p className="field-hint">Sem parcela, {owe ? "você paga" : "a pessoa paga"} quando puder e quanto puder.</p>
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="loan-note">Observação (opcional)</label>
+            <input id="loan-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Pro conserto do carro" />
+          </div>
+        </MoreOptions>
         {error && <p className="alert">{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn btn-outline" onClick={onClose}>

@@ -32,6 +32,7 @@ function setup(recent: unknown[], { alone = false } = {}) {
   onApi("GET", "/open-finance/pending", { total: 0, banks: [] });
   onApi("GET", /^\/transactions\/uncategorized/, { count: 0 });
   onApi("GET", /^\/month-close/, { hasActivity: false });
+  onApi("GET", "/recurring-bills/reminders", []);
   onApi("PATCH", /^\/transactions\/[^/]+\/account$/, {});
 }
 
@@ -39,8 +40,8 @@ describe("Painel: passar entre contas", () => {
   it("lançamento pessoal: Passar pro grupo", async () => {
     setup([row("tx-1", "Mercado", "personal")]);
     const screen = await renderPage(<DashboardPage />);
-    await screen.getByRole("button", { name: "Mais ações" }).click();
-    await screen.getByRole("menuitem", { name: "Passar pro grupo" }).click();
+    await screen.getByRole("region", { name: "Últimos lançamentos" }).getByRole("button").click();
+    await screen.getByRole("dialog").getByRole("button", { name: "Passar pro grupo" }).click();
     await screen.getByRole("button", { name: "Passar pro grupo" }).click();
     await expect.poll(() => callsTo("PATCH", "/transactions/tx-1/account").map((c) => c.body)).toEqual([{ to: "joint" }]);
   });
@@ -48,9 +49,9 @@ describe("Painel: passar entre contas", () => {
   it("guardado num cartão do grupo: passa pra minha conta ou exclui, sem editar", async () => {
     setup([row("tx-2", "Guardado no cartão Inter", "joint", { securedCardId: "card-1" })]);
     const screen = await renderPage(<DashboardPage />);
-    await screen.getByRole("button", { name: "Mais ações" }).click();
-    await expect.element(screen.getByRole("menuitem", { name: "Passar pra minha conta" })).toBeInTheDocument();
-    await screen.getByRole("menuitem", { name: "Excluir" }).click();
+    await screen.getByRole("region", { name: "Últimos lançamentos" }).getByRole("button").click();
+    await expect.element(screen.getByRole("button", { name: "Passar pra minha conta" })).toBeInTheDocument();
+    await screen.getByRole("button", { name: "Excluir" }).click();
     await expect.element(screen.getByText(/continua guardado no cartão/)).toBeInTheDocument();
     await expect.element(screen.getByRole("button", { name: "Editar" })).not.toBeInTheDocument();
   });
@@ -58,8 +59,8 @@ describe("Painel: passar entre contas", () => {
   it("guardado com a pessoa sozinha no grupo: ainda dá pra excluir", async () => {
     setup([row("tx-3", "Guardado no cartão Inter", "personal", { securedCardId: "card-1" })], { alone: true });
     const screen = await renderPage(<DashboardPage />);
-    await screen.getByRole("button", { name: "Mais ações" }).click();
-    await expect.element(screen.getByRole("menuitem", { name: "Excluir" })).toBeInTheDocument();
-    await expect.element(screen.getByRole("menuitem", { name: "Passar pro grupo" })).not.toBeInTheDocument();
+    await screen.getByRole("region", { name: "Últimos lançamentos" }).getByRole("button").click();
+    await expect.element(screen.getByRole("button", { name: "Excluir" })).toBeInTheDocument();
+    await expect.element(screen.getByRole("button", { name: "Passar pro grupo" })).not.toBeInTheDocument();
   });
 });
