@@ -1,5 +1,7 @@
 # Histórico de versões do PAR.
 
+## [1.68.0](https://github.com/guilhermemorais23/financas-casal/compare/v1.67.0...v1.68.0) (2026-12-22)
+
 ## [1.67.0](https://github.com/guilhermemorais23/financas-casal/compare/v1.66.0...v1.67.0) (2026-12-22)
 
 ## [1.66.0](https://github.com/guilhermemorais23/financas-casal/compare/v1.65.1...v1.66.0) (2026-12-22)
