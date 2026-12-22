@@ -34,6 +34,7 @@ describe("marcações rápidas", () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await fillBasics(screen);
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByRole("button", { name: "Essencial" }).click();
     await screen.getByRole("button", { name: "Reembolsável" }).click();
     await expect.element(screen.getByRole("button", { name: "Essencial" })).toHaveAttribute("aria-pressed", "true");
@@ -46,6 +47,7 @@ describe("marcações rápidas", () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await fillBasics(screen);
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByRole("button", { name: "Recorrente" }).click();
     await screen.getByLabelText("Repetir por quantos meses").fill("6");
     await screen.getByRole("button", { name: "Salvar despesa" }).click();
@@ -56,6 +58,7 @@ describe("marcações rápidas", () => {
   it("Parcelado sem cartão cadastrado explica onde cadastrar", async () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByRole("button", { name: "Parcelado" }).click();
     await expect.element(screen.getByText(/Pra parcelar, cadastre o cartão/)).toBeVisible();
   });
@@ -66,6 +69,7 @@ describe("comprovante", () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
     await fillBasics(screen);
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByLabelText("Adicionar foto ou comprovante").upload(new File([PNG_BYTES], "nota.png", { type: "image/png" }));
     await expect.element(screen.getByText("nota.png")).toBeVisible();
     await screen.getByRole("button", { name: "Salvar despesa" }).click();
@@ -78,6 +82,7 @@ describe("comprovante", () => {
   it("arquivo que não é foto nem PDF é recusado na hora", async () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     await screen.getByLabelText("Adicionar foto ou comprovante").upload(new File(["oi"], "nota.txt", { type: "text/plain" }));
     await expect.element(screen.getByText("Use uma foto (JPG, PNG) ou um PDF.")).toBeVisible();
   });
@@ -87,6 +92,7 @@ describe("comprovante em PDF", () => {
   it("PDF de 2 MB passa; de 6 MB é recusado com o limite", async () => {
     setup();
     const screen = await renderPage(<NewTransactionPage />, { route: "/transactions/new" });
+    await screen.getByRole("button", { name: /Mais opções/ }).click();
     const input = screen.getByLabelText("Adicionar foto ou comprovante");
     await input.upload(new File([new Uint8Array(6 * 1024 * 1024)], "grande.pdf", { type: "application/pdf" }));
     await expect.element(screen.getByText("PDF grande demais. O comprovante pode ter até 5 MB.")).toBeVisible();

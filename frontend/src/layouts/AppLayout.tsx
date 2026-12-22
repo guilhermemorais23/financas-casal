@@ -23,6 +23,7 @@ import { BILLS_TABS } from "../components/BillsTabs";
 import { FeedbackChat, useFeedbackUnread } from "../components/FeedbackChat";
 import { useSwipeDownToClose } from "../hooks/useSwipeDownToClose";
 import { useTheme } from "../hooks/useTheme";
+import { useScrollReveal } from "../hooks/useScrollReveal";
 import { useModules } from "../hooks/useModules";
 import type { ModuleKey } from "../utils/preferences";
 
@@ -107,6 +108,8 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [isLaunchOpen, setIsLaunchOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useScrollReveal(mainRef);
   const moreSheetRef = useRef<HTMLDivElement>(null);
   useSwipeDownToClose(moreSheetRef, () => setIsMoreOpen(false), isMoreOpen);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -212,7 +215,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
   return (
     <div className="app-shell-nav has-topnav">
       <header className="app-mobile-topbar">
-        <Brand animated />
+        <Brand />
         <AppVersion />
         <GroupSwitcher className="group-switcher-topbar" />
         <NotificationBell className="topbar-bell" />
@@ -227,7 +230,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
       </header>
 
       <header className="app-topnav">
-        <Brand animated />
+        <Brand />
         <AppVersion />
         <GroupSwitcher className="group-switcher-topnav" />
         <nav className="app-topnav-links" aria-label="Menu principal">
@@ -353,7 +356,7 @@ export function AppLayout({ children, wide = false }: { children: ReactNode; wid
       </header>
 
       {isProfileOpen && <ProfileSettingsModal onClose={() => setIsProfileOpen(false)} />}
-      <main className={`app-main${wide ? " app-main-wide" : ""}`}>
+      <main ref={mainRef} className={`app-main${wide ? " app-main-wide" : ""}`}>
         {user?.maintenance && (
           <p className="maintenance-banner" role="status">
             <Icon name="wrench" className="icon" />

@@ -687,27 +687,6 @@ input:focus {
   text-align: center;
 }
 
-.onboarding-avatars {
-  display: flex;
-  margin-bottom: 2rem;
-}
-
-.onboarding-avatars .circle {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-}
-
-.onboarding-avatars .circle:first-child {
-  background: var(--cream);
-  margin-right: -18px;
-  z-index: 1;
-}
-
-.onboarding-avatars .circle:last-child {
-  background: var(--peach);
-}
-
 .onboarding-screen h1 {
   color: var(--cream);
   font-size: 2.1rem;

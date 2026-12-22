@@ -5,6 +5,7 @@ import { EmptyState } from "../components/EmptyState";
 import { AppLayout } from "../layouts/AppLayout";
 import { formatCurrency, parseLocalDate, todayISO } from "../utils/format";
 import { readCache, sameGroupGuard, writeCache } from "../utils/pageCache";
+import { MoreOptions } from "../components/MoreOptions";
 import { Icon } from "../components/Icon";
 import { useConfirm } from "../components/ConfirmDialog";
 import { useToast } from "../components/ToastProvider";
@@ -124,6 +125,8 @@ export function RecurringBillsPage({ embedded = false }: { embedded?: boolean })
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [amountMode, setAmountMode] = useState<AmountMode>("fixed");
+  // Quase toda conta tem valor certo: as outras formas ficam atrás de um toque.
+  const [showModes, setShowModes] = useState(false);
   const [remindDays, setRemindDays] = useState(3);
   const [categoryId, setCategoryId] = useState("");
   const [payerId, setPayerId] = useState(user?.id ?? "");
@@ -506,8 +509,18 @@ export function RecurringBillsPage({ embedded = false }: { embedded?: boolean })
   function openForm() {
     setError(null);
     setRepeat("once");
+    setShowModes(false);
+    setAmountMode("fixed");
     setShowForm(true);
   }
+
+  const moreSummary = [
+    categories.find((category) => category.id === categoryId)?.name ?? "Sem categoria",
+    repeat === "month" ? remindLabel(remindDays) : null,
+    repeat === "month" && scope === "joint" && splitType === "equal" ? "dividida" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const content = (
     <>
@@ -674,68 +687,45 @@ export function RecurringBillsPage({ embedded = false }: { embedded?: boolean })
         <Sheet onClose={() => setShowForm(false)} labelledBy="new-bill-title">
           <h1 id="new-bill-title">Nova conta</h1>
           <form onSubmit={handleCreate}>
-            <div className="field">
-              <span className="field-label" id="bill-repeat-label">Essa conta se repete?</span>
-              <div className="segmented" role="group" aria-labelledby="bill-repeat-label">
-                {(
-                  [
-                    ["once", "Só esta vez"],
-                    ["month", "Todo mês"],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`segmented-option${repeat === value ? " active" : ""}`}
-                    aria-pressed={repeat === value}
-                    onClick={() => {
-                      setRepeat(value);
-                      setError(null);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="card-subtitle">
-                {repeat === "once"
-                  ? "Uma conta que vem uma vez só: boleto, multa, mensalidade atrasada. Quando você paga, ela vira um gasto no extrato e não volta no mês seguinte."
-                  : "Aluguel e assinaturas lançam sozinhas todo mês. Celular, água e luz, que mudam de valor, o PAR. lembra antes de vencer."}
-              </p>
-            </div>
-
-            <div className="segmented">
-              <button
-                type="button"
-                className={`segmented-option${scope === "personal" ? " active" : ""}`}
-                onClick={() => setScope("personal")}
-              >
-                Pessoal
-              </button>
-              <button
-                type="button"
-                className={`segmented-option${scope === "joint" ? " active" : ""}`}
-                onClick={() => setScope("joint")}
-              >
-                Do grupo
-              </button>
+            <div className="segmented" role="group" aria-label="Essa conta se repete?">
+              {(
+                [
+                  ["once", "Só esta vez"],
+                  ["month", "Todo mês"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`segmented-option${repeat === value ? " active" : ""}`}
+                  aria-pressed={repeat === value}
+                  onClick={() => {
+                    setRepeat(value);
+                    setError(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div className="field">
-              <label htmlFor="bill-description">Descrição</label>
+              <label htmlFor="bill-description">Qual conta?</label>
               <input
                 id="bill-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={repeat === "once" ? "Academia, multa, conserto..." : "Aluguel, Netflix, academia..."}
+                placeholder={repeat === "once" ? "Ex.: boleto, multa, conserto" : "Ex.: aluguel, luz, internet"}
                 required
               />
             </div>
 
-            {repeat === "once" ? (
-              <>
+            <div className="field-row">
+              {(repeat === "once" || amountMode !== "unknown") && (
                 <div className="field">
-                  <label htmlFor="bill-amount">Valor (R$)</label>
+                  <label htmlFor="bill-amount">
+                    {repeat === "month" && amountMode === "estimate" ? "Valor estimado (R$)" : "Valor (R$)"}
+                  </label>
                   <input
                     id="bill-amount"
                     inputMode="decimal"
@@ -745,8 +735,10 @@ export function RecurringBillsPage({ embedded = false }: { embedded?: boolean })
                     required
                   />
                 </div>
+              )}
+              {repeat === "once" ? (
                 <div className="field">
-                  <label htmlFor="bill-due-date">Vencimento</label>
+                  <label htmlFor="bill-due-date">Vence em</label>
                   <input
                     id="bill-due-date"
                     type="date"
@@ -754,131 +746,132 @@ export function RecurringBillsPage({ embedded = false }: { embedded?: boolean })
                     onChange={(e) => setDueDate(e.target.value)}
                     required
                   />
-                  <p className="card-subtitle" style={{ marginBottom: 0 }}>
-                    {dueDate && dueDate < todayISO()
-                      ? "Já venceu. Ela entra como atrasada, e quando você pagar o gasto fica com a data do pagamento."
-                      : "Pode ser uma data que já passou."}
-                  </p>
                 </div>
+              ) : (
                 <div className="field">
-                  <label htmlFor="bill-category">Categoria (opcional)</label>
-                  <select id="bill-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                    <option value="">Sem categoria</option>
-                    {categoriesFor(categories, "expense").map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            ) : (
-            <>
-            <div className="field">
-              <span className="field-label" id="bill-mode-label">Valor</span>
-              <div className="segmented" role="group" aria-labelledby="bill-mode-label">
-                {AMOUNT_MODES.map((option) => (
-                  <button
-                    key={option.mode}
-                    type="button"
-                    className={`segmented-option${amountMode === option.mode ? " active" : ""}`}
-                    aria-pressed={amountMode === option.mode}
-                    onClick={() => setAmountMode(option.mode)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-              <p className="card-subtitle">{AMOUNT_MODES.find((option) => option.mode === amountMode)?.hint}</p>
-            </div>
-
-            {amountMode !== "unknown" && (
-              <div className="field">
-                <label htmlFor="bill-amount">{amountMode === "estimate" ? "Valor estimado (R$)" : "Valor (R$)"}</label>
-                <input
-                  id="bill-amount"
-                  inputMode="decimal"
-                  placeholder={amountMode === "estimate" ? "ex: 100,00" : "0,00"}
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
-            <div className="field">
-              <label htmlFor="bill-day">Todo dia</label>
-              <input
-                id="bill-day"
-                type="number"
-                min={1}
-                max={31}
-                placeholder="ex: 5"
-                value={dayOfMonth}
-                onChange={(e) => setDayOfMonth(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="field">
-              <span className="field-label" id="bill-remind-label">Me avisar</span>
-              <div className="chip-row bill-remind-chips" role="group" aria-labelledby="bill-remind-label">
-                {REMIND_OPTIONS.map((option) => (
-                  <button
-                    key={option.days}
-                    type="button"
-                    className={`filter-chip${remindDays === option.days ? " active" : ""}`}
-                    aria-pressed={remindDays === option.days}
-                    onClick={() => setRemindDays(option.days)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="field">
-              <label htmlFor="bill-category">Categoria (opcional)</label>
-              <select id="bill-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Sem categoria</option>
-                {categoriesFor(categories, "expense").map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {scope === "joint" && members.length > 1 && (
-              <>
-                <div className="field">
-                  <label htmlFor="bill-payer">Quem paga</label>
-                  <select id="bill-payer" value={payerId} onChange={(e) => setPayerId(e.target.value)}>
-                    {members.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.displayName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <label className="checkbox-field">
+                  <label htmlFor="bill-day">Vence todo dia</label>
                   <input
-                    type="checkbox"
-                    checked={splitType === "equal"}
-                    onChange={(e) => setSplitType(e.target.checked ? "equal" : "none")}
+                    id="bill-day"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={31}
+                    placeholder="Ex.: 5"
+                    value={dayOfMonth}
+                    onChange={(e) => setDayOfMonth(e.target.value)}
+                    required
                   />
-                  Dividir igualmente entre o grupo
-                </label>
-              </>
+                </div>
+              )}
+            </div>
+            {repeat === "once" && dueDate && dueDate < todayISO() && (
+              <p className="field-hint">Já venceu: entra como atrasada, e o gasto fica com a data em que você pagar.</p>
             )}
 
-            {!accountForScope && (
+            {repeat === "month" &&
+              (showModes ? (
+                <div className="field">
+                  <span className="field-label" id="bill-mode-label">O valor muda?</span>
+                  <div className="segmented" role="group" aria-labelledby="bill-mode-label">
+                    {AMOUNT_MODES.map((option) => (
+                      <button
+                        key={option.mode}
+                        type="button"
+                        className={`segmented-option${amountMode === option.mode ? " active" : ""}`}
+                        aria-pressed={amountMode === option.mode}
+                        onClick={() => setAmountMode(option.mode)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="card-subtitle">{AMOUNT_MODES.find((option) => option.mode === amountMode)?.hint}</p>
+                </div>
+
+              ) : (
+                <button type="button" className="link-button" onClick={() => setShowModes(true)}>
+                  O valor muda todo mês?
+                </button>
+              ))}
+
+            <div className="field">
+              <span className="field-label">De quem é?</span>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`segmented-option${scope === "personal" ? " active" : ""}`}
+                  onClick={() => setScope("personal")}
+                >
+                  Pessoal
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-option${scope === "joint" ? " active" : ""}`}
+                  onClick={() => setScope("joint")}
+                >
+                  Do grupo
+                </button>
+              </div>
+            </div>
+            {repeat === "month" && !accountForScope && (
               <p className="alert" role="alert">
                 {scope === "joint" ? "O grupo ainda não tem conta conjunta." : "Você ainda não tem conta pessoal."}
               </p>
             )}
-            </>
-            )}
+
+            <MoreOptions summary={moreSummary}>
+              {repeat === "month" && (
+                <div className="field">
+                  <span className="field-label" id="bill-remind-label">Me avisar</span>
+                  <div className="chip-row bill-remind-chips" role="group" aria-labelledby="bill-remind-label">
+                    {REMIND_OPTIONS.map((option) => (
+                      <button
+                        key={option.days}
+                        type="button"
+                        className={`filter-chip${remindDays === option.days ? " active" : ""}`}
+                        aria-pressed={remindDays === option.days}
+                        onClick={() => setRemindDays(option.days)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="field">
+                <label htmlFor="bill-category">Categoria (opcional)</label>
+                <select id="bill-category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                  <option value="">Sem categoria</option>
+                  {categoriesFor(categories, "expense").map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {repeat === "month" && scope === "joint" && members.length > 1 && (
+                <>
+                  <div className="field">
+                    <label htmlFor="bill-payer">Quem paga</label>
+                    <select id="bill-payer" value={payerId} onChange={(e) => setPayerId(e.target.value)}>
+                      {members.map((member) => (
+                        <option key={member.id} value={member.id}>
+                          {member.displayName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="checkbox-field">
+                    <input
+                      type="checkbox"
+                      checked={splitType === "equal"}
+                      onChange={(e) => setSplitType(e.target.checked ? "equal" : "none")}
+                    />
+                    Dividir igualmente entre o grupo
+                  </label>
+                </>
+              )}
+            </MoreOptions>
 
             {error && (
               <p className="alert" role="alert">

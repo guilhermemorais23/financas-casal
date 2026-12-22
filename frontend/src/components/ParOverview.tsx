@@ -2,13 +2,13 @@
 // dela no mês, a evolução dos últimos meses, as categorias, as contas que vão
 // vencer e as metas. Tudo é da conta de vocês (scope=joint); o pessoal de
 // cada um continua fora daqui.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useModules } from "../hooks/useModules";
-import { currentMonthParam, formatCurrency, monthLongName, previousMonthParam } from "../utils/format";
-import { CategoryDonutCard, Delta, GoalsMiniCard, IncomeExpenseBars, Kpi } from "./DashboardV2";
+import { currentMonthParam, formatCurrency, monthLongName } from "../utils/format";
+import { CategoryDonutCard, GoalsMiniCard, IncomeExpenseBars } from "./DashboardV2";
 import { Icon, type IconName } from "./Icon";
 
 interface YearSummary {
@@ -38,10 +38,13 @@ export function ParOverview({
   jointBalance,
   categories,
   categoriesTotal,
+  children,
 }: {
   jointBalance: number;
   categories: { name: string; total: number }[];
   categoriesTotal: number;
+  // O acerto entre os dois, entre as contas do mês e os gráficos.
+  children?: ReactNode;
 }) {
   const { token } = useAuth();
   const moduleOn = useModules();
@@ -77,11 +80,7 @@ export function ParOverview({
   }, [token, month]);
 
   const current = points.find((point) => point.month === month) ?? { income: 0, expense: 0 };
-  const previous = points.find((point) => point.month === previousMonthParam(month));
-  const change = (now: number, before: number | undefined) => (before && before > 0 ? ((now - before) / before) * 100 : null);
-  const prevName = monthLongName(previousMonthParam(month));
   const leftNow = current.income - current.expense;
-  const leftBefore = previous ? previous.income - previous.expense : undefined;
 
   return (
     <>
@@ -94,24 +93,21 @@ export function ParOverview({
           <strong>{formatCurrency(jointBalance)}</strong>
           <small>O que tem hoje na conta conjunta.</small>
         </div>
+        <dl className="ui-par-month">
+          <div>
+            <dt>Entrou em {monthLongName(month).slice(0, 3)}</dt>
+            <dd>{formatCurrency(current.income)}</dd>
+          </div>
+          <div>
+            <dt>Saiu</dt>
+            <dd>{formatCurrency(current.expense)}</dd>
+          </div>
+          <div>
+            <dt>{leftNow < 0 ? "Faltou" : "Sobrou"}</dt>
+            <dd>{formatCurrency(Math.abs(leftNow))}</dd>
+          </div>
+        </dl>
       </section>
-
-      <section className="ui-kpis cols-3" aria-label="O mês do casal">
-        <Kpi icon="download" tone="good" label="Receitas" value={formatCurrency(current.income)}>
-          <Delta value={change(current.income, previous?.income)} suffix={`vs ${prevName}`} />
-        </Kpi>
-        <Kpi icon="upload" tone="bad" label="Despesas" value={formatCurrency(current.expense)}>
-          <Delta value={change(current.expense, previous?.expense)} goodWhenUp={false} suffix={`vs ${prevName}`} />
-        </Kpi>
-        <Kpi icon="coin" label="Saldo do mês" value={formatCurrency(leftNow)}>
-          <Delta value={leftBefore !== undefined && leftBefore !== 0 ? ((leftNow - leftBefore) / Math.abs(leftBefore)) * 100 : null} suffix={`vs ${prevName}`} />
-        </Kpi>
-      </section>
-
-      <div className="ui-grid cols-2">
-        <IncomeExpenseBars points={points} highlight={month} />
-        <CategoryDonutCard rows={categories} total={categoriesTotal} />
-      </div>
 
       <div className="ui-grid cols-2">
         <section className="card" aria-label="Contas a vencer">
@@ -148,6 +144,13 @@ export function ParOverview({
           )}
         </section>
         {moduleOn("goals") && <GoalsMiniCard goals={goals} title="Metas do casal" />}
+      </div>
+
+      {children}
+
+      <div className="ui-grid cols-2">
+        <IncomeExpenseBars points={points} highlight={month} />
+        <CategoryDonutCard rows={categories} total={categoriesTotal} />
       </div>
     </>
   );

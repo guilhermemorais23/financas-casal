@@ -304,7 +304,32 @@ export function ParPage() {
           jointBalance={jointAccount?.balance ?? 0}
           categories={(summary?.byCategory ?? []).map((row) => ({ name: row.categoryName ?? "Sem categoria", total: Number(row.total) }))}
           categoriesTotal={(summary?.byCategory ?? []).reduce((sum, row) => sum + Number(row.total), 0)}
-        />
+        >
+          {orderedMembers.length > 1 && (
+            <div className="card">
+              <p className="card-title">Quem ainda te deve</p>
+              <p className="card-subtitle">Marque como pago quando acertarem.</p>
+              {!balance || balance.balances.length === 0 ? (
+                <p className="empty-state">Tudo acertado. Ninguém deve nada.</p>
+              ) : (
+                <ul className="settle-list">
+                  {balance.balances.map((row) => (
+                    <li key={`${row.fromUserId}_${row.toUserId}`} className="settle-row">
+                      <span className="settle-amount">{formatCurrency(row.amount)}</span>
+                      <span className="settle-text">
+                        {row.fromUserId === user?.id
+                          ? `Você deve pra ${memberName(row.toUserId)}`
+                          : row.toUserId === user?.id
+                            ? `${memberName(row.fromUserId)} te deve`
+                            : `${memberName(row.fromUserId)} deve pra ${memberName(row.toUserId)}`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </ParOverview>
 
         {orderedMembers.length > 1 && (
           <SplitSummary
@@ -317,31 +342,6 @@ export function ParPage() {
             currentUserId={user?.id}
             memberName={memberName}
           />
-        )}
-
-        {orderedMembers.length > 1 && (
-          <div className="card">
-            <p className="card-title">Quem ainda te deve</p>
-            <p className="card-subtitle">Marque como pago quando acertarem.</p>
-            {!balance || balance.balances.length === 0 ? (
-              <p className="empty-state">Tudo acertado. Ninguém deve nada.</p>
-            ) : (
-              <ul className="settle-list">
-                {balance.balances.map((row) => (
-                  <li key={`${row.fromUserId}_${row.toUserId}`} className="settle-row">
-                    <span className="settle-amount">{formatCurrency(row.amount)}</span>
-                    <span className="settle-text">
-                      {row.fromUserId === user?.id
-                        ? `Você deve pra ${memberName(row.toUserId)}`
-                        : row.toUserId === user?.id
-                          ? `${memberName(row.fromUserId)} te deve`
-                          : `${memberName(row.fromUserId)} deve pra ${memberName(row.toUserId)}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
         )}
 
         <div className="card budget-card">
@@ -411,7 +411,7 @@ export function ParPage() {
                     <span className="text-truncate">
                       {memberName(tx.payerId)} · {tx.categoryName ?? "Sem categoria"}
                       {tx.paymentMethod && ` · ${paymentMethodLabel(tx.paymentMethod)}`} ·{" "}
-                      {parseLocalDate(tx.occurredAt).toLocaleDateString("pt-BR")}
+                      {parseLocalDate(tx.occurredAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
                     </span>
                     {tx.splitType === "equal" && (
                       <SplitStatusPill

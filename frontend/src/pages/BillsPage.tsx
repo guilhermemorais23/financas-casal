@@ -13,7 +13,6 @@ import { PayBillSheet, type BillReminder } from "../components/BillReminders";
 import { useModules } from "../hooks/useModules";
 import { EmptyState } from "../components/EmptyState";
 import type { ModuleKey } from "../utils/preferences";
-import { Kpi } from "../components/DashboardV2";
 import { CardPaySheet } from "../components/CardPaySheet";
 import { CardTiles } from "../components/CardTiles";
 
@@ -72,6 +71,9 @@ const FILTERS: [Filter, string, ModuleKey | null][] = [
   ["debt", "Parceladas", "debts"],
   ["loans", "Empréstimos", "loans"],
 ];
+
+// Só mostra os filtros quando a lista passa disto (numa tela de celular).
+const SHOW_FILTERS_FROM = 6;
 
 const shortDate = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
@@ -301,7 +303,7 @@ export function BillsPage() {
         <div className="ui-page-head">
           <div>
             <h1>Contas e pagamentos</h1>
-            <p>Suas contas, cartões, faturas e empréstimos num lugar só.</p>
+            <p>O que vence, do mais perto pro mais longe.</p>
           </div>
         </div>
         <BillsTabs />
@@ -310,22 +312,14 @@ export function BillsPage() {
           !error && <PageSkeleton cards={3} />
         ) : (
           <>
-            <section className="ui-kpis cols-3" aria-label="Resumo das contas">
-              <Kpi icon="receipt" label="Falta pagar (30 dias)" value={formatCurrency(summary!.toPay)}>
-                <small className={summary!.overdueCount > 0 ? "ui-due is-late" : "ui-muted"}>{soonText}</small>
-              </Kpi>
-              <Kpi icon="alert" tone="bad" label="Vencidas" value={formatCurrency(view?.late.reduce((sum, item) => sum + item.amount, 0) ?? 0)}>
-                <small className="ui-muted">
-                  {summary!.overdueCount} {summary!.overdueCount === 1 ? "conta" : "contas"}
-                </small>
-              </Kpi>
-              <Kpi icon="file" tone="violet" label="Contas em aberto" value={String((data?.items ?? []).filter((item) => !item.isPaid).length)} />
+            <section className="card bills-topay" aria-label="Resumo das contas">
+              <span className="ui-kpi-label">Falta pagar nos próximos 30 dias</span>
+              <strong>{formatCurrency(summary!.toPay)}</strong>
+              <span className={summary!.overdueCount > 0 ? "ui-due is-late" : "ui-muted"}>{soonText}</span>
             </section>
 
-            {moduleOn("cards") && <CardTiles />}
-
-            <h2 className="ui-section-title">Contas e pagamentos</h2>
-
+            {/* Lista curta não precisa de filtro: as abas de cima já separam. */}
+            {data.items.length > SHOW_FILTERS_FROM && (
             <div className="bills-filters" role="group" aria-label="Filtrar">
               {FILTERS.filter(([, , module]) => !module || moduleOn(module)).map(([value, label]) => (
                 <button
@@ -342,6 +336,7 @@ export function BillsPage() {
                 </button>
               ))}
             </div>
+            )}
 
             {nothing && (
               <div className="card bills-empty">
@@ -413,6 +408,8 @@ export function BillsPage() {
                 )}
               </section>
             )}
+
+            {moduleOn("cards") && <CardTiles />}
 
             <div className="bills-add">
               <span>Adicionar:</span>

@@ -16,7 +16,6 @@ import { CategoryIcon } from "../components/CategoryIcon";
 import { EditTransactionModal, type EditableTransaction } from "../components/EditTransactionModal";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
-import { Kpi } from "../components/DashboardV2";
 import { openReceipt } from "../components/ReceiptControl";
 import { MonthPicker } from "../components/MonthPicker";
 import { AppLayout } from "../layouts/AppLayout";
@@ -64,6 +63,7 @@ export function TransactionsPage() {
   const [who, setWho] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [editing, setEditing] = useState<TxRow | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -108,6 +108,8 @@ export function TransactionsPage() {
         (!accountId || tx.accountId === accountId)
     );
   }, [rows, query, who, categoryId, accountId]);
+
+  const activeFilters = [who, categoryId, accountId].filter(Boolean).length;
 
   const totals = useMemo(() => {
     let income = 0;
@@ -154,8 +156,19 @@ export function TransactionsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <button
+            type="button"
+            className={`ui-filter-toggle${activeFilters > 0 ? " active" : ""}`}
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((open) => !open)}
+          >
+            <Icon name="chevron" />
+            {activeFilters > 0 ? `Filtros (${activeFilters})` : "Filtros"}
+          </button>
+          {showFilters && (
+          <>
           <select aria-label="Quem" value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value="">Todos</option>
+            <option value="">Todo mundo</option>
             {(group?.members ?? []).map((member) => (
               <option key={member.id} value={member.id}>
                 {memberName(member.id)}
@@ -164,7 +177,7 @@ export function TransactionsPage() {
             {(group?.members.length ?? 0) > 1 && <option value="shared">Conta conjunta</option>}
           </select>
           <select aria-label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Todas as categorias</option>
+            <option value="">Categorias</option>
             {categories.map(([id, name]) => (
               <option key={id} value={id}>
                 {name}
@@ -172,24 +185,44 @@ export function TransactionsPage() {
             ))}
           </select>
           <select aria-label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            <option value="">Todas as contas</option>
+            <option value="">Contas</option>
             {(group?.accounts ?? []).map((account) => (
               <option key={account.id} value={account.id}>
                 {account.name}
               </option>
             ))}
           </select>
+          {activeFilters > 0 && (
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setWho("");
+                setCategoryId("");
+                setAccountId("");
+              }}
+            >
+              Limpar filtros
+            </button>
+          )}
+          </>
+          )}
         </div>
 
-        <section className="ui-kpis cols-3" aria-label="Totais do período">
-          <Kpi icon="download" tone="good" label="Receitas" value={formatCurrency(totals.income)} />
-          <Kpi icon="upload" tone="bad" label="Despesas" value={formatCurrency(totals.expense)} />
-          <Kpi
-            icon="bank"
-            label="Saldo do período"
-            value={<span className={totals.income - totals.expense >= 0 ? "ui-kpi-value is-good" : undefined}>{formatCurrency(totals.income - totals.expense)}</span>}
-          />
-        </section>
+        <dl className="card ui-period" aria-label="Totais do período">
+          <div>
+            <dt>Entrou</dt>
+            <dd className="is-good">{formatCurrency(totals.income)}</dd>
+          </div>
+          <div>
+            <dt>Saiu</dt>
+            <dd>{formatCurrency(totals.expense)}</dd>
+          </div>
+          <div>
+            <dt>{totals.income < totals.expense ? "Faltou" : "Sobrou"}</dt>
+            <dd>{formatCurrency(Math.abs(totals.income - totals.expense))}</dd>
+          </div>
+        </dl>
 
         {error && <p className="form-error">{error}</p>}
         {rows === null && !error && <p className="ui-muted">Carregando…</p>}

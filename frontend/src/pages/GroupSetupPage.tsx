@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { Brand } from "../components/Brand";
+import { Brand, BrandMark } from "../components/Brand";
 import { useToast } from "../components/ToastProvider";
 
 type Mode = "choose" | "name" | "create" | "accept";
@@ -201,12 +201,9 @@ export function GroupSetupPage() {
 
   return (
     <div className="onboarding-screen">
-      <div className="onboarding-avatars">
-        <div className="circle" />
-        <div className="circle" />
-      </div>
+      <BrandMark size={88} />
       <h1>Bem-vindos ao PAR.</h1>
-      <p className="onboarding-subtitle">Finanças em grupo, sem atrito.</p>
+      <p className="onboarding-subtitle">Crie o seu grupo ou entre no de quem já te convidou. Sozinho também vale.</p>
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="onboarding-actions">
         <button type="button" className="btn btn-white" onClick={() => setMode("name")} disabled={isSubmitting}>

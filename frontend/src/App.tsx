@@ -30,6 +30,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { PageSkeleton } from "./components/Skeleton";
 import { ConfirmProvider } from "./components/ConfirmDialog";
 import { ToastProvider } from "./components/ToastProvider";
+import { AppIntro } from "./components/AppIntro";
 import { AnnouncementPopup } from "./components/AnnouncementPopup";
 import { PremiumPrompt } from "./components/PremiumPrompt";
 import { WelcomeTour } from "./components/WelcomeTour";
@@ -287,6 +288,7 @@ function App() {
           </Routes>
           </GroupScoped>
         </Suspense>
+        <AppIntro />
         <WelcomeTour />
         <OnboardingQuestions />
         <AnnouncementPopup />

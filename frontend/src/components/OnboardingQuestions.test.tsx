@@ -60,6 +60,11 @@ describe("pergunta inicial", () => {
     await expect
       .poll(() => callsTo("PUT", "/me/preferences").map((c) => c.body))
       .toEqual([{ usage: "couple", goals: ["saving"] }]);
+    // Antes de fechar, mostra o que ficou ligado e por onde começar.
+    await expect.element(screen.getByRole("heading", { name: "Pronto, seu PAR. ficou assim" })).toBeVisible();
+    await expect.element(screen.getByText("Lista de compras")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Criar minha primeira meta" })).toBeVisible();
+    await screen.getByRole("button", { name: "Ir pro Painel" }).click();
     await expect.element(screen.getByRole("dialog")).not.toBeInTheDocument();
   });
 
