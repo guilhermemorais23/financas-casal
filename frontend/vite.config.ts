@@ -47,13 +47,16 @@ export default defineConfig({
         // segundo cache, sem combinação com o primeiro, na frente dos números
         // de um app de finanças.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // O autoUpdate já chama skipWaiting/clientsClaim, então um deploy
-        // novo (backend e frontend saem a cada push no master, ver
-        // .github/workflows/ci.yml) vale na próxima navegação, em vez de
-        // alguém ficar preso num pacote velho pra sempre.
+        // A versão nova assume na hora. Tem que ser dito aqui: com
+        // injectRegister: false o autoUpdate NÃO liga estes dois sozinho, e a
+        // versão nova ficava esperando a pessoa fechar o app de vez -- o que
+        // no ícone da tela de início do iPhone quase nunca acontece.
+        skipWaiting: true,
+        clientsClaim: true,
         cleanupOutdatedCaches: true,
-        // Notificações no celular: push + clique (public/push-sw.js).
-        importScripts: ['push-sw.js'],
+        // Abrir sempre na versão nova (public/abre-novo-sw.js) e notificações no
+        // celular: push + clique (public/push-sw.js).
+        importScripts: ['abre-novo-sw.js', 'push-sw.js'],
       },
     }),
   ],

@@ -2,23 +2,34 @@
 // pro app (a lógica e o porquê estão em ./swUpdate.ts). Separado pra os
 // testes não precisarem do módulo virtual do vite-plugin-pwa.
 import { registerSW } from "virtual:pwa-register";
-import { createUpdateWatcher, type Watcher } from "./swUpdate";
+import { createUpdateWatcher, mainScriptOf } from "./swUpdate";
+
+// O "?v=" faz o pedido passar reto pelos arquivos guardados.
+async function onlineVersion(): Promise<string | null> {
+  const response = await fetch(`/?v=${Date.now()}`, { cache: "no-store" });
+  return response.ok ? mainScriptOf(await response.text()) : null;
+}
 
 export function initServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
-  let watcher: Watcher | null = null;
+  let registration: ServiceWorkerRegistration | undefined;
+  const watcher = createUpdateWatcher({
+    current: document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]')?.getAttribute("src") ?? null,
+    online: onlineVersion,
+    update: async () => registration?.update(),
+    reload: () => window.location.reload(),
+  });
+  const check = () => {
+    if (document.visibilityState === "visible") watcher.check();
+  };
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("focus", check);
+  window.addEventListener("pageshow", check);
   registerSW({
     immediate: true,
-    onNeedReload: () => watcher?.needReload() ?? window.location.reload(),
-    onRegisteredSW(_url, registration) {
-      if (!registration) return;
-      watcher = createUpdateWatcher({ update: () => registration.update(), reload: () => window.location.reload() });
-      const check = () => {
-        if (document.visibilityState === "visible") watcher?.check();
-      };
-      document.addEventListener("visibilitychange", check);
-      window.addEventListener("focus", check);
-      window.addEventListener("pageshow", check);
+    onNeedReload: () => watcher.needReload(),
+    onRegisteredSW(_url, registered) {
+      registration = registered;
     },
   });
 }
