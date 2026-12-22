@@ -951,6 +951,52 @@ input:focus {
   color: #fff;
 }
 
+/* Versão nova: fica na tela até a pessoa tocar ou fechar. */
+.toast.is-update {
+  --toast-accent: var(--color-primary);
+  padding: 0;
+  cursor: default;
+  animation: toast-in 0.35s cubic-bezier(0.2, 0.9, 0.25, 1.2);
+}
+
+.update-toast-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  min-height: 60px;
+  padding: 0.7rem 0 0.7rem 0.8rem;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.update-toast-main .toast-message {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.update-toast-close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: -0.45rem;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.update-toast-close .icon {
+  width: 16px;
+  height: 16px;
+}
+
 /* Barra fina que esvazia embaixo -- mostra quanto tempo o aviso fica. */
 .toast-timer {
   position: absolute;

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { UpdateToast } from "./UpdateToast";
 
 export type ToastVariant = "success" | "error" | "info";
 
@@ -115,6 +116,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <span className="toast-timer" aria-hidden="true" />
           </div>
         ))}
+        <UpdateToast />
       </div>
     </ToastContext.Provider>
   );
