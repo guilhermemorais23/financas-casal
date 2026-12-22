@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useMoney } from "../hooks/useMoney";
 import { monthLongName } from "../utils/format";
 
-// Entrou e saiu dos últimos 6 meses, em barras. Os números são do mês tocado,
-// com a mesma conta do topo do Painel (entrou menos saiu = sobrou).
-export function MonthBars({ points }: { points: { month: string; income: number; net: number }[] }) {
+// Entrou e saiu por mês, em barras (6 meses no Painel, o ano em Análises). Os
+// números são do mês tocado, com a mesma conta do topo do Painel (entrou menos saiu = sobrou).
+export function MonthBars({ points, initial = null }: { points: { month: string; income: number; net: number }[]; initial?: string | null }) {
   const money = useMoney();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial);
   if (points.length === 0) return <p className="ui-muted">Sem lançamentos nos últimos meses.</p>;
   const months = points.map((point) => ({ ...point, out: Math.max(0, point.income - point.net) }));
   const current = months.find((point) => point.month === picked) ?? months[months.length - 1];
@@ -31,7 +31,7 @@ export function MonthBars({ points }: { points: { month: string; income: number;
           <dd>{money(Math.abs(current.net))}</dd>
         </div>
       </dl>
-      <div className="painel-months-bars">
+      <div className={`painel-months-bars${months.length > 8 ? " is-year" : ""}`}>
         {months.map((point) => (
           <button
             key={point.month}

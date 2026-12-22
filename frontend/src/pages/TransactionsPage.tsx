@@ -3,25 +3,30 @@
 // ============================================================================
 // Tocar na linha abre a folha com os detalhes e o que dá pra fazer (editar,
 // repetir, ver comprovante, excluir). No celular: totais, busca e a lista, com
-// os filtros atrás de um botão. No PC: a lista em colunas e, do lado, os
+// os filtros atrás de um botão. "Selecionar" marca vários (ou um dia inteiro)
+// pra excluir de uma vez. No PC: a lista em colunas e, do lado, os
 // totais e os filtros sempre à vista. Transferências
 // (cartão guardado, empréstimo, meta, entre contas) aparecem na lista mas não
 // contam como receita nem despesa.
 // Dados: /transactions?month= (até 500 por mês) e /groups/me (nomes).
 // ============================================================================
 import { bankName } from "../utils/bankName";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { CategoryIcon } from "../components/CategoryIcon";
+import { EditRecurringModal } from "../components/EditRecurringModal";
 import { EditTransactionModal, type EditableTransaction } from "../components/EditTransactionModal";
 import { EmptyState } from "../components/EmptyState";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Icon, type IconName } from "../components/Icon";
+import { ImportStatementModal } from "../components/ImportStatementModal";
+import { NoPaymentModal } from "../components/NoPaymentModal";
 import { openReceipt } from "../components/ReceiptControl";
 import { MonthPicker } from "../components/MonthPicker";
 import { Sheet } from "../components/Sheet";
+import { SplitStatusPill } from "../components/SplitStatusPill";
 import { useToast } from "../components/ToastProvider";
 import { useIsDesktop } from "../hooks/useIsDesktop";
 import { AppLayout } from "../layouts/AppLayout";
@@ -31,10 +36,11 @@ import {
   canDeleteFromStatement,
   canDeleteSecuredTransfer,
   deleteConfirmBody,
+  deleteLinkedNote,
   isReadOnlyRow,
   linkedHint,
 } from "../utils/linkedTransaction";
-import { paymentMethodLabel } from "../utils/paymentMethod";
+import { PAYMENT_METHOD_OPTIONS, paymentMethodLabel } from "../utils/paymentMethod";
 import { repeatHref } from "../utils/quickEntry";
 import { DATA_CHANGED_EVENT } from "../utils/pendingWrites";
 
@@ -48,6 +54,7 @@ interface TxRow extends EditableTransaction {
   transferKind: string | null;
   goalId?: string | null;
   recurringGroupId?: string | null;
+  isSettled?: boolean;
   cardId?: string | null;
   tags?: string[];
 }
@@ -58,6 +65,9 @@ interface GroupResponse {
 }
 
 const isTransfer = (tx: TxRow) => Boolean(tx.loanId || tx.securedCardId || tx.transferKind);
+// Transferência, reembolso e compra no cartão só se desfazem pela tela que
+// criou: não entram na seleção. Parcela de dívida e fatura paga entram.
+const isLocked = (tx: TxRow) => isReadOnlyRow(tx) || Boolean(tx.transferKind) || !canDeleteFromStatement(tx);
 const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function dayLabel(date: string): string {
@@ -77,7 +87,9 @@ export function TransactionsPage() {
   const confirm = useConfirm();
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
-  const [month, setMonth] = useState(currentMonthParam);
+  // ?month= vem de Análises ("Ver os lançamentos").
+  const [searchParams] = useSearchParams();
+  const [month, setMonth] = useState(() => searchParams.get("month") ?? currentMonthParam());
   const [rows, setRows] = useState<TxRow[] | null>(null);
   const [group, setGroup] = useState<GroupResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,19 +97,30 @@ export function TransactionsPage() {
   const [who, setWho] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [accountId, setAccountId] = useState("");
+  const [kind, setKind] = useState("");
+  const [payment, setPayment] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [editing, setEditing] = useState<TxRow | null>(null);
   const [open, setOpen] = useState<TxRow | null>(null);
+  const [editingRecurring, setEditingRecurring] = useState<TxRow | null>(null);
+  const [isNoPaymentOpen, setIsNoPaymentOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  // Excluídos em lote que ainda dão pra desfazer: um recarregamento no meio
+  // não pode trazer de volta pra lista.
+  const bulkHidden = useRef(new Set<string>());
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
     setRows(null);
+    stopSelecting();
     apiRequest<TxRow[]>(`/transactions?month=${month}&limit=500`, { token })
       .then((data) => {
         if (!alive) return;
         // Excluído há pouco e ainda dando pra desfazer: não volta pra lista.
-        setRows(data.filter((tx) => !isDeferredPending(`tx:${tx.id}`)));
+        setRows(data.filter((tx) => !isDeferredPending(`tx:${tx.id}`) && !bulkHidden.current.has(tx.id)));
         setError(null);
       })
       .catch((err) => alive && setError(err instanceof ApiError ? err.message : "Não deu pra carregar as transações."));
@@ -133,11 +156,13 @@ export function TransactionsPage() {
         (!text || plain(`${tx.description} ${tx.categoryName ?? ""} ${(tx.tags ?? []).join(" ")}`).includes(text)) &&
         (!who || (who === "shared" ? tx.accountType === "joint" : tx.payerId === who)) &&
         (!categoryId || (tx.categoryId ?? "none") === categoryId) &&
-        (!accountId || tx.accountId === accountId)
+        (!accountId || tx.accountId === accountId) &&
+        (!kind || tx.transactionType === kind) &&
+        (!payment || (tx.paymentMethod ?? "none") === payment)
     );
-  }, [rows, query, who, categoryId, accountId]);
+  }, [rows, query, who, categoryId, accountId, kind, payment]);
 
-  const activeFilters = [who, categoryId, accountId].filter(Boolean).length;
+  const activeFilters = [who, categoryId, accountId, kind, payment].filter(Boolean).length;
 
   const totals = useMemo(() => {
     let income = 0;
@@ -167,6 +192,116 @@ export function TransactionsPage() {
     setWho("");
     setCategoryId("");
     setAccountId("");
+    setKind("");
+    setPayment("");
+  }
+
+  function stopSelecting() {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  }
+
+  function toggleSelected(tx: TxRow) {
+    if (isLocked(tx)) {
+      showToast(linkedHint(tx) || "Esse só dá pra desfazer pela tela que criou", { variant: "info" });
+      return;
+    }
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(tx.id)) next.add(tx.id);
+      return next;
+    });
+  }
+
+  const freeOf = (items: TxRow[]) => items.filter((tx) => !isLocked(tx));
+  const isDaySelected = (items: TxRow[]) => freeOf(items).length > 0 && freeOf(items).every((tx) => selectedIds.has(tx.id));
+
+  function toggleDay(items: TxRow[]) {
+    const remove = isDaySelected(items);
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      for (const tx of freeOf(items)) {
+        if (remove) next.delete(tx.id);
+        else next.add(tx.id);
+      }
+      return next;
+    });
+  }
+
+  // Só conta o que está à vista: filtrou depois de marcar, o escondido fica.
+  const selectedRows = filtered.filter((tx) => selectedIds.has(tx.id));
+  const selectedTotal = selectedRows.reduce((sum, tx) => sum + (tx.transactionType === "income" ? 0 : Number(tx.amount)), 0);
+
+  async function handleBulkDelete() {
+    const picked = selectedRows;
+    if (picked.length === 0) return;
+    const linkedCount = picked.filter((tx) => deleteLinkedNote(tx)).length;
+    const confirmed = await confirm({
+      title: `Excluir ${picked.length} ${picked.length === 1 ? "lançamento" : "lançamentos"}?`,
+      body: [
+        "Saem da lista e dos totais do mês.",
+        linkedCount === 1 && "1 é parcela de dívida ou fatura paga: volta a ficar em aberto.",
+        linkedCount > 1 && `${linkedCount} são parcelas de dívida ou faturas pagas: voltam a ficar em aberto.`,
+        "Você ainda vai poder desfazer por alguns segundos.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      confirmLabel: "Excluir",
+    });
+    if (!confirmed) return;
+    setError(null);
+    const ids = picked.map((tx) => tx.id);
+    const key = `bulk:${Date.now()}`;
+    const reload = () => {
+      ids.forEach((id) => bulkHidden.current.delete(id));
+      setReloadKey((current) => current + 1);
+    };
+    ids.forEach((id) => bulkHidden.current.add(id));
+    setRows((current) => current?.filter((tx) => !ids.includes(tx.id)) ?? null);
+    stopSelecting();
+    scheduleDeferred(key, async () => {
+      try {
+        const result = await apiRequest<{ skipped: { id: string }[] }>("/transactions/bulk-delete", {
+          method: "POST",
+          token,
+          body: { transactionIds: ids },
+        });
+        if (result.skipped.length > 0) {
+          const one = result.skipped.length === 1;
+          showToast(`${result.skipped.length} ${one ? "lançamento não pôde ser excluído" : "lançamentos não puderam ser excluídos"}`, {
+            variant: "error",
+            description: "É reembolso ou de outra pessoa.",
+          });
+          reload();
+        }
+      } catch (err) {
+        showToast("Não foi possível excluir", { variant: "error", description: err instanceof ApiError ? err.message : undefined });
+        reload();
+      }
+    });
+    showToast(`${ids.length} ${ids.length === 1 ? "lançamento excluído" : "lançamentos excluídos"}`, {
+      actionLabel: "Desfazer",
+      onAction: () => {
+        if (cancelDeferred(key)) reload();
+      },
+    });
+  }
+
+  async function handleCancelRecurring(tx: TxRow) {
+    const confirmed = await confirm({
+      title: `Cancelar a recorrência de “${bankName(tx.description)}”?`,
+      body: "Este lançamento e os dos próximos meses somem. Os que já aconteceram continuam na lista.",
+      confirmLabel: "Cancelar recorrência",
+    });
+    if (!confirmed) return;
+    setError(null);
+    try {
+      await apiRequest(`/transactions/${tx.id}/recurring`, { method: "DELETE", token });
+      showToast("Recorrência cancelada");
+      setReloadKey((current) => current + 1);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível cancelar a recorrência");
+    }
   }
 
   async function handleDelete(tx: TxRow) {
@@ -200,6 +335,10 @@ export function TransactionsPage() {
     const locked = isReadOnlyRow(tx) || Boolean(tx.transferKind);
     const actions: { label: string; icon: IconName; danger?: boolean; run: () => void }[] = [];
     if (!locked) actions.push({ label: "Editar", icon: "pencil", run: () => setEditing(tx) });
+    if (!locked && tx.recurringGroupId) {
+      actions.push({ label: "Editar valor da recorrência", icon: "pencil", run: () => setEditingRecurring(tx) });
+      actions.push({ label: "Cancelar recorrência", icon: "repeatOff", run: () => void handleCancelRecurring(tx) });
+    }
     if (tx.cardId && tx.linkKind === "card_purchase") {
       actions.push({ label: "Ver na fatura", icon: "card", run: () => navigate(`/cards/${tx.cardId}/fatura`) });
     }
@@ -254,6 +393,25 @@ export function TransactionsPage() {
           </option>
         ))}
       </select>
+      <select aria-label="Entrada ou saída" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <option value="">Entradas e saídas</option>
+        <option value="expense">Só saídas</option>
+        <option value="income">Só entradas</option>
+      </select>
+      <select aria-label="Forma de pagamento" value={payment} onChange={(e) => setPayment(e.target.value)}>
+        <option value="">Todas as formas</option>
+        {PAYMENT_METHOD_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+        <option value="none">Sem forma informada</option>
+      </select>
+      {payment === "none" && filtered.length > 0 && (
+        <button type="button" className="link-button" onClick={() => setIsNoPaymentOpen(true)}>
+          Informar a forma
+        </button>
+      )}
       {activeFilters > 0 && (
         <button type="button" className="link-button" onClick={clearFilters}>
           Limpar filtros
@@ -282,7 +440,19 @@ export function TransactionsPage() {
     const whose = shared ? "grupo" : tx.payerId !== user?.id ? memberName(tx.payerId) : null;
     return (
       <li key={tx.id}>
-        <button type="button" className="ui-row" onClick={() => setOpen(tx)}>
+        <button
+          type="button"
+          className={`ui-row${selecting && isLocked(tx) ? " is-locked" : ""}`}
+          role={selecting ? "checkbox" : undefined}
+          aria-checked={selecting ? selectedIds.has(tx.id) : undefined}
+          aria-disabled={selecting && isLocked(tx) ? true : undefined}
+          onClick={() => (selecting ? toggleSelected(tx) : setOpen(tx))}
+        >
+          {selecting && (
+            <span className="tx-check" aria-hidden="true">
+              {selectedIds.has(tx.id) && <Icon name="check" />}
+            </span>
+          )}
           <CategoryIcon categoryId={tx.categoryId} name={tx.categoryName} emoji={tx.categoryEmoji} />
           <span className="ui-row-text">
             <strong>{bankName(tx.description)}</strong>
@@ -306,12 +476,18 @@ export function TransactionsPage() {
         </div>
       )}
       {days.length > 0 && (
-        <div className="card tx-list">
+        <div className={`card tx-list${selecting ? " is-selecting" : ""}`}>
           {days.map(([date, items]) => (
             <section key={date} aria-label={dayLabel(date)}>
               <h2>
                 {dayLabel(date)}
-                {items.length > 1 && spentOn(items) > 0 && <small>{formatCurrency(spentOn(items))}</small>}
+                {selecting && freeOf(items).length > 0 ? (
+                  <button type="button" className="link-button" onClick={() => toggleDay(items)} aria-label={`${isDaySelected(items) ? "Desmarcar" : "Marcar"} o dia: ${dayLabel(date)}`}>
+                    {isDaySelected(items) ? "Desmarcar o dia" : "Marcar o dia"}
+                  </button>
+                ) : (
+                  items.length > 1 && spentOn(items) > 0 && <small>{formatCurrency(spentOn(items))}</small>
+                )}
               </h2>
               <ul className="ui-rows">{items.map(row)}</ul>
             </section>
@@ -319,6 +495,19 @@ export function TransactionsPage() {
         </div>
       )}
     </>
+  );
+
+  const tools = (
+    <div className="tx-tools">
+      {days.length > 0 && (
+        <button type="button" onClick={() => (selecting ? stopSelecting() : setSelecting(true))}>
+          {selecting ? "Cancelar seleção" : "Selecionar"}
+        </button>
+      )}
+      <button type="button" onClick={() => setIsImportOpen(true)}>
+        <Icon name="upload" /> Importar extrato
+      </button>
+    </div>
   );
 
   const openActions = open ? actionsFor(open) : [];
@@ -334,7 +523,10 @@ export function TransactionsPage() {
 
         {isDesktop ? (
           <div className="tx-pc">
-            <div>{list}</div>
+            <div>
+              {tools}
+              {list}
+            </div>
             <aside>
               {period}
               <div className="card tx-pc-filters" role="group" aria-label="Filtros">
@@ -359,6 +551,7 @@ export function TransactionsPage() {
               </button>
               {showFilters && filterFields}
             </div>
+            {tools}
             {list}
           </>
         )}
@@ -380,8 +573,36 @@ export function TransactionsPage() {
               </div>
               <div>
                 <dt>{open.transactionType === "income" ? "Quem recebeu" : "Quem pagou"}</dt>
-                <dd>{memberName(open.payerId)}{open.splitType === "equal" && ", dividido"}</dd>
+                <dd>{memberName(open.payerId)}</dd>
               </div>
+              {open.splitType === "equal" && (
+                <div>
+                  <dt>Dividido entre vocês</dt>
+                  <dd>
+                    <SplitStatusPill
+                      token={token}
+                      transactionId={open.id}
+                      totalAmount={Number(open.amount)}
+                      isSettled={Boolean(open.isSettled)}
+                      onOptimisticChange={(isSettled) => {
+                        setOpen((current) => (current ? { ...current, isSettled } : current));
+                        setRows((current) => current?.map((row) => (row.id === open.id ? { ...row, isSettled } : row)) ?? null);
+                      }}
+                      onSettled={() => setReloadKey((key) => key + 1)}
+                      onError={(message) => {
+                        setOpen(null);
+                        setError(message);
+                      }}
+                    />
+                  </dd>
+                </div>
+              )}
+              {open.recurringGroupId && (
+                <div>
+                  <dt>Repete</dt>
+                  <dd>Todo mês</dd>
+                </div>
+              )}
               <div>
                 <dt>Conta</dt>
                 <dd>
@@ -418,6 +639,35 @@ export function TransactionsPage() {
         </Sheet>
       )}
 
+      {selecting && (
+        <div className="selection-bar" role="region" aria-label="Lançamentos selecionados">
+          <span className="selection-bar-text">
+            <span>
+              {selectedRows.length} {selectedRows.length === 1 ? "selecionado" : "selecionados"}
+            </span>
+            {selectedTotal > 0 && <span className="selection-bar-total">{formatCurrency(selectedTotal)}</span>}
+          </span>
+          <span className="selection-bar-actions">
+            <button type="button" className="btn btn-outline" onClick={stopSelecting}>
+              Cancelar
+            </button>
+            <button type="button" className="btn btn-danger" disabled={selectedRows.length === 0} onClick={() => void handleBulkDelete()}>
+              Excluir
+            </button>
+          </span>
+        </div>
+      )}
+      {isNoPaymentOpen && (
+        <NoPaymentModal month={month} onClose={() => setIsNoPaymentOpen(false)} onSaved={() => setReloadKey((key) => key + 1)} />
+      )}
+      {isImportOpen && <ImportStatementModal onClose={() => setIsImportOpen(false)} onImported={() => setReloadKey((key) => key + 1)} />}
+      {editingRecurring && (
+        <EditRecurringModal
+          transaction={editingRecurring}
+          onClose={() => setEditingRecurring(null)}
+          onSaved={() => setReloadKey((key) => key + 1)}
+        />
+      )}
       {editing && (
         <EditTransactionModal
           transaction={editing}

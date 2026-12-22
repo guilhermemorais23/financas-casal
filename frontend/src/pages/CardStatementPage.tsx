@@ -11,22 +11,22 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { ArcHero } from "../components/ArcHero";
+import { CategoryIcon } from "../components/CategoryIcon";
 import { useConfirm } from "../components/ConfirmDialog";
 import { Icon } from "../components/Icon";
 import { Sheet } from "../components/Sheet";
 import { useToast } from "../components/ToastProvider";
+import { useIsDesktop } from "../hooks/useIsDesktop";
 import { AppLayout } from "../layouts/AppLayout";
 import { categoriesFor, type CategoryType } from "../utils/categories";
 import {
   formatCurrency,
   monthLongName,
-  monthYearLabel,
-  nextMonthParam,
   parseLocalDate,
-  previousMonthParam,
   todayISO,
 } from "../utils/format";
-import { initialOf } from "../utils/initial";
+import { bankName } from "../utils/bankName";
 import { CardPaySheet } from "../components/CardPaySheet";
 import { parseMoney, toMoneyInput } from "../utils/money";
 
@@ -87,6 +87,7 @@ interface StatementMonthRow {
 interface CategoryRow {
   id: string;
   name: string;
+  emoji?: string | null;
   type?: CategoryType;
 }
 
@@ -98,10 +99,17 @@ interface MemberRow {
 // As mesmas opções de Cartões e da Nova despesa (o backend só aceita estas).
 const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 6, 12];
 
+const shortDay = (iso: string) => parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
 // "3 de novembro" -- sem o "Hoje"/"Ontem" do dayLabel de utils/format: numa
 // fatura conta a data da compra.
 function purchaseDayLabel(iso: string): string {
   return parseLocalDate(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+}
+
+function showChip(chip: HTMLButtonElement | null) {
+  const strip = chip?.parentElement;
+  if (chip && strip) strip.scrollLeft = chip.offsetLeft - (strip.clientWidth - chip.clientWidth) / 2;
 }
 
 export function CardStatementPage() {
@@ -110,6 +118,7 @@ export function CardStatementPage() {
   const { user, token } = useAuth();
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const isDesktop = useIsDesktop();
 
   const [card, setCard] = useState<CardRow | null>(null);
   const [statement, setStatement] = useState<StatementDetail | null>(null);
@@ -120,6 +129,8 @@ export function CardStatementPage() {
   const [isAdding, setIsAdding] = useState(false);
   const [isPaying, setIsPaying] = useState(false);
   const [editing, setEditing] = useState<PurchaseRow | null>(null);
+  // A compra tocada: a folha mostra os detalhes e o que dá pra fazer.
+  const [open, setOpen] = useState<PurchaseRow | null>(null);
   const [statementMonths, setStatementMonths] = useState<StatementMonthRow[]>([]);
 
   // Mês da fatura: o da URL (?mes=) ou, sem ele, a fatura atual do cartão.
@@ -134,7 +145,7 @@ export function CardStatementPage() {
   }, [cardId, token]);
 
   // A fatura na tela agora: a resposta de uma fatura que a pessoa já deixou
-  // pra trás (tocou as setas rápido) é descartada.
+  // pra trás (trocou de mês rápido) é descartada.
   const activeMonthRef = useRef(month);
   activeMonthRef.current = month;
 
@@ -182,14 +193,10 @@ export function CardStatementPage() {
     if (month) void loadStatement(month);
   }, [month, loadStatement]);
 
-  function goTo(direction: -1 | 1) {
-    if (!month) return;
-    setSearchParams({ mes: direction < 0 ? previousMonthParam(month) : nextMonthParam(month) }, { replace: true });
-  }
-
   const memberName = (userId: string) =>
     userId === user?.id ? "Você" : (members.find((member) => member.id === userId)?.displayName ?? "Alguém do grupo");
-  const categoryName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Sem categoria";
+  const categoryOf = (id: string | null) => categories.find((c) => c.id === id) ?? null;
+  const categoryName = (id: string | null) => categoryOf(id)?.name ?? "Sem categoria";
 
   // Compras agrupadas por dia da compra, da mais recente pra mais antiga.
   const days = useMemo(() => {
@@ -206,15 +213,15 @@ export function CardStatementPage() {
     }));
   }, [statement]);
 
-  // A faixa mostra as faturas com compra + o mês aberto agora (mesmo vazio,
-  // quando a pessoa navega pelas setas pra um mês sem nada).
+  // A faixa mostra as faturas com compra, a atual e a que está aberta na tela
+  // (mesmo vazias).
   const monthChips = useMemo(() => {
     const list = [...statementMonths];
-    if (month && !list.some((s) => s.month === month)) {
-      list.push({ month, dueDate: "", total: "0", isPaid: false });
+    for (const extra of [card?.currentStatement.month, month]) {
+      if (extra && !list.some((s) => s.month === extra)) list.push({ month: extra, dueDate: "", total: "0", isPaid: false });
     }
     return list.sort((a, b) => b.month.localeCompare(a.month));
-  }, [statementMonths, month]);
+  }, [statementMonths, month, card]);
 
   async function refresh() {
     await Promise.all([loadCard(), loadStatementMonths(), month ? loadStatement(month) : Promise.resolve()]);
@@ -243,9 +250,9 @@ export function CardStatementPage() {
 
   async function removePurchase(purchase: PurchaseRow) {
     const confirmed = await confirm({
-      title: "Remover essa compra?",
+      title: "Excluir essa compra?",
       body: purchase.installmentsCount > 1 ? "Sai só esta parcela; as outras continuam nas próximas faturas." : "Ela sai da fatura.",
-      confirmLabel: "Remover compra",
+      confirmLabel: "Excluir",
     });
     if (!confirmed) return;
     try {
@@ -259,194 +266,288 @@ export function CardStatementPage() {
 
   const limit = card?.limit !== null && card?.limit !== undefined ? Number(card.limit) : null;
   const used = card?.limitUsed !== null && card?.limitUsed !== undefined ? Number(card.limitUsed) : null;
-  const usedPercent = limit && used !== null ? Math.min(100, (used / limit) * 100) : 0;
+  const usedShare = limit && used !== null ? used / limit : 0;
+  const paid = Number(statement?.paid ?? 0);
+  const remaining = statement ? Number(statement.remaining ?? (statement.isPaid ? 0 : statement.total)) : 0;
+  const carryIn = Number(statement?.carryIn ?? 0);
+  const payments = statement?.payments ?? [];
+
+  const heroTitle = month ? `Fatura de ${monthLongName(month).toLowerCase()}` : "Fatura";
+  const heroValue = remaining > 0 ? remaining : Number(statement?.total ?? 0);
+  const heroNote = statement
+    ? [
+        statement.status === "empty" ? "Sem compras" : remaining > 0 ? `Vence ${shortDay(statement.dueDate)}` : STATUS_LABEL[statement.status ?? "paid"],
+        limit !== null && used !== null ? `${Math.round(usedShare * 100)}% do limite usado` : card ? `fecha dia ${card.closingDay}` : "",
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
+  const heroFigures =
+    limit !== null && used !== null
+      ? [
+          { label: "Limite usado", value: used },
+          used > limit ? { label: "Passou do limite", value: used - limit } : { label: "Ainda dá pra usar", value: limit - used },
+        ]
+      : [];
+
+  const payButton = remaining > 0 && (
+    <button type="button" className="arc-hero-pill" onClick={() => setIsPaying(true)}>
+      <Icon name="card" />
+      <span>
+        <b>{paid > 0 ? "Pagar o resto" : "Pagar fatura"}</b>
+      </span>
+      <Icon name="chevron" className="icon is-right" />
+    </button>
+  );
+
+  const backLink = (
+    <Link to="/cards" className="fatura-back">
+      <Icon name="chevron" /> Cartões
+    </Link>
+  );
+
+  // Uma fatura por mês: toca no mês pra ver só as compras dela.
+  const strip = statementMonths.length > 0 && month && (
+    <nav className="fatura-month-strip" aria-label="Faturas por mês">
+      {monthChips.map((s) => (
+        <button
+          key={s.month}
+          type="button"
+          className={`fatura-month-chip${s.month === month ? " active" : ""}`}
+          aria-current={s.month === month ? "true" : undefined}
+          // Várias faturas: a que está aberta aparece sem precisar arrastar.
+          ref={s.month === month ? showChip : undefined}
+          onClick={() => setSearchParams({ mes: s.month }, { replace: true })}
+        >
+          <span className="fatura-month-chip-name">
+            {monthLongName(s.month).slice(0, 3)}/{s.month.slice(2, 4)}
+          </span>
+          <span className="fatura-month-chip-total">{formatCurrency(Number(s.total))}</span>
+          <span className={`fatura-month-chip-status${s.isPaid ? " paid" : ""}`}>
+            {s.status === "partial"
+              ? "Em parte"
+              : s.isPaid
+                ? "Paga"
+                : s.month === card?.currentStatement.month
+                  ? "Atual"
+                  : s.month > (card?.currentStatement.month ?? "")
+                    ? "Futura"
+                    : "Aberta"}
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
+
+  // Só quando tem o que dizer: resto da fatura anterior ou pagamento em parte.
+  const paymentsBlock = statement && (carryIn > 0 || paid > 0) && (
+    <section className="ui-sec" aria-label="Pagamentos">
+      <div className="ui-sec-head">
+        <h2>Pagamentos</h2>
+      </div>
+      <div className="card fatura-paid">
+        {carryIn > 0 && <p>Inclui {formatCurrency(carryIn)} que faltou pagar da fatura anterior.</p>}
+        {statement.status === "carried" && <p>{formatCurrency(Number(statement.carriedOut))} foi pra próxima fatura.</p>}
+        {paid > 0 && payments.length === 0 && <p>Pago {formatCurrency(paid)}.</p>}
+        {payments.length > 0 && (
+          <ul>
+            {payments.map((payment) => (
+              <li key={payment.id}>
+                <span>
+                  {formatCurrency(Number(payment.amount))} em {shortDay(payment.paidAt)}
+                </span>
+                <button
+                  type="button"
+                  className="link-button"
+                  aria-label={`Tirar o pagamento de ${formatCurrency(Number(payment.amount))}`}
+                  onClick={() => void removePayment(payment.id, payment.amount)}
+                >
+                  Tirar
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+
+  const list = (
+    <section className="ui-sec" aria-label="Compras da fatura" aria-busy={isLoading}>
+      <div className="ui-sec-head">
+        <h2>Compras</h2>
+        {statement && !statement.isPaid && (
+          <button type="button" onClick={() => setIsAdding(true)}>
+            <Icon name="plus" /> Lançar compra
+          </button>
+        )}
+      </div>
+      <div className="card tx-list">
+        {!statement && isLoading && <p className="ui-muted fatura-empty">Carregando…</p>}
+        {statement && days.length === 0 && <p className="ui-muted fatura-empty">Nenhuma compra nessa fatura.</p>}
+        {days.map((day) => (
+          <section key={day.date} aria-label={purchaseDayLabel(day.date)}>
+            <h2>
+              {purchaseDayLabel(day.date)}
+              {day.purchases.length > 1 && <small>{formatCurrency(day.total)}</small>}
+            </h2>
+            <ul className="ui-rows">
+              {day.purchases.map((purchase) => {
+                const category = categoryOf(purchase.categoryId);
+                const installment = purchase.installmentsCount > 1 ? `, parcela ${purchase.installmentNumber} de ${purchase.installmentsCount}` : "";
+                const buyer = memberName(purchase.buyerId);
+                return (
+                  <li key={purchase.id}>
+                    <button type="button" className="ui-row" onClick={() => setOpen(purchase)}>
+                      <CategoryIcon categoryId={purchase.categoryId} name={category?.name ?? null} emoji={category?.emoji ?? null} />
+                      <span className="ui-row-text">
+                        <strong>{bankName(purchase.description)}</strong>
+                        <small>
+                          {categoryName(purchase.categoryId)}
+                          {installment}
+                          {!isDesktop && purchase.buyerId !== user?.id && `, ${buyer}`}
+                        </small>
+                      </span>
+                      {isDesktop && <span className="tx-col">{buyer}</span>}
+                      <b>{formatCurrency(Number(purchase.amount))}</b>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+
+  const alert = error && (
+    <p className="alert" role="alert">
+      {error}
+    </p>
+  );
 
   return (
-    <AppLayout>
-      <div className="page-stack fatura-page">
-        <Link to="/cards" className="link">
-          ← Cartões
-        </Link>
-        <div className="fatura-head">
-          <h1>{card?.name ?? "Fatura"}</h1>
-          {month && (
-            <div className="fatura-months">
-              <button type="button" onClick={() => goTo(-1)} aria-label="Fatura anterior">
-                ‹
-              </button>
-              <span className="fatura-month-label">{monthYearLabel(month)}</span>
-              <button type="button" onClick={() => goTo(1)} aria-label="Próxima fatura">
-                ›
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Uma fatura por mês: toca no mês pra ver só as compras dela. */}
-        {statementMonths.length > 0 && month && (
-          <nav className="fatura-month-strip" aria-label="Faturas por mês">
-            {monthChips.map((s) => (
-                <button
-                  key={s.month}
-                  type="button"
-                  className={`fatura-month-chip${s.month === month ? " active" : ""}`}
-                  aria-current={s.month === month ? "true" : undefined}
-                  onClick={() => setSearchParams({ mes: s.month }, { replace: true })}
-                >
-                  <span className="fatura-month-chip-name">
-                    {monthLongName(s.month).slice(0, 3)}/{s.month.slice(2, 4)}
-                  </span>
-                  <span className="fatura-month-chip-total">{formatCurrency(Number(s.total))}</span>
-                  <span className={`fatura-month-chip-status${s.isPaid ? " paid" : ""}`}>
-                    {s.status === "partial"
-                      ? "Em parte"
-                      : s.isPaid
-                      ? "Paga"
-                      : s.month === card?.currentStatement.month
-                      ? "Atual"
-                      : s.month > (card?.currentStatement.month ?? "")
-                      ? "Futura"
-                      : "Aberta"}
-                  </span>
-                </button>
-              ))}
-          </nav>
-        )}
-
-        {error && (
-          <p className="alert" role="alert">
-            {error}
-          </p>
-        )}
-
-        {statement && month && (
-          <section className="fatura-summary" aria-label="Resumo da fatura">
-            <div className="fatura-summary-top">
-              <div>
-                <p className="fatura-kicker">Fatura de {monthLongName(month)}</p>
-                <p className="fatura-total">{formatCurrency(Number(statement.total))}</p>
-                <p className="fatura-due">
-                  Vence <strong>{parseLocalDate(statement.dueDate).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</strong>
-                  {card ? ` · fecha dia ${card.closingDay}` : ""}
-                </p>
-              </div>
-              <span className={`fatura-status${statement.isPaid ? " paid" : ""}`}>
-                {STATUS_LABEL[statement.status ?? (statement.isPaid ? "paid" : "open")]}
-              </span>
-            </div>
-            {(Number(statement.carryIn ?? 0) > 0 || Number(statement.paid ?? 0) > 0) && (
-              <div className="fatura-paylines">
-                {Number(statement.carryIn ?? 0) > 0 && (
-                  <p>Inclui {formatCurrency(Number(statement.carryIn))} que faltou pagar da fatura anterior.</p>
-                )}
-                {Number(statement.paid ?? 0) > 0 && (
-                  <p>
-                    Pago {formatCurrency(Number(statement.paid))}
-                    {statement.status === "partial" && <> · falta <strong>{formatCurrency(Number(statement.remaining))}</strong></>}
-                    {statement.status === "carried" && <> · {formatCurrency(Number(statement.carriedOut))} foi pra próxima fatura</>}
-                  </p>
-                )}
-                {(statement.payments ?? []).length > 0 && (
-                  <ul className="fatura-payments">
-                    {(statement.payments ?? []).map((payment) => (
-                      <li key={payment.id}>
-                        <span>
-                          {parseLocalDate(payment.paidAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · {formatCurrency(Number(payment.amount))}
-                        </span>
-                        <button type="button" className="link-button" onClick={() => void removePayment(payment.id, payment.amount)}>
-                          Tirar
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            {limit !== null && used !== null && (
-              <div className="fatura-limit">
-                <div className="fatura-limit-track" role="img" aria-label={`${Math.round(usedPercent)}% do limite usado`}>
-                  <div className="fatura-limit-fill" style={{ width: `${usedPercent}%` }} />
-                </div>
-                <div className="fatura-limit-text">
-                  <span>
-                    Limite usado: {formatCurrency(used)} de {formatCurrency(limit)}
-                  </span>
-                  <span>{used >= limit ? `Passou ${formatCurrency(used - limit)}` : `Sobram ${formatCurrency(limit - used)}`}</span>
-                </div>
-              </div>
-            )}
-            <div className="fatura-actions">
-              {Number(statement.remaining ?? (statement.isPaid ? 0 : statement.total)) > 0 && (
-                <button type="button" className="btn btn-pay" onClick={() => setIsPaying(true)}>
-                  {Number(statement.paid ?? 0) > 0 ? `Pagar o resto (${formatCurrency(Number(statement.remaining))})` : "Pagar fatura"}
-                </button>
-              )}
-              {!statement.isPaid && (
-                <button type="button" className="btn btn-ghost-band" onClick={() => setIsAdding(true)}>
-                  + Lançar compra
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-
-        <section className="fatura-list" aria-label="Compras da fatura" aria-busy={isLoading}>
-          {statement && days.length === 0 && <p className="fatura-empty">Nenhuma compra nessa fatura.</p>}
-          {days.map((day) => (
-            <div key={day.date}>
-              <div className="fatura-day">
-                <span>{purchaseDayLabel(day.date)}</span>
-                <span>{formatCurrency(day.total)}</span>
-              </div>
-              {day.purchases.map((purchase) => (
-                <div key={purchase.id} className="fatura-row">
-                  <span className="fatura-row-icon" aria-hidden="true">
-                    {initialOf(purchase.description)}
-                  </span>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="fatura-row-desc">
-                      <span className="text-truncate">{purchase.description}</span>
-                      {purchase.installmentsCount > 1 && (
-                        <span className="fatura-parcela">
-                          {purchase.installmentNumber}/{purchase.installmentsCount}
-                        </span>
-                      )}
-                    </div>
-                    <div className="fatura-row-meta">
-                      {memberName(purchase.buyerId)} · {categoryName(purchase.categoryId)}
-                    </div>
+    <AppLayout wide={isDesktop}>
+      {isDesktop ? (
+        <div className="page-stack ui-stack tela-pc">
+          <header className="fatura-pc-head">
+            {backLink}
+            <h1>{card?.name ?? "Fatura"}</h1>
+          </header>
+          {strip}
+          {alert}
+          <div className="tela-pc-cols">
+            <div>{list}</div>
+            <aside>
+              {statement && month && (
+                <section className="pc-hero painel-pc-month" aria-label="Resumo da fatura">
+                  <div className="pc-hero-main">
+                    <h2>{heroTitle}</h2>
+                    <strong>{formatCurrency(heroValue)}</strong>
+                    {limit !== null && (
+                      <span className="pc-hero-bar" aria-hidden="true">
+                        <i style={{ width: `${Math.min(1, usedShare) * 100}%` }} />
+                      </span>
+                    )}
+                    <p>{heroNote}</p>
                   </div>
-                  <span className="fatura-row-amount">
-                    {formatCurrency(Number(purchase.amount))}
-                    {!statement?.isPaid && (
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        title="Editar compra"
-                        aria-label={`Editar ${purchase.description}`}
-                        onClick={() => setEditing(purchase)}
-                      >
-                        <Icon name="pencil" />
-                      </button>
-                    )}
-                    {!statement?.isPaid && (
-                      <button
-                        type="button"
-                        className="btn-icon"
-                        title="Remover compra"
-                        aria-label={`Remover ${purchase.description}`}
-                        onClick={() => void removePurchase(purchase)}
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    )}
-                  </span>
+                  {heroFigures.length > 0 && (
+                    <dl>
+                      {heroFigures.map((figure) => (
+                        <div key={figure.label}>
+                          <dt>{figure.label}</dt>
+                          <dd>{formatCurrency(figure.value)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
+                  {payButton}
+                </section>
+              )}
+              {paymentsBlock}
+            </aside>
+          </div>
+        </div>
+      ) : (
+        <div className="page-stack ui-stack">
+          <ArcHero
+            title={heroTitle}
+            value={heroValue}
+            note={heroNote}
+            share={usedShare}
+            figures={heroFigures}
+            top={
+              <>
+                {backLink}
+                <strong className="fatura-card-name">{card?.name}</strong>
+              </>
+            }
+          >
+            {payButton}
+          </ArcHero>
+          {strip}
+          {alert}
+          {paymentsBlock}
+          {list}
+        </div>
+      )}
+
+      {open && (
+        <Sheet onClose={() => setOpen(null)} labelledBy="compra-title">
+          <div className="ui-detail">
+            <h2 id="compra-title">{bankName(open.description)}</h2>
+            <strong className="ui-detail-value">{formatCurrency(Number(open.amount))}</strong>
+            <dl className="tx-facts">
+              <div>
+                <dt>Quando</dt>
+                <dd>{purchaseDayLabel(open.purchaseDate)}</dd>
+              </div>
+              <div>
+                <dt>Categoria</dt>
+                <dd>{categoryName(open.categoryId)}</dd>
+              </div>
+              <div>
+                <dt>Quem comprou</dt>
+                <dd>{memberName(open.buyerId)}</dd>
+              </div>
+              {open.installmentsCount > 1 && (
+                <div>
+                  <dt>Parcela</dt>
+                  <dd>
+                    {open.installmentNumber} de {open.installmentsCount}
+                  </dd>
                 </div>
-              ))}
-            </div>
-          ))}
-        </section>
-      </div>
+              )}
+            </dl>
+            {statement?.isPaid ? (
+              <p className="ui-muted">Essa fatura já foi paga. Pra mudar a compra, tire o pagamento antes.</p>
+            ) : (
+              <div className="ui-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(null);
+                    setEditing(open);
+                  }}
+                >
+                  <Icon name="pencil" /> Editar
+                </button>
+                <button
+                  type="button"
+                  className="is-danger"
+                  onClick={() => {
+                    setOpen(null);
+                    void removePurchase(open);
+                  }}
+                >
+                  <Icon name="trash" /> Excluir
+                </button>
+              </div>
+            )}
+          </div>
+        </Sheet>
+      )}
 
       {(isAdding || editing) && (
         <PurchaseSheet

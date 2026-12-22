@@ -2007,17 +2007,6 @@ input:focus {
 
 /* Relatórios: filtros e grupos recolhíveis ------------------------------------ */
 
-.report-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-
-.report-toolbar .segmented {
-  margin-bottom: 0;
-}
-
 .chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -2052,70 +2041,6 @@ input:focus {
   height: 1.1rem;
   background: var(--color-border);
   margin: 0 0.15rem;
-}
-
-.report-summary-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-}
-
-.report-summary-actions {
-  display: flex;
-  gap: 0.9rem;
-}
-
-.report-group {
-  list-style: none;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.report-group-header {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  width: 100%;
-  background: transparent;
-  border: none;
-  padding: 0.7rem 0;
-  font-family: inherit;
-  font-size: 0.9rem;
-  color: var(--color-text);
-  cursor: pointer;
-  text-align: left;
-}
-
-.report-group-chevron {
-  width: 1rem;
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-}
-
-.report-group-label {
-  font-weight: 700;
-  flex: 1;
-  min-width: 0;
-}
-
-.report-group-count {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--color-text-muted);
-  background: var(--color-bg-soft);
-  border-radius: var(--radius-pill);
-  padding: 0.1rem 0.5rem;
-}
-
-.report-group-total {
-  display: flex;
-  gap: 0.6rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .report-card-toggle {
@@ -3115,23 +3040,6 @@ input[type="checkbox"] {
 
 /* Reports: insight + category bars ------------------------------------------------- */
 
-.report-insight {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0.8rem 1rem;
-  border-radius: var(--radius);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
-.report-insight .icon {
-  margin-top: 0.1rem;
-}
-
 .category-bars {
   display: grid;
   gap: 0.15rem;
@@ -3884,17 +3792,6 @@ video {
   text-overflow: ellipsis;
 }
 
-.report-group-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.report-group-count,
-.report-group-chevron {
-  flex-shrink: 0;
-}
-
 @media (max-width: 480px) {
   /* Valores grandes diminuem com a tela em vez de vazar. */
   .stat-box .value-sm {
@@ -3905,13 +3802,6 @@ video {
     min-width: 0;
     flex-basis: calc(50% - 0.5rem);
     padding: 1rem;
-  }
-
-  .report-group-total {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0;
-    font-size: 0.8rem;
   }
 }
 
@@ -5182,12 +5072,6 @@ video {
   .dashboard > .section-header > :last-child {
     flex-shrink: 0;
   }
-}
-
-.report-insight {
-  background: var(--glyph-bg);
-  color: var(--color-text);
-  font-weight: 500;
 }
 
 /* Lançamento rápido: valor grande primeiro, o resto em "Mais opções". */
@@ -7678,9 +7562,6 @@ select {
 }
 
 /* ---- Selecionar vários no relatório ---- */
-.report-group { display: flex; align-items: center; gap: 0.5rem; }
-.report-group > .report-group-header { flex: 1; min-width: 0; }
-.report-group-select { flex: none; font-size: 0.8rem; white-space: nowrap; }
 .transaction-check { width: 18px; height: 18px; flex: none; margin: 0 0.15rem 0 0; accent-color: var(--color-primary); }
 .transaction-row.is-selected { background: color-mix(in srgb, var(--color-primary) 8%, transparent); border-radius: 12px; }
 .selection-bar {
@@ -7712,8 +7593,6 @@ select {
 /* Cabeçalho do dia: o total (gasto e receita) não quebra linha, então com os
    dois ele passava por cima do "Selecionar". Empilhados ele cabe, e o
    cabeçalho corta o que sobrar em vez de vazar. */
-.report-group > .report-group-header { overflow: hidden; }
-.report-group-total:has(> span + span) { flex-direction: column; align-items: flex-end; gap: 0; font-size: 0.82rem; line-height: 1.25; }
 @media (max-width: 720px) { .selection-bar { bottom: calc(env(safe-area-inset-bottom, 0px) + 8.5rem); } }
 
 /* ---- Limite do cartão ---- */
@@ -8166,15 +8045,8 @@ select {
 .painel-card-link:hover .painel-card-name { text-decoration: underline; }
 
 /* ---- Fatura do cartão (tela própria) ---- */
-.fatura-page { display: grid; gap: 1rem; }
-.fatura-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-.fatura-head h1 { margin: 0; }
-.fatura-months { display: inline-flex; align-items: center; gap: 0.25rem; background: var(--surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill); padding: 0.2rem; }
-.fatura-months button { border: 0; background: none; font: inherit; font-weight: 600; padding: 0.35rem 0.7rem; border-radius: var(--radius-pill); color: var(--color-text); cursor: pointer; }
-.fatura-months button:hover { background: var(--glyph-bg); }
-.fatura-months .fatura-month-label { min-width: 9.5rem; text-align: center; font-weight: 700; }
 /* Faixa de faturas, uma por mês (rola de lado no celular). */
-.fatura-month-strip { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: thin; }
+.fatura-month-strip { position: relative; display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: thin; }
 .fatura-month-chip { flex: none; display: grid; gap: 0.1rem; text-align: left; min-width: 6.5rem; padding: 0.55rem 0.8rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--surface); color: var(--color-text); font: inherit; cursor: pointer; }
 .fatura-month-chip:hover { background: var(--glyph-bg); }
 .fatura-month-chip.active { background: var(--band-bg); color: var(--band-ink); border-color: transparent; }
@@ -8183,42 +8055,6 @@ select {
 .fatura-month-chip-status { font-size: 0.72rem; opacity: 0.75; }
 .fatura-month-chip-status.paid { color: var(--olive-700); opacity: 1; }
 .fatura-month-chip.active .fatura-month-chip-status.paid { color: inherit; }
-.fatura-row-amount { display: inline-flex; align-items: center; gap: 0.15rem; }
-.fatura-summary {
-  --series-1: #f2b84b;
-  background: var(--band-bg);
-  color: var(--band-ink);
-  border-radius: var(--radius);
-  padding: 1.35rem 1.5rem;
-  display: grid;
-  gap: 0.9rem;
-}
-.fatura-summary-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
-.fatura-kicker { margin: 0; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--band-muted); }
-.fatura-total { margin: 0.2rem 0 0; font-family: var(--font-display); font-size: clamp(2rem, 5vw, 2.8rem); font-weight: 750; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.fatura-due { margin: 0.3rem 0 0; color: var(--band-muted); }
-.fatura-due strong { color: var(--band-ink); }
-.fatura-status { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.75rem; border-radius: var(--radius-pill); font-size: 0.82rem; font-weight: 700; background: var(--band-soft); }
-.fatura-status.paid { background: #dff3e6; color: #0f5b2e; }
-.fatura-limit { display: grid; gap: 0.35rem; }
-.fatura-limit-track { height: 8px; border-radius: var(--radius-pill); background: var(--band-line); overflow: hidden; }
-.fatura-limit-fill { height: 100%; background: #f2b84b; border-radius: inherit; }
-.fatura-limit-text { display: flex; justify-content: space-between; gap: 0.75rem; font-size: 0.85rem; color: var(--band-muted); flex-wrap: wrap; }
-.fatura-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-.fatura-actions .btn { width: auto; flex: 0 0 auto; margin: 0; }
-.fatura-actions .btn-pay { background: var(--olive-500); color: var(--accent-ink); border: 0; }
-.fatura-actions .btn-ghost-band { background: transparent; color: var(--band-ink); border: 1px solid var(--band-line); }
-.fatura-list { background: var(--surface); border: 1px solid var(--color-border); border-radius: var(--radius); padding: 0.4rem 1.25rem 0.75rem; }
-.fatura-day { display: flex; justify-content: space-between; align-items: baseline; padding: 0.9rem 0 0.35rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); }
-.fatura-row { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid var(--color-border); }
-.fatura-row:last-child { border-bottom: 0; }
-.fatura-row-icon { width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center; background: var(--glyph-bg); font-weight: 700; color: var(--coffee-500); }
-.fatura-row-desc { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; min-width: 0; }
-.fatura-row-desc .text-truncate { min-width: 0; }
-.fatura-row-meta { font-size: 0.8rem; color: var(--color-text-muted); }
-.fatura-row-amount { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fatura-parcela { font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.45rem; border-radius: var(--radius-pill); background: var(--olive-100); color: var(--olive-700); flex: none; }
-.fatura-empty { padding: 1.25rem 0; color: var(--color-text-muted); text-align: center; }
 
 /* ---- Tela de login: lado verde com prévia de exemplo + formulário ---- */
 .login-split { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); background: var(--page-plane); }
