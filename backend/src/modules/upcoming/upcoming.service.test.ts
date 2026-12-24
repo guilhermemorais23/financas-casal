@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paymentsUntil } from "./upcoming.service";
+import { leftToPayByKind, paymentsUntil } from "./upcoming.service";
 
 type Input = Parameters<typeof paymentsUntil>[0];
 
@@ -52,5 +52,50 @@ describe("paymentsUntil", () => {
       { dueDate: "2026-09-20", amount: 100 },
       { dueDate: "2026-10-20", amount: 100 },
     ]);
+  });
+});
+
+describe("leftToPayByKind", () => {
+  type KindInput = Parameters<typeof leftToPayByKind>[0];
+  const statement = (remaining: string, dueDate: string) => ({ isPaid: false, total: remaining, remaining, dueDate });
+  const bill = (amount: number, dayOfMonth: number, accountType: string) => ({
+    isActive: true, transactionType: "expense", dayOfMonth, accountType, lastGeneratedMonth: null, amountMode: "fixed", expectedAmount: amount, lastPaidAmount: null,
+  });
+  const month = { today: "2026-12-23", until: "2026-12-31" };
+  const empty = { cards: [], debts: [], bills: [], loans: [], jointAccountIds: new Set(["nossa"]), ...month };
+
+  it("soma por tipo só o que vence até a data", () => {
+    const input = {
+      ...empty,
+      cards: [
+        { scope: "personal", limitReleases: [], currentStatement: statement("689.40", "2026-12-28") },
+        { scope: "personal", limitReleases: [], currentStatement: statement("50.00", "2027-01-05") },
+      ],
+      debts: [{ scope: "personal", installments: [{ isPaid: false, dueDate: "2026-12-30", amount: "210.00" }, { isPaid: false, dueDate: "2027-01-30", amount: "210.00" }] }],
+      bills: [bill(109.9, 24, "personal"), bill(0.2, 25, "personal")],
+      loans: [{ direction: "borrowed", status: "open", dueDate: "2026-12-29", remaining: "80.00", accountId: null }],
+    } as unknown as KindInput;
+    expect(leftToPayByKind(input)).toEqual({ card: 689.4, debt: 210, recurring: 110.1, loan: 80 });
+  });
+
+  it("o que a Nossa Conta paga não sai do dinheiro da pessoa", () => {
+    const input = {
+      ...empty,
+      cards: [{ scope: "joint", limitReleases: [], currentStatement: statement("300.00", "2026-12-28") }],
+      debts: [{ scope: "joint", installments: [{ isPaid: false, dueDate: "2026-12-30", amount: "210.00" }] }],
+      bills: [bill(1150, 28, "joint")],
+      loans: [{ direction: "borrowed", status: "open", dueDate: "2026-12-29", remaining: "80.00", accountId: "nossa" }],
+    } as unknown as KindInput;
+    expect(leftToPayByKind(input)).toEqual({ card: 0, debt: 0, recurring: 0, loan: 0 });
+  });
+
+  it("empréstimo: só o que a pessoa deve e ainda está aberto", () => {
+    const loans = [
+      { direction: "lent", status: "open", dueDate: "2026-12-29", remaining: "80.00" },
+      { direction: "borrowed", status: "settled", dueDate: "2026-12-29", remaining: "0.00" },
+      { direction: "borrowed", status: "open", dueDate: null, remaining: "70.00" },
+      { direction: "borrowed", status: "open", dueDate: "2027-01-02", remaining: "60.00" },
+    ] as unknown as KindInput["loans"];
+    expect(leftToPayByKind({ ...empty, loans }).loan).toBe(0);
   });
 });

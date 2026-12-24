@@ -4,6 +4,7 @@ import { listDebts } from "../debts/debts.service";
 import { listLoans, todayInBrazil } from "../loans/loans.service";
 import { listRecurringBillsForUser, pendingMonthFor } from "../recurringBills/recurringBills.service";
 import type { AmountMode } from "../recurringBills/recurringBills.repository";
+import { toCents } from "../../utils/money";
 import { addMonths, dateForDayInMonth, daysBetween } from "../../utils/month";
 
 // "Vence logo": tudo que tem data na próxima semana -- o que você tem que
@@ -197,6 +198,42 @@ export function paymentsUntil(input: {
   }
 
   return items.sort((a, b) => (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
+}
+
+// "Falta pagar" do Painel: o que ainda sai da conta pessoal até `until`
+// (atrasados inclusive), separado por tipo pra tela tirar o das funções
+// desligadas. O que a Nossa Conta paga fica de fora: a sobra do mês é só da
+// conta pessoal.
+export type LeftToPay = Record<UpcomingKind, number>;
+
+export function leftToPayByKind(input: {
+  cards: Awaited<ReturnType<typeof listCards>>;
+  debts: Awaited<ReturnType<typeof listDebts>>;
+  bills: Awaited<ReturnType<typeof listRecurringBillsForUser>>;
+  loans: Awaited<ReturnType<typeof listLoans>>["loans"];
+  jointAccountIds: Set<string>;
+  today: string;
+  until: string;
+}): LeftToPay {
+  const { today, until, jointAccountIds } = input;
+  const none = { cards: [], debts: [], bills: [], today, until };
+  const sum = (amounts: number[]) => amounts.reduce((total, amount) => total + toCents(amount), 0) / 100;
+  const due = (only: Partial<Pick<typeof input, "cards" | "debts" | "bills">>) =>
+    sum(paymentsUntil({ ...none, ...only }).map((item) => item.amount));
+  const loans = input.loans.filter(
+    (loan) =>
+      loan.direction === "borrowed" &&
+      loan.status === "open" &&
+      loan.dueDate !== null &&
+      loan.dueDate <= until &&
+      !(loan.accountId !== null && jointAccountIds.has(loan.accountId))
+  );
+  return {
+    card: due({ cards: input.cards.filter((card) => card.scope === "personal") }),
+    debt: due({ debts: input.debts.filter((debt) => debt.scope === "personal") }),
+    recurring: due({ bills: input.bills.filter((bill) => bill.accountType === "personal") }),
+    loan: sum(loans.map((loan) => Number(loan.remaining))),
+  };
 }
 
 // ---------------------------------------------------------------------------
