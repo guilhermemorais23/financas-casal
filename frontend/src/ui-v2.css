@@ -978,9 +978,6 @@ button.ui-row { cursor: pointer; }
 .arc-hero-top .month-picker-panel { left: 0; right: auto; color: var(--color-text); }
 .painel-eye { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -0.5rem; border: 0; border-radius: 22px; background: none; color: #fff; cursor: pointer; }
 .painel-eye .icon { width: 22px; height: 22px; }
-.painel-have { display: flex; align-items: center; justify-content: center; gap: 0.4rem; width: 100%; min-height: 44px; margin: 0.35rem 0 -0.6rem; border: 0; background: none; color: inherit; font: inherit; font-size: 0.9rem; cursor: pointer; }
-.painel-have .icon { width: 16px; height: 16px; }
-.painel-have .is-right, .painel-notice .is-right { transform: rotate(-90deg); }
 
 .painel-notices { display: grid; gap: 0.5rem; }
 .painel-notice { --tone-bg: var(--coffee-100); --tone: var(--coffee-500); display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 52px; margin: 0; padding: 0.7rem 1rem; border: 0; border-radius: 18px; background: var(--tone-bg); color: var(--color-text); font: inherit; font-size: 0.92rem; font-weight: 600; line-height: 1.35; text-align: left; }
@@ -991,9 +988,53 @@ button.ui-row { cursor: pointer; }
 .painel-notice .icon { flex: none; width: 20px; height: 20px; color: var(--tone); }
 .painel-notice .is-right { width: 16px; height: 16px; }
 button.painel-notice { cursor: pointer; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); -webkit-tap-highlight-color: transparent; }
-button.painel-notice:active, .painel-have:active { transform: scale(0.98); }
+button.painel-notice:active { transform: scale(0.98); }
 
 .painel-blocks { display: grid; gap: 1.6rem; min-width: 0; }
+
+/* Topo do Painel no celular: o que está livre, a barra do mês e os valores. */
+.livre { display: grid; gap: 1rem; }
+.livre-valor { display: block; margin-top: 0.15rem; font-size: clamp(2rem, 11.3vw, 2.75rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.livre-barra { display: flex; gap: 3px; height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.livre-barra i { flex: 0 1 0; min-width: 4px; background: #fff; }
+.livre-barra .is-gone { background: rgba(255, 255, 255, 0.36); }
+.livre-barra .is-pay { background: #fcd34d; }
+.livre-valores { display: flex; justify-content: space-between; gap: 0.6rem; margin: 0; }
+.livre-valores > div { min-width: 0; }
+.livre-valores dt { display: flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; white-space: nowrap; }
+.livre-valores .is-gone::before, .livre-valores .is-pay::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.5); }
+.livre-valores .is-pay::before { background: #fcd34d; }
+.livre-valores dd { margin: 0; font-size: clamp(0.82rem, 4.1vw, 1rem); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.livre .arc-hero-top { margin: 0; }
+.livre .arc-hero-pill { max-width: none; margin: 0; }
+
+.resolver-ok { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-weight: 600; }
+.resolver-ok .icon { flex: none; width: 20px; height: 20px; color: var(--good-ink); }
+.ui-row > .icon.is-right, .contas-total .icon { flex: none; width: 16px; height: 16px; color: var(--color-text-muted); }
+
+.contas-total { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.contas-total:active { transform: scale(0.98); }
+.contas-total > span { display: grid; min-width: 0; }
+.contas-total strong { font-size: 1.4rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.contas-total small, .contas-cartoes small { color: var(--color-text-muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+.contas-cartoes { list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.25rem; margin: 0.9rem 0 0; padding: 0.9rem 0 0; border-top: 1px solid var(--color-border); }
+.contas-cartoes a { display: grid; align-content: start; gap: 0.4rem; min-height: 44px; color: inherit; text-decoration: none; }
+.contas-cartoes .uso-cartao-top b { font-size: 0.94rem; }
+
+.gastos-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.2rem 0.75rem; margin: 0; }
+.gastos-total strong { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.gastos-total b { font-size: 0.86rem; }
+.gastos-total b.is-warn { color: var(--warn-ink); }
+.gastos-total b.is-bad { color: var(--bad-ink); }
+.gastos-total a { color: var(--coffee-500); font-size: 0.88rem; font-weight: 700; text-decoration: none; }
+.gastos-teto { display: grid; gap: 0.4rem; margin-top: 0.5rem; }
+.gastos-teto small { color: var(--color-text-muted); font-size: 0.82rem; }
+.gastos-categorias { list-style: none; display: grid; gap: 0.35rem; margin: 0.9rem 0 0; padding: 0.6rem 0 0; border-top: 1px solid var(--color-border); }
+.gastos-categorias button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: 0.4rem 0.75rem; width: 100%; min-height: 48px; padding: 0.4rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gastos-categorias strong { font-size: 0.92rem; font-weight: 600; overflow-wrap: anywhere; }
+.gastos-categorias small { color: var(--color-text-muted); font-size: 0.82rem; }
+.gastos-categorias b { font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gastos-categorias .ui-bar { grid-column: 1 / -1; }
 
 .painel-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; margin-bottom: 1.1rem; padding: 0.25rem; border-radius: 14px; background: var(--page-plane); }
 .painel-tabs button { min-height: 40px; border: 0; border-radius: 11px; background: none; color: var(--color-text-muted); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
