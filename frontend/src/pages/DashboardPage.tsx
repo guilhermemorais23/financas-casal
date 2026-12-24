@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { apiRequest, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { ArcHero } from "../components/ArcHero";
 import { BudgetLine } from "../components/BudgetLine";
 import { CategorySheet } from "../components/CategorySheet";
 import { useConfirm } from "../components/ConfirmDialog";
@@ -41,6 +40,9 @@ import {
 import { BillReminderSheets, type BillReminder } from "../components/BillReminders";
 import { EmptyState } from "../components/EmptyState";
 import { CategoryIcon } from "../components/CategoryIcon";
+import { FreeHero } from "../components/FreeHero";
+import { MoneyCards } from "../components/MoneyCards";
+import { SpendSummary } from "../components/SpendSummary";
 import { FirstStepsCard, type Checklist } from "../components/FirstStepsCard";
 import { CARD_COLOR_STYLES, guessColor, type CardColor } from "../components/CardTiles";
 import { CardUsage, type CardSummary } from "../components/CardUsage";
@@ -172,6 +174,9 @@ interface DashboardResponse {
   // "Primeiros passos" -- null quando a pessoa dispensou ou já acabou faz
   // tempo (opcional: cache antigo não tem).
   checklist?: Checklist | null;
+  // O que ainda sai da conta pessoal até o fim do mês, por tipo (null em outro
+  // mês; opcional: cache antigo não tem).
+  leftToPay?: LeftToPay | null;
 }
 
 interface PainelData {
@@ -179,6 +184,7 @@ interface PainelData {
   trend6m: MonthlyTrendPoint[];
   savedInGoals: number;
   cards: CardSummary[];
+  leftToPay?: LeftToPay | null;
 }
 
 const EMPTY_PAINEL: PainelData = { accountsDaily: [], trend6m: [], savedInGoals: 0, cards: [] };
@@ -189,6 +195,7 @@ function painelFrom(data: DashboardResponse): PainelData {
     trend6m: data.trend6m ?? [],
     savedInGoals: data.savedInGoals ?? 0,
     cards: data.cardsSummary ?? [],
+    leftToPay: data.leftToPay ?? null,
   };
 }
 
@@ -207,6 +214,8 @@ interface UpcomingItem {
   billId?: string;
   color?: CardColor | null;
 }
+
+type LeftToPay = Record<UpcomingItem["kind"], number>;
 
 interface AlertRow {
   id: string;
@@ -635,7 +644,12 @@ export function DashboardPage() {
   const monthName = monthLongName(month).toLowerCase();
   const lastDayOfMonth = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
   const daysLeft = lastDayOfMonth - new Date().getDate() + 1;
-  const dailyAllowance = monthLeft / daysLeft;
+  // "Livre para gastar": a sobra menos o que ainda vence este mês (o de função
+  // desligada não aparece em lugar nenhum, então também não desconta).
+  const toPay = (Object.entries(painel.leftToPay ?? {}) as [UpcomingItem["kind"], number][])
+    .filter(([kind]) => moduleOn(UPCOMING_MODULE[kind]))
+    .reduce((sum, [, amount]) => sum + amount, 0);
+  const free = monthLeft - toPay;
 
   // "Quanto você tem": as contas que esta pessoa pode ver (a dela e a Nossa
   // Conta) mais o guardado em metas e em cartões com limite garantido.
@@ -656,34 +670,22 @@ export function DashboardPage() {
   const visibleUpcoming = upcoming.filter((item) => moduleOn(UPCOMING_MODULE[item.kind] ?? "payables"));
   const jointAccount = accounts.find((account) => account.type === "joint");
   const canMoveBetweenAccounts = Boolean(jointAccount) && (group?.members.length ?? 0) > 1;
+  const together = (group?.members.length ?? 0) > 2 ? "do grupo" : "do casal";
   const memberName = (memberId: string) =>
     memberId === user?.id ? "você" : (group?.members.find((member) => member.id === memberId)?.displayName ?? "alguém do grupo");
   const openTx = recent.find((tx) => tx.id === openTxId) ?? null;
   const money = hidden ? () => "R$ ••••" : formatCurrency;
 
-  // Os avisos do dia, do mais urgente pro menos: conta vencida, vence hoje ou
-  // amanhã, o que falta revisar, acerto entre vocês e orçamento.
-  function dayNotices(): Notice[] {
-    const late: Notice[] = [];
-    const soon: Notice[] = [];
-    for (const item of visibleUpcoming) {
-      if (item.daysUntil > 1) continue;
-      // Adiada no "Me lembre mais tarde": fica quieta até lá.
-      if (item.billId && !reminders.some((reminder) => reminder.billId === item.billId)) continue;
-      const isLate = item.daysUntil < 0;
-      const amount = item.amount > 0 ? `, ${item.amountMode ? "≈ " : ""}${money(item.amount)}` : "";
-      (isLate ? late : soon).push({
-        id: item.id,
-        tone: isLate ? "bad" : "warn",
-        icon: KIND_ICON[item.kind],
-        text:
-          item.direction === "receive"
-            ? `${item.title} te paga ${isLate ? "(prazo venceu)" : item.daysUntil === 0 ? "hoje" : "amanhã"}${amount}`
-            : `${item.title} ${upcomingWhen(item).toLowerCase()}${amount}`,
-        open: () => (item.billId ? navigate(`/dashboard?conta=${item.billId}&acao=pagar`) : navigate(item.link)),
-      });
-    }
+  // Acertos em que esta pessoa paga ou recebe.
+  const settleRows = (balance?.balances ?? []).filter((row) => row.fromUserId === user?.id || row.toUserId === user?.id);
 
+  // Adiada no "Me lembre mais tarde": fica quieta até lá.
+  const isSnoozed = (item: UpcomingItem) => Boolean(item.billId) && !reminders.some((reminder) => reminder.billId === item.billId);
+  // Conta sem valor certo: abre o "Já paguei", que pergunta quanto foi.
+  const upcomingLink = (item: UpcomingItem) => (item.billId && !isSnoozed(item) ? `/dashboard?conta=${item.billId}&acao=pagar` : item.link);
+
+  // O que falta revisar: novidades do banco e gastos sem categoria.
+  function reviewNotices(): Notice[] {
     const review: Notice[] = [];
     if (nudges.bankTotal > 0) {
       review.push({
@@ -703,20 +705,11 @@ export function DashboardPage() {
         open: () => setIsUncatOpen(true),
       });
     }
+    return review;
+  }
 
-    const settle = (balance?.balances ?? [])
-      .filter((row) => row.fromUserId === user?.id || row.toUserId === user?.id)
-      .map<Notice>((row) => ({
-        id: `settle-${row.fromUserId}-${row.toUserId}`,
-        tone: "info",
-        icon: "users",
-        text:
-          row.fromUserId === user?.id
-            ? `Você deve ${money(row.amount)} pra ${memberName(row.toUserId)}`
-            : `${memberName(row.fromUserId)} te deve ${money(row.amount)}`,
-        open: () => navigate("/par"),
-      }));
-
+  // Orçamento e gastos fora do comum.
+  function limitNotices(): Notice[] {
     const limits: Notice[] = [];
     if (budgetPercent >= 80) {
       limits.push({
@@ -737,7 +730,42 @@ export function DashboardPage() {
         open: () => navigate("/orcamento"),
       });
     }
-    return [...late, ...soon, ...review, ...settle, ...limits];
+    return limits;
+  }
+
+  // PC: os avisos do dia, do mais urgente pro menos: conta vencida, vence hoje ou
+  // amanhã, o que falta revisar, acerto entre vocês e orçamento.
+  function dayNotices(): Notice[] {
+    const late: Notice[] = [];
+    const soon: Notice[] = [];
+    for (const item of visibleUpcoming) {
+      if (item.daysUntil > 1) continue;
+      if (isSnoozed(item)) continue;
+      const isLate = item.daysUntil < 0;
+      const amount = item.amount > 0 ? `, ${item.amountMode ? "≈ " : ""}${money(item.amount)}` : "";
+      (isLate ? late : soon).push({
+        id: item.id,
+        tone: isLate ? "bad" : "warn",
+        icon: KIND_ICON[item.kind],
+        text:
+          item.direction === "receive"
+            ? `${item.title} te paga ${isLate ? "(prazo venceu)" : item.daysUntil === 0 ? "hoje" : "amanhã"}${amount}`
+            : `${item.title} ${upcomingWhen(item).toLowerCase()}${amount}`,
+        open: () => navigate(upcomingLink(item)),
+      });
+    }
+
+    const settle = settleRows.map<Notice>((row) => ({
+      id: `settle-${row.fromUserId}-${row.toUserId}`,
+      tone: "info",
+      icon: "users",
+      text:
+        row.fromUserId === user?.id
+          ? `Você deve ${money(row.amount)} pra ${memberName(row.toUserId)}`
+          : `${memberName(row.fromUserId)} te deve ${money(row.amount)}`,
+      open: () => navigate("/par"),
+    }));
+    return [...late, ...soon, ...reviewNotices(), ...settle, ...limitNotices()];
   }
 
   if (error && !group) {
@@ -798,41 +826,36 @@ export function DashboardPage() {
     return (
       <p className="arc-hero-pill">
         <Icon name="coin" />
-        {monthLeft > 0 ? (
+        {monthLeft <= 0 ? (
+          <span>Você já gastou tudo que entrou este mês</span>
+        ) : free > 0 ? (
           <span>
-            Pode gastar <b>{money(dailyAllowance)}</b> {daysLeft === 1 ? "hoje" : `por dia até o dia ${lastDayOfMonth}`}
+            Dá <b>{money(free / daysLeft)}</b> {daysLeft === 1 ? "para hoje" : `por dia até o dia ${lastDayOfMonth}`}
+          </span>
+        ) : free < 0 ? (
+          <span>
+            Faltam <b>{money(-free)}</b> para pagar o que vence este mês
           </span>
         ) : (
-          <span>Você já gastou tudo que entrou este mês</span>
+          <span>O que sobrou já está reservado para as contas do mês</span>
         )}
       </p>
     );
   }
 
-  // Celular: o topo azul com o arco.
+  // Celular: o topo azul com o que está livre pra gastar.
   function hero() {
     return (
-      <ArcHero
-        title={leftTitle}
-        value={monthLeft}
-        note={leftNote}
-        share={leftShare}
-        figures={[
-          { label: "Entrou", value: cameIn },
-          { label: "Saiu da conta", value: wentOut },
-        ]}
+      <FreeHero
+        title={isNow ? `Livre para gastar em ${monthName}` : leftTitle}
+        value={isNow ? free : monthLeft}
+        cameIn={cameIn}
+        gone={wentOut}
+        toPay={isNow ? toPay : null}
         top={monthControls()}
       >
         {dailyPill()}
-        {isNow && (
-          <button type="button" className="painel-have" onClick={() => setIsMoneyOpen(true)}>
-            <span>
-              Você tem <b>{money(accountsTotal)}</b> nas contas
-            </span>
-            <Icon name="chevron" className="icon is-right" />
-          </button>
-        )}
-      </ArcHero>
+      </FreeHero>
     );
   }
 
@@ -864,6 +887,12 @@ export function DashboardPage() {
                 <dt>Saiu da conta</dt>
                 <dd>{money(wentOut)}</dd>
               </div>
+              {isNow && (
+                <div>
+                  <dt>Falta pagar</dt>
+                  <dd>{money(toPay)}</dd>
+                </div>
+              )}
             </dl>
             {dailyPill()}
           </section>
@@ -891,13 +920,14 @@ export function DashboardPage() {
     );
   }
 
-  function upcomingRow(item: UpcomingItem) {
+  // tone: destaque de quem precisa de atenção já (lista Para resolver).
+  function upcomingRow(item: UpcomingItem, tone?: "bad" | "warn") {
     const body = (
       <>
         {item.kind === "card" ? (
           <span className="ui-plastic" aria-hidden="true" style={{ background: CARD_COLOR_STYLES[item.color ?? guessColor(item.title)].background }} />
         ) : (
-          <span className="ui-chip-icon" aria-hidden="true">
+          <span className={`ui-chip-icon${tone ? ` is-${tone}` : ""}`} aria-hidden="true">
             <Icon name={KIND_ICON[item.kind]} />
           </span>
         )}
@@ -915,7 +945,7 @@ export function DashboardPage() {
     );
     return (
       <li key={item.id}>
-        <Link to={item.link} className="ui-row">
+        <Link to={tone ? upcomingLink(item) : item.link} className="ui-row">
           {body}
         </Link>
       </li>
@@ -953,9 +983,87 @@ export function DashboardPage() {
   }
 
   const refresh = () => void load(month, { skipCache: true, silent: true });
-  const notices = isNow ? dayNotices() : [];
+  const notices = isNow && isDesktop ? dayNotices() : [];
   // A conta vencida que já está no aviso não se repete na lista.
   const nextBills = visibleUpcoming.filter((item) => !(item.daysUntil < 0 && item.id === notices[0]?.id));
+
+  function noticeRow(notice: Notice) {
+    return (
+      <li key={notice.id}>
+        <button type="button" className="ui-row" onClick={notice.open}>
+          <span className={`ui-chip-icon is-${notice.tone}`} aria-hidden="true">
+            <Icon name={notice.icon} />
+          </span>
+          <span className="ui-row-text">
+            <strong>{notice.text}</strong>
+          </span>
+          <Icon name="chevron" className="icon is-right" />
+        </button>
+      </li>
+    );
+  }
+
+  function settleRow(row: BalanceRow) {
+    const owes = row.fromUserId === user?.id;
+    const other = memberName(owes ? row.toUserId : row.fromUserId);
+    return (
+      <li key={`settle-${row.fromUserId}-${row.toUserId}`}>
+        <Link to="/par" className="ui-row">
+          <span className="ui-chip-icon" aria-hidden="true">
+            <Icon name="users" />
+          </span>
+          <span className="ui-row-text">
+            <strong>Acertar com {other}</strong>
+            <small>Gastos {together}. {owes ? "Você deve" : `${other} te deve`}</small>
+          </span>
+          <b className={owes ? undefined : "is-income"}>
+            {owes ? "" : "+"}
+            {money(row.amount)}
+          </b>
+        </Link>
+      </li>
+    );
+  }
+
+  // Celular: tudo que pede uma ação numa lista só, do mais urgente pro menos.
+  // O orçamento fica de fora porque já aparece em Seus gastos.
+  function todoBlock() {
+    if (!isNow) return null;
+    const urgent = visibleUpcoming.filter((item) => item.daysUntil <= 1 && !isSnoozed(item));
+    const later = visibleUpcoming.filter((item) => !urgent.includes(item));
+    const rows = [
+      ...urgent.map((item) => upcomingRow(item, item.daysUntil < 0 ? "bad" : "warn")),
+      ...reviewNotices().map(noticeRow),
+      ...later.map((item) => upcomingRow(item)),
+      ...settleRows.map(settleRow),
+      ...limitNotices()
+        .filter((notice) => notice.id !== "budget")
+        .map(noticeRow),
+    ];
+    return (
+      <section className="ui-sec" aria-label="Para resolver">
+        <div className="ui-sec-head">
+          <h2>Para resolver</h2>
+          {showBills && <Link to="/contas">Ver contas</Link>}
+        </div>
+        <div className="card">
+          {rows.length === 0 ? (
+            <p className="resolver-ok">
+              <Icon name="check" />
+              Tudo em dia. Nada para resolver hoje.
+            </p>
+          ) : (
+            <ul className="ui-rows">{showNotices ? rows : rows.slice(0, SHOWN)}</ul>
+          )}
+          {rows.length > SHOWN && (
+            <button type="button" className="ui-more" aria-expanded={showNotices} onClick={() => setShowNotices((open) => !open)}>
+              {showNotices ? "Mostrar menos" : `Ver mais ${rows.length - SHOWN}`}
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
 
   function billsBlock() {
     if (!isNow || !showBills) return null;
@@ -969,7 +1077,7 @@ export function DashboardPage() {
           {nextBills.length === 0 ? (
             <p className="ui-muted">Nada {visibleUpcoming.length > 0 ? "mais " : ""}vence nos próximos 7 dias.</p>
           ) : (
-            <ul className="ui-rows">{nextBills.slice(0, shown).map(upcomingRow)}</ul>
+            <ul className="ui-rows">{nextBills.slice(0, shown).map((item) => upcomingRow(item))}</ul>
           )}
         </div>
       </section>
@@ -1026,23 +1134,33 @@ export function DashboardPage() {
   }
 
   function phoneBlocks() {
+    const joint = canMoveBetweenAccounts ? (jointAccount?.balance ?? 0) : null;
     return (
       <div className="painel-blocks">
-        {billsBlock()}
+        {/* O limite é o de hoje: num mês passado não faria sentido. */}
+        {isNow && (
+          <MoneyCards
+            total={accountsTotal}
+            own={accountsTotal - (joint ?? 0)}
+            joint={joint}
+            together={together}
+            cards={moduleOn("cards") ? (painel.cards ?? []) : []}
+            onOpenMoney={() => setIsMoneyOpen(true)}
+          />
+        )}
         <section className="ui-sec painel-spend" aria-label="Seus gastos">
           <div className="ui-sec-head">
             <h2>Seus gastos</h2>
+            <button type="button" onClick={() => setSpendTab(spendTab === "months" ? "categories" : "months")}>
+              {spendTab === "months" ? "Por categoria" : "Últimos 6 meses"}
+            </button>
           </div>
           <div className="card">
-            <div className="painel-tabs">
-              <button type="button" aria-pressed={spendTab === "categories"} onClick={() => setSpendTab("categories")}>
-                Por categoria
-              </button>
-              <button type="button" aria-pressed={spendTab === "months"} onClick={() => setSpendTab("months")}>
-                Últimos 6 meses
-              </button>
-            </div>
-            {spendTab === "categories" ? categoriesChart() : <MonthBars key={month} points={painel.trend6m} />}
+            {spendTab === "months" ? (
+              <MonthBars key={month} points={painel.trend6m} />
+            ) : (
+              <SpendSummary key={month} rows={categories} total={spentTotal} budget={isNow ? { cap, spent } : null} onPick={setSlice} />
+            )}
           </div>
         </section>
         {recentBlock()}
@@ -1096,9 +1214,9 @@ export function DashboardPage() {
 
           {/* O limite é o de hoje: num mês passado não faria sentido. O cache de
               uma versão antiga não tem os cartões. */}
-          {isNow && moduleOn("cards") && <CardUsage cards={painel.cards ?? []} max={isDesktop ? 4 : 3} />}
+          {isDesktop && isNow && moduleOn("cards") && <CardUsage cards={painel.cards ?? []} max={4} />}
 
-          {isNow && <DayNotice notices={notices} isOpen={showNotices} onToggle={() => setShowNotices((open) => !open)} />}
+          {isDesktop ? isNow && <DayNotice notices={notices} isOpen={showNotices} onToggle={() => setShowNotices((open) => !open)} /> : todoBlock()}
 
           {/* Só em momentos certos: conta nova e começo do mês. */}
           {checklist && !checklistDismissed && <FirstStepsCard checklist={checklist} onDismiss={handleDismissChecklist} />}

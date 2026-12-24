@@ -1,7 +1,7 @@
-// "Limite dos cartões" no Painel: quanto do limite de cada cartão já foi usado, na
-// cor escolhida em Cartões > Editar cartão. No celular é uma linha por cartão;
-// no PC, uma faixa com um cartão ao lado do outro (ver .uso-cartoes no
-// ui-v2.css). O mais usado vem primeiro.
+// "Limite dos cartões" no Painel do PC: quanto do limite de cada cartão já foi
+// usado, na cor escolhida em Cartões > Editar cartão, um ao lado do outro (ver
+// .uso-cartoes no ui-v2.css). O mais usado vem primeiro. No celular os cartões
+// ficam junto das contas (MoneyCards).
 import { Link } from "react-router-dom";
 import { useMoney } from "../hooks/useMoney";
 import { CARD_COLOR_STYLES, guessColor, type CardColor } from "./CardTiles";
@@ -20,16 +20,25 @@ function usage(card: CardSummary) {
   return { limit, used, percent: limit > 0 ? (used / limit) * 100 : null };
 }
 
-function percentText(percent: number) {
+export function percentText(percent: number) {
   if (percent > 0 && percent < 1) return "<1%";
   // 99,6% não vira 100%: ainda sobra limite.
   return `${percent < 100 ? Math.min(99, Math.round(percent)) : Math.round(percent)}%`;
 }
 
+// O mais usado primeiro; sem limite cadastrado, no fim.
+export const sortByUsage = (cards: CardSummary[]) =>
+  cards.map((card) => ({ card, ...usage(card) })).sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
+
+export function cardLook(card: CardSummary) {
+  const color = card.color ?? guessColor(card.name);
+  return { color, look: CARD_COLOR_STYLES[color] };
+}
+
 export function CardUsage({ cards, max }: { cards: CardSummary[]; max: number }) {
   const money = useMoney();
   if (cards.length === 0) return null;
-  const rows = cards.map((card) => ({ card, ...usage(card) })).sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1));
+  const rows = sortByUsage(cards);
   return (
     <section className="ui-sec uso-cartoes" aria-label="Limite dos cartões">
       <div className="ui-sec-head">
@@ -38,8 +47,7 @@ export function CardUsage({ cards, max }: { cards: CardSummary[]; max: number })
       </div>
       <ul className="card">
         {rows.slice(0, max).map(({ card, limit, used, percent }) => {
-          const color = card.color ?? guessColor(card.name);
-          const look = CARD_COLOR_STYLES[color];
+          const { color, look } = cardLook(card);
           return (
             <li key={card.id} className={`is-${color}`}>
               <Link to={percent === null ? "/cards" : `/cards/${card.id}/fatura`} className="ui-row">

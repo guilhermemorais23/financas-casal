@@ -13,11 +13,12 @@ import {
   getRecentDaysSummaryForUser,
   listTransactions,
 } from "../transactions/transactions.service";
-import { addMonths, currentMonthParam, parseMonthRange, todayInBrazil } from "../../utils/month";
+import { addMonths, currentMonthParam, dateForDayInMonth, parseMonthRange, todayInBrazil } from "../../utils/month";
 import { getAccountChangesByDay } from "../transactions/transactions.repository";
 import { requireGroupId } from "../groups/groups.service";
 import { listLoans } from "../loans/loans.service";
-import { getUpcomingForUser } from "../upcoming/upcoming.service";
+import { listRecurringBillsForUser } from "../recurringBills/recurringBills.service";
+import { getUpcomingForUser, leftToPayByKind } from "../upcoming/upcoming.service";
 import { getChecklistForUser } from "../onboarding/checklist.service";
 import { toCents } from "../../utils/money";
 
@@ -132,7 +133,7 @@ export async function getDashboardForUser(userId: string, monthParam?: string) {
   // `month` é o mês atual de verdade.
   const isCurrentMonth = month === currentMonthParam();
 
-  const [recent, debts, summary, jointSummary, balance, budget, categoryBudgets, dailyTrend, goals, cards, trend6m, alerts, loans, upcoming, recentDays, checklist] =
+  const [recent, debts, summary, jointSummary, balance, budget, categoryBudgets, dailyTrend, goals, cards, trend6m, alerts, loans, upcoming, recentDays, checklist, bills] =
     await Promise.all([
       listTransactions(userId, 8, month),
       listDebts(userId),
@@ -165,6 +166,8 @@ export async function getDashboardForUser(userId: string, monthParam?: string) {
       // "Primeiros passos": consultas de limit(1), baratas; null quando a
       // pessoa fechou ou já terminou faz tempo.
       getChecklistForUser(userId),
+      // "Falta pagar": as mesmas contas fixas que o getUpcomingForUser já leu.
+      isCurrentMonth ? listRecurringBillsForUser(userId) : Promise.resolve([]),
     ]);
 
   // A janela do trend6m sempre inclui os dois (monthsBack é 6 por padrão,
@@ -191,6 +194,19 @@ export async function getDashboardForUser(userId: string, monthParam?: string) {
     owedSummary: loans.owedSummary,
     // "Vence logo": pagar e receber nos próximos 7 dias (e atrasados).
     upcoming,
+    // "Falta pagar": o que ainda sai da conta pessoal até o fim do mês. O
+    // Painel tira da sobra pra dizer quanto está livre pra gastar.
+    leftToPay: isCurrentMonth
+      ? leftToPayByKind({
+          cards,
+          debts,
+          bills,
+          loans: loans.loans,
+          jointAccountIds: new Set(groupResult.accounts.filter((account) => account.type === "joint").map((account) => account.id)),
+          today: todayInBrazil(),
+          until: dateForDayInMonth(month, 31),
+        })
+      : null,
     recentDays,
     checklist,
     recent,

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createTestGroup } from "../../test-helpers";
 import { addMonths, todayInBrazil } from "../../utils/month";
 import { addPurchase, createCard } from "../cards/cards.service";
+import { createRecurringBillForUser } from "../recurringBills/recurringBills.service";
 import { insertTransaction, type NewTransactionInput } from "../transactions/transactions.repository";
 import { getDashboardForUser } from "./dashboard.service";
 
@@ -54,5 +55,26 @@ describe("saldo das contas dia a dia", () => {
     const group = await createTestGroup();
     const dashboard = await getDashboardForUser(group.userAId, addMonths(month, -1));
     expect(dashboard!.accountsDaily).toEqual([]);
+  });
+});
+
+describe("falta pagar no mês", () => {
+  it("conta fixa pessoal entra, a da Nossa Conta não", async () => {
+    const group = await createTestGroup();
+    const base = {
+      categoryId: null, payerId: group.userAId, transactionType: "expense" as const, isPrivate: false, splitType: "none" as const,
+      // Dia 31 cai no último dia do mês: hoje nunca passou dele.
+      dayOfMonth: 31,
+    };
+    await createRecurringBillForUser(group.userAId, { ...base, accountId: group.personalAccountId, description: "Internet", amount: 109.9 });
+    await createRecurringBillForUser(group.userAId, { ...base, accountId: group.jointAccountId, description: "Aluguel", amount: 1150 });
+    const dashboard = await getDashboardForUser(group.userAId, month);
+    expect(dashboard!.leftToPay).toEqual({ card: 0, debt: 0, recurring: 109.9, loan: 0 });
+  });
+
+  it("mês passado: não se aplica", async () => {
+    const group = await createTestGroup();
+    const dashboard = await getDashboardForUser(group.userAId, addMonths(month, -1));
+    expect(dashboard!.leftToPay).toBeNull();
   });
 });
